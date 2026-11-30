@@ -21,14 +21,13 @@ from oysterav.gui.widgets import (
     settings_schedule_ui,
     settings_terminal_ui,
 )
+from oysterav.gui.widgets import clamonacc_advanced_ui as advanced
 from oysterav.gui.widgets.clamonacc_ui import (
     add_clamonacc_path_from_dialog,
-    build_host_cocontrol_group,
     disable_clamonacc_from_gui,
     enable_clamonacc_from_gui,
     populate_clamonacc_paths,
     refresh_clamonacc_subtitle,
-    refresh_onaccess_probe_row,
     remove_clamonacc_path_from_gui,
 )
 from oysterav.gui.widgets.confirm_dialog import confirm_destructive
@@ -215,9 +214,7 @@ class SettingsPage:
             description="Checks files in the folders below the moment they are saved or opened.",
         )
         self.clamonacc_row = switch_row(title="Watch folders for threats")
-        self.clamonacc_row.set_subtitle(
-            "Scans new and changed files in the watched folders straight away",
-        )
+        self.clamonacc_row.set_subtitle("Scans new and changed files there straight away")
         self.clamonacc_row.connect("notify::active", self._on_clamonacc_saved)
         self.realtime_group.add(self.clamonacc_row)
 
@@ -228,7 +225,7 @@ class SettingsPage:
         add_path_row.set_subtitle("Downloads and Desktop are good places to watch")
         add_path_row.add_suffix(add_path_btn)
         self.realtime_group.add(add_path_row)
-        self.host_group, self.onaccess_probe_row = build_host_cocontrol_group(
+        self.host_group, self.onaccess_probe_row = advanced.build_host_cocontrol_group(
             self.client,
             get_window=lambda: self._window,
             on_status=self._set_status,
@@ -250,7 +247,7 @@ class SettingsPage:
     def _on_packs_changed(self) -> None:
         """Packs already refreshed in PackListWidget; only refresh pack-dependent rows."""
         refresh_clamonacc_subtitle(self.client, self.clamonacc_row)
-        refresh_onaccess_probe_row(self.client, self.onaccess_probe_row)
+        advanced.refresh_onaccess_probe_row(self.client, self.onaccess_probe_row)
 
     def _set_status(self, text: str) -> None:
         if self._on_status:
@@ -261,7 +258,7 @@ class SettingsPage:
         self._refresh_services()
         settings_host_audit_ui.refresh_audit(self)
         settings_host_audit_ui.refresh_host_security(self)
-        refresh_onaccess_probe_row(self.client, self.onaccess_probe_row)
+        advanced.refresh_onaccess_probe_row(self.client, self.onaccess_probe_row)
 
     def _load_data(self) -> dict[str, Any]:
         config = self.client.config_get()
