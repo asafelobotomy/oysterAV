@@ -20,7 +20,7 @@ var QUARANTINE_LABELS = { auto: "As in preferences", on: "Always", off: "Never" 
 
 // What each service is for, in the order the Protection tab lists them.
 var SERVICES = [
-    { name: "clamd", label: "ClamAV daemon", help: "Keeps the signatures loaded, so scans start at once." },
+    { name: "clamd", label: "Background virus scanner", help: "Keeps the virus definitions loaded, so scans start at once." },
     { name: "clamonacc", label: "On-access scanning", help: "Scans a file when it is opened, in the folders set under Preferences." },
     { name: "freshclam-timer", label: "Signature updates", help: "Fetches new virus signatures in the background." },
     { name: "maldet-monitor", label: "Linux Malware Detect monitor", help: "Watches for new files with maldet." },

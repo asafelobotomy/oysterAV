@@ -120,7 +120,7 @@ PageHarness {
         function test_protection_lists_the_services_and_their_state() {
             root.tab("Protection");
             tryVerify(() => root.named("service-clamd") !== null);
-            verify(root.shown("ClamAV daemon") !== null);
+            verify(root.shown("Background virus scanner") !== null);
             compare(root.named("service-clamd").checked, false);
             verify(root.shown("Not installed") !== null, "on-access scanning isn't installed here");
             // oysterAV's helper isn't installed in the recorded state: say so on this tab

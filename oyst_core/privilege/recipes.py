@@ -74,9 +74,9 @@ def build_scan_privileged_plan(
         "then malware scanners continue without further password prompts."
         if privileged and local
         else (
-            "Integrity and audit scanners require one admin authentication."
+            "The whole-system checks need your password once."
             if privileged
-            else "No administrator authentication is required for this scan."
+            else "This scan does not need your password."
         )
     )
 

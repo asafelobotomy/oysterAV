@@ -11,7 +11,7 @@
       "priority": 10
     }
   ],
-  "body": "No administrator authentication is required for this scan.\n\nThen continues without further password prompts for:\n  \u2022 ClamAV malware scan\n\nYou will not be asked again until this action finishes.",
+  "body": "This scan does not need your password.\n\nThen, without asking again:\n  \u2022 ClamAV malware scan\n\nYou won't be asked again until this is done.",
   "changes": [
     {
       "label": "clamav",

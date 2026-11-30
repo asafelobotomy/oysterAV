@@ -178,7 +178,7 @@ def setup_run_cmd(
         if needs_concert:
             require_confirm(
                 confirm,
-                message="--confirm required when setup needs administrator authentication",
+                message="--confirm is required when setup needs your password",
             )
     elif dry_run:
         payload = preflight_dict(plan)

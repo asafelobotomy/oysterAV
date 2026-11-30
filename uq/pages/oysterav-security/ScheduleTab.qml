@@ -30,7 +30,7 @@ SettingsTab {
     SettingsCard {
         title: "Scheduled scans"
         iconName: "appointment-new"
-        help: "A systemd timer in your account runs oysterAV on this schedule."
+        help: "oysterAV scans on its own at these times, without the app open."
         wide: true
         Layout.fillWidth: true
 
