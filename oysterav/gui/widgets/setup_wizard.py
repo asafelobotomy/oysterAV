@@ -24,11 +24,17 @@ from oysterav.gui.widgets.schedule_ui import (
 from oysterav.gui.widgets.packs import PackListWidget
 from oysterav.gui.widgets.setup_wizard_pages import build_pages
 from oysterav.gui.widgets.setup_wizard_text import (
+    PAGE_LAST,
     PAGE_TITLES,
+    PAGE_TOOLS,
+    SCHEDULE_FREQUENCIES,
+    SCHEDULE_PROFILE_NOTES,
+    SCHEDULE_PROFILES,
     format_check_summary,
     format_ready_checklist,
     schedule_timer_button_label,
     should_show_wizard,
+    valid_time_of_day,
 )
 
 __all__ = [
@@ -43,6 +49,8 @@ __all__ = [
 
 class SetupWizard:
     welcome_status: Gtk.Label
+    welcome_spinner: Gtk.Spinner
+    recommended_group: Adw.PreferencesGroup
     auto_install_btn: Gtk.Button
     check_spinner: Gtk.Spinner
     check_label: Gtk.Label
@@ -59,7 +67,6 @@ class SetupWizard:
     wizard_sched_time: Adw.EntryRow
     schedule_label: Gtk.Label
     schedule_btn: Gtk.Button
-    enable_firewall_row: Adw.SwitchRow
     firewall_status_label: Gtk.Label
     firewall_backend_row: Adw.ComboRow
     firewall_hint: Gtk.Label
@@ -108,7 +115,7 @@ class SetupWizard:
         self.dialog.set_title("oysterAV Setup")
         self.dialog.set_transient_for(window)
         self.dialog.set_modal(True)
-        self.dialog.set_default_size(860, 580)
+        self.dialog.set_default_size(880, 640)
 
         self._build_shell()
         build_pages(self)
@@ -135,8 +142,8 @@ class SetupWizard:
             self._on_changed()
 
     def _selected_schedule(self) -> tuple[str, str, str]:
-        profiles = ["quick", "full", "integrity", "suite"]
-        freqs = ["hourly", "daily", "weekly"]
+        profiles = SCHEDULE_PROFILES
+        freqs = SCHEDULE_FREQUENCIES
         p_idx = int(self.wizard_sched_profile.get_selected())
         f_idx = int(self.wizard_sched_frequency.get_selected())
         profile = profiles[p_idx] if 0 <= p_idx < len(profiles) else "quick"
@@ -174,51 +181,57 @@ class SetupWizard:
 
     def _build_shell(self) -> None:
         header = Adw.HeaderBar()
-        self._cancel_btn = make_button("Cancel")
+        # One way out: "Not now". A second close button would leave people guessing which
+        # of the two keeps what they did.
+        header.set_show_end_title_buttons(False)
+        header.set_show_start_title_buttons(False)
+        self._cancel_btn = make_button("Not now")
         self._cancel_btn.connect("clicked", self._on_cancel_clicked)
         header.pack_start(self._cancel_btn)
-
-        self._back_btn = make_button("Back")
-        self._back_btn.connect("clicked", self._on_back_clicked)
-        header.pack_start(self._back_btn)
 
         self._next_btn = make_button("Next", suggested=True)
         self._next_btn.connect("clicked", self._on_next_clicked)
         header.pack_end(self._next_btn)
+        self._back_btn = make_button("Back")
+        self._back_btn.connect("clicked", self._on_back_clicked)
+        header.pack_end(self._back_btn)
 
         self._sidebar = Gtk.ListBox()
-        self._sidebar.set_size_request(180, -1)
+        self._sidebar.set_size_request(190, -1)
         self._sidebar.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self._sidebar.add_css_class("navigation-sidebar")
-        for title in PAGE_TITLES:
+        for number, title in enumerate(PAGE_TITLES, start=1):
             row = Gtk.ListBoxRow()
-            row.set_child(Gtk.Label(label=title, xalign=0, margin_start=12, margin_end=12))
-            row.set_selectable(False)
-            row.set_activatable(False)
+            row.set_child(
+                Gtk.Label(label=f"{number}.  {title}", xalign=0, margin_start=12, margin_end=12),
+            )
             self._sidebar.append(row)
+        self._sidebar.connect("row-activated", self._on_sidebar_row)
 
         self._stack = Gtk.Stack()
         self._stack.set_hexpand(True)
         self._stack.set_vexpand(True)
         self._stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
 
-        paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, wide_handle=True)
-        paned.set_start_child(self._sidebar)
-        paned.set_end_child(self._stack)
-        paned.set_shrink_start_child(False)
-        paned.set_shrink_end_child(False)
-        paned.set_resize_start_child(False)
-        paned.set_resize_end_child(True)
-        paned.set_position(190)
-
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        body.append(paned)
+        body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL)
+        body.append(self._sidebar)
+        body.append(Gtk.Separator(orientation=Gtk.Orientation.VERTICAL))
+        body.append(self._stack)
         body.set_vexpand(True)
 
         toolbar = Adw.ToolbarView()
         toolbar.add_top_bar(header)
         toolbar.set_content(body)
         self.dialog.set_content(toolbar)
+
+    def _on_sidebar_row(self, _box: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
+        """Jump to a step from the list, as far as Next would allow."""
+        target = int(row.get_index())
+        if self._nav_busy():
+            target = self._current
+        elif target > PAGE_TOOLS and not self._tools_step_done():
+            target = PAGE_TOOLS
+        self._go_to_page(target)
 
     def _wrap_scrolled(self, content: Gtk.Widget) -> Gtk.ScrolledWindow:
         scroll = Gtk.ScrolledWindow()
@@ -264,15 +277,23 @@ class SetupWizard:
         missing = list(self._setup.get("missing_required") or [])
         reveal = bool(missing) and not self._install_skipped
         self.install_warning.set_title(
-            f"Required packs still missing: {', '.join(missing)}. "
-            "Continue anyway lets you finish setup; the wizard will not keep "
-            "reopening for those packs.",
+            f"oysterAV can't scan without {', '.join(missing)}. "
+            "Continue anyway finishes setup without it and stops asking.",
         )
         self.install_warning.set_button_label("Continue anyway")
         self.install_warning.set_revealed(reveal)
 
     def _on_schedule_prefs_changed(self) -> None:
-        profile, frequency, _at = self._selected_schedule()
+        profile, frequency, at_time = self._selected_schedule()
+        self.wizard_sched_profile.set_subtitle(
+            SCHEDULE_PROFILE_NOTES[SCHEDULE_PROFILES.index(profile)],
+        )
+        time_ok = valid_time_of_day(at_time)
+        self.schedule_btn.set_sensitive(time_ok)
+        if time_ok:
+            self.wizard_sched_time.remove_css_class("error")
+        else:
+            self.wizard_sched_time.add_css_class("error")
         self.schedule_btn.set_label(
             schedule_timer_button_label(
                 present=self._schedule_installed,
@@ -288,13 +309,22 @@ class SetupWizard:
 
         run_in_thread(lambda: self.client.schedule_status(), done, lambda _m: False)
 
+    def _tools_step_done(self) -> bool:
+        if not self._doctor_done or self._doctor_running:
+            return False
+        missing = list(self._setup.get("missing_required") or [])
+        return not missing or self._install_skipped
+
     def _can_advance(self) -> bool:
-        if self._current == 1:
-            if not self._doctor_done or self._doctor_running:
-                return False
-            missing = list(self._setup.get("missing_required") or [])
-            return not missing or self._install_skipped
-        return True
+        return self._current != PAGE_TOOLS or self._tools_step_done()
+
+    def _nav_busy(self) -> bool:
+        return (
+            self._auto_install_busy
+            or self._bootstrap_busy
+            or self._harden_busy
+            or self._finish_pending
+        )
 
     def _go_to_page(self, index: int) -> None:
         self._current = max(0, min(index, len(PAGE_TITLES) - 1))
@@ -302,23 +332,21 @@ class SetupWizard:
         row = self._sidebar.get_row_at_index(self._current)
         if row is not None:
             self._sidebar.select_row(row)
-        if self._current == len(PAGE_TITLES) - 1:
+        if self._current == PAGE_LAST:
             self._refresh_ready_summary()
         self._update_nav()
 
     def _update_nav(self) -> None:
-        busy = (
-            self._auto_install_busy
-            or self._bootstrap_busy
-            or self._harden_busy
-            or self._finish_pending
-        )
+        busy = self._nav_busy()
         self._back_btn.set_sensitive(self._current > 0 and not busy)
-        on_last = self._current == len(PAGE_TITLES) - 1
+        on_last = self._current == PAGE_LAST
         self._next_btn.set_label("Finish" if on_last else "Next")
         self._next_btn.set_sensitive((self._can_advance() or on_last) and not busy)
         self._cancel_btn.set_sensitive(not busy)
         self.auto_install_btn.set_sensitive(not self._auto_install_busy)
+        self.recommended_group.set_sensitive(not self._auto_install_busy)
+        self.welcome_spinner.set_visible(self._auto_install_busy)
+        self.welcome_spinner.set_spinning(self._auto_install_busy)
         if hasattr(self, "harden_btn"):
             self.harden_btn.set_sensitive(not self._harden_busy)
 
@@ -327,7 +355,7 @@ class SetupWizard:
             self._go_to_page(self._current - 1)
 
     def _on_next_clicked(self, *_args: object) -> None:
-        if self._current == len(PAGE_TITLES) - 1:
+        if self._current == PAGE_LAST:
             actions.finish_setup(self, mark_complete=True)
             return
         if not self._can_advance():
@@ -358,6 +386,8 @@ class SetupWizard:
         harden_actions.on_apply_harden(self, *_args)
 
     def _on_open_scan(self, *_args: object) -> None:
+        # Finishes like the Finish button (setup is marked done), then shows the Scan tab.
+        # It used to close without marking, so the wizard came back at the next start.
         if self._on_navigate:
             self._on_navigate("scan")
-        actions.finish_setup(self, mark_complete=False)
+        actions.finish_setup(self, mark_complete=True)

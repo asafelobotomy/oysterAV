@@ -34,7 +34,14 @@ def prepare_firewall_argv(
     force_lockout: bool,
     firewall_backend: str | None = None,
 ) -> None:
-    """Append --select-firewall (preferred) or legacy --with-firewall flags."""
+    """Append --select-firewall (preferred) or legacy --with-firewall flags.
+
+    Port 22 is kept open only when this computer can be reached over SSH. On a desktop with no
+    SSH server nothing can be locked out, so the firewall is turned on without opening it.
+    """
+    from oyst_core.packs.firewall_view import ssh_in_use
+
+    force_lockout = force_lockout or not ssh_in_use()
     backend = (firewall_backend or "").strip().lower()
     if backend in {"ufw", "firewalld", "none"}:
         _prepare_firewall_select(

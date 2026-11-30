@@ -25,18 +25,18 @@ def enable_clamonacc_from_gui(
     on_complete: Callable[[], None] | None = None,
 ) -> None:
     if on_status:
-        on_status("Starting clamonacc…")
+        on_status("Starting real-time protection…")
 
     def done(result: dict[str, Any]) -> bool:
         if on_status:
             if result.get("ok"):
-                on_status("Clamonacc monitoring enabled")
+                on_status("Real-time protection is on")
             else:
-                on_status(f"Clamonacc: {result.get('message', 'failed')}")
+                on_status(f"Real-time protection: {result.get('message', 'failed')}")
         if not result.get("ok") and window:
             show_command_dialog(
                 window,
-                heading="Could not start clamonacc",
+                heading="Could not start real-time protection",
                 body=str(result.get("message", "unknown error")),
                 copy_text="oyst-cli clamonacc enable",
             )
@@ -46,11 +46,11 @@ def enable_clamonacc_from_gui(
 
     def failed(message: str) -> bool:
         if on_status:
-            on_status(f"Clamonacc: {message}")
+            on_status(f"Real-time protection: {message}")
         if window:
             show_command_dialog(
                 window,
-                heading="Could not start clamonacc",
+                heading="Could not start real-time protection",
                 body=message,
                 copy_text="oyst-cli clamonacc enable",
             )
@@ -69,19 +69,19 @@ def disable_clamonacc_from_gui(
     on_complete: Callable[[], None] | None = None,
 ) -> None:
     if on_status:
-        on_status("Stopping clamonacc…")
+        on_status("Stopping real-time protection…")
 
     def done(result: dict[str, Any]) -> bool:
         if result.get("ok"):
             if on_status:
-                on_status("Clamonacc monitoring disabled")
+                on_status("Real-time protection is off")
         else:
             if on_status:
-                on_status(f"Clamonacc: {result.get('message', 'failed')}")
+                on_status(f"Real-time protection: {result.get('message', 'failed')}")
             if window:
                 show_command_dialog(
                     window,
-                    heading="Could not stop clamonacc",
+                    heading="Could not stop real-time protection",
                     body=str(result.get("message", "unknown error")),
                     copy_text="oyst-cli clamonacc disable",
                 )
@@ -91,11 +91,11 @@ def disable_clamonacc_from_gui(
 
     def failed(message: str) -> bool:
         if on_status:
-            on_status(f"Clamonacc: {message}")
+            on_status(f"Real-time protection: {message}")
         if window:
             show_command_dialog(
                 window,
-                heading="Could not stop clamonacc",
+                heading="Could not stop real-time protection",
                 body=message,
                 copy_text="oyst-cli clamonacc disable",
             )
@@ -172,12 +172,16 @@ def _on_folder_selected(
 
     def done(added: str) -> bool:
         if on_status:
-            on_status(f"Added watch path: {added}")
+            on_status(f"Now watching {added}")
         if on_complete:
             on_complete()
         return False
 
-    run_in_thread(worker, done, lambda m: on_status(f"Path error: {m}") if on_status else False)
+    run_in_thread(
+        worker,
+        done,
+        lambda m: on_status(f"Could not change the folder list: {m}") if on_status else False,
+    )
 
 
 def remove_clamonacc_path_from_gui(
@@ -193,12 +197,16 @@ def remove_clamonacc_path_from_gui(
 
     def done(removed: str) -> bool:
         if on_status:
-            on_status(f"Removed watch path: {removed}")
+            on_status(f"No longer watching {removed}")
         if on_complete:
             on_complete()
         return False
 
-    run_in_thread(worker, done, lambda m: on_status(f"Path error: {m}") if on_status else False)
+    run_in_thread(
+        worker,
+        done,
+        lambda m: on_status(f"Could not change the folder list: {m}") if on_status else False,
+    )
 
 
 def populate_clamonacc_paths(
@@ -213,8 +221,8 @@ def populate_clamonacc_paths(
         group.remove(row)
     path_rows.clear()
     if not paths:
-        empty = action_row(title="No watched paths configured")
-        empty.set_subtitle("Add folders for on-access scanning")
+        empty = action_row(title="No folders are being watched")
+        empty.set_subtitle("Add a folder above to start")
         group.add(empty)
         path_rows.append(empty)
         return
@@ -226,171 +234,3 @@ def populate_clamonacc_paths(
         action.add_suffix(remove_btn)
         group.add(action)
         path_rows.append(action)
-
-
-def _run_ensure(
-    worker: Callable[[], dict[str, Any]],
-    *,
-    window: Gtk.Window | None,
-    heading: str,
-    copy_text: str,
-    on_status: Callable[[str], None] | None,
-    on_complete: Callable[[], None] | None,
-) -> None:
-    def start() -> None:
-        if on_status:
-            on_status(f"{heading}…")
-
-        def done(result: dict[str, Any]) -> bool:
-            ok = bool(result.get("ok"))
-            msg = str(result.get("message") or result.get("error") or ("ok" if ok else "failed"))
-            if on_status:
-                on_status(msg)
-            if not ok and window:
-                show_command_dialog(window, heading=heading, body=msg, copy_text=copy_text)
-            if on_complete:
-                on_complete()
-            return False
-
-        def failed(message: str) -> bool:
-            if on_status:
-                on_status(message)
-            if window:
-                show_command_dialog(window, heading=heading, body=message, copy_text=copy_text)
-            if on_complete:
-                on_complete()
-            return False
-
-        run_in_thread(worker, done, failed)
-
-    if window is None:
-        start()
-        return
-    dialog = Adw.MessageDialog(
-        transient_for=window,
-        heading=heading,
-        body=f"Administrator authentication may be required.\n\n{copy_text}",
-    )
-    dialog.add_response("cancel", "Cancel")
-    dialog.add_response("confirm", "Continue")
-    dialog.set_default_response("confirm")
-    dialog.set_response_appearance("confirm", Adw.ResponseAppearance.SUGGESTED)
-
-    def on_response(_dlg: Adw.MessageDialog, response: str) -> None:
-        if response == "confirm":
-            start()
-        elif on_complete:
-            on_complete()
-
-    dialog.connect("response", on_response)
-    dialog.present()
-
-
-def ensure_fdpass_from_gui(
-    client: OystClient,
-    *,
-    window: Gtk.Window | None = None,
-    on_status: Callable[[str], None] | None = None,
-    on_complete: Callable[[], None] | None = None,
-) -> None:
-    _run_ensure(
-        client.clamonacc_ensure_fdpass,
-        window=window,
-        heading="Ensure clamonacc --fdpass",
-        copy_text="oyst-cli clamonacc ensure-fdpass --confirm",
-        on_status=on_status,
-        on_complete=on_complete,
-    )
-
-
-def ensure_prevention_from_gui(
-    client: OystClient,
-    *,
-    window: Gtk.Window | None = None,
-    on_status: Callable[[str], None] | None = None,
-    on_complete: Callable[[], None] | None = None,
-) -> None:
-    _run_ensure(
-        client.clamonacc_ensure_prevention,
-        window=window,
-        heading="Ensure host OnAccessPrevention",
-        copy_text="oyst-cli clamonacc ensure-prevention --confirm",
-        on_status=on_status,
-        on_complete=on_complete,
-    )
-
-
-def ensure_virusevent_from_gui(
-    client: OystClient,
-    *,
-    window: Gtk.Window | None = None,
-    on_status: Callable[[str], None] | None = None,
-    on_complete: Callable[[], None] | None = None,
-) -> None:
-    _run_ensure(
-        client.virusevent_ensure,
-        window=window,
-        heading="Ensure VirusEvent bridge",
-        copy_text="oyst-cli virusevent ensure --confirm",
-        on_status=on_status,
-        on_complete=on_complete,
-    )
-
-
-def refresh_onaccess_probe_row(client: OystClient, row: Adw.ActionRow) -> None:
-    def done(status: dict[str, Any]) -> bool:
-        details = status.get("details") or {}
-        onaccess = details.get("onaccess") or {}
-        classification = onaccess.get("classification") or "unknown"
-        enforced = bool(onaccess.get("prevention_enforced"))
-        row.set_subtitle(
-            f"{classification}" + (" · blocking" if enforced else " · not blocking"),
-        )
-        return False
-
-    run_in_thread(client.clamonacc_status, done, lambda _m: False)
-
-
-def build_host_cocontrol_group(
-    client: OystClient,
-    *,
-    get_window: Callable[[], Gtk.Window | None],
-    on_status: Callable[[str], None] | None,
-    on_complete: Callable[[], None] | None,
-) -> tuple[Adw.PreferencesGroup, Adw.ActionRow]:
-    """Build Real-time host co-control group; returns (group, probe_row)."""
-    group = Adw.PreferencesGroup(
-        title="Host ClamAV co-control",
-        description=(
-            "Surgical host edits only. Prevention is opt-in and path-scoped; "
-            "blocking large trees can hurt performance (see operator guide)."
-        ),
-    )
-    probe = action_row(title="On-access probe")
-    probe.set_subtitle("Classification from host clamd.conf")
-    group.add(probe)
-    actions: list[tuple[str, str, Callable[..., None]]] = [
-        ("Ensure --fdpass", "oyst-cli clamonacc ensure-fdpass --confirm", ensure_fdpass_from_gui),
-        (
-            "Ensure prevention",
-            "oyst-cli clamonacc ensure-prevention --confirm",
-            ensure_prevention_from_gui,
-        ),
-        ("Ensure VirusEvent", "oyst-cli virusevent ensure --confirm", ensure_virusevent_from_gui),
-    ]
-    for title, copy, fn in actions:
-        row = action_row(title=title)
-        row.set_subtitle(copy)
-        btn = make_button("Ensure…", row_suffix=True)
-        btn.connect(
-            "clicked",
-            lambda _b, call=fn: call(
-                client,
-                window=get_window(),
-                on_status=on_status,
-                on_complete=on_complete,
-            ),
-        )
-        row.add_suffix(btn)
-        group.add(row)
-    return group, probe

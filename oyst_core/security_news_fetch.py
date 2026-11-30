@@ -240,7 +240,10 @@ def fetch_security_news(
         max_age_days=cache_window,
         limit=MAX_CACHE_ITEMS,
     )
-    if not items and cached is not None:
+    cached_sources = cached.get("sources") if cached is not None else None
+    # Fall back to the old cache only when it was built from the same sources: after the
+    # selection changes, headlines from feeds that are now switched off must not come back.
+    if not items and cached is not None and cached_sources == selected:
         result = dict(cached)
         result["stale"] = True
         result["from_cache"] = True

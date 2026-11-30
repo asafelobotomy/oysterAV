@@ -35,8 +35,8 @@ from oysterav.gui.widgets.packs_install_ui import (
 
 _TIER_ORDER = (PackTier.REQUIRED, PackTier.RECOMMENDED, PackTier.OPTIONAL)
 _GROUP_DESCRIPTION = (
-    "Tools from the system PATH or a private runtime copy. "
-    "Remove only deletes a private copy (not system packages)."
+    "oysterAV uses the copy your system provides, or keeps its own in your home folder. "
+    "Remove deletes only oysterAV's own copy."
 )
 
 
@@ -157,14 +157,14 @@ class PackListWidget:
         bulk.set_description(_GROUP_DESCRIPTION)
         install_row = action_row(title="Install All")
         install_row.set_subtitle(
-            "Install missing packs (required first, then recommended, then optional)",
+            "Everything switched on below, most important first",
         )
         install_row.add_suffix(self.install_all_btn)
         self.install_all_btn.set_sensitive(bool(missing))
         bulk.add(install_row)
         expander = make_bulk_expander(
-            "Packs to install",
-            subtitle="Toggle which missing packs Install All includes",
+            "Tools to install",
+            subtitle="Switch off any you don't want",
             expanded=bool(missing),
         )
         by_name = {str(p.get("name") or ""): p for p in display}

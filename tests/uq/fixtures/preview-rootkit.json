@@ -1,7 +1,7 @@
 {
   "recipe": "scan-privileged",
   "title": "Start scan",
-  "summary": "200,020+ files, 3 scanner(s)",
+  "summary": "200,000+ files, 3 scanner(s)",
   "needs_elevation": true,
   "privileged": [
     {
@@ -21,7 +21,7 @@
     }
   ],
   "local": [],
-  "body": "Integrity and audit scanners require one admin authentication.\n\nAdministrator authentication is required once for:\n  \u2022 chkrootkit scan\n  \u2022 rkhunter rootkit check\n  \u2022 unhide hidden-process scan\n\nYou will not be asked again until this action finishes.",
+  "body": "The whole-system checks need your password once.\n\nWith it, oysterAV will:\n  \u2022 chkrootkit scan\n  \u2022 rkhunter rootkit check\n  \u2022 unhide hidden-process scan\n\nYou won't be asked again until this is done.",
   "changes": [
     {
       "label": "chkrootkit scan",
@@ -41,7 +41,7 @@
     {
       "label": "/",
       "group": "Looks at",
-      "detail": "200,020+ files"
+      "detail": "200,000+ files"
     }
   ],
   "would_refuse": false,

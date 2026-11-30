@@ -24,7 +24,7 @@ def test_install_pack_already_installed() -> None:
 def test_install_pack_maldet_aur_confirm() -> None:
     mock_pack = MagicMock()
     mock_pack.doctor.return_value.installed = False
-    mock_pack.doctor.return_value.install_hint = "sudo paru -S maldet"
+    mock_pack.doctor.return_value.install_hint = "paru -S maldet"
     with (
         patch("oyst_core.pack_install.get_registry") as reg,
         patch("oyst_core.pack_install.is_full_mode", return_value=False),

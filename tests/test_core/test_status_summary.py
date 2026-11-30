@@ -204,6 +204,14 @@ def test_firewall_and_boot_guard_checks(tmp_path: Path) -> None:
     assert firewall_check(conf)["state"] == "warning"
     conf.write_text("# x\nENABLED=yes\n")
     assert firewall_check(conf)["state"] == "ok"
+    # Where ufw ships a systemd unit, "on" must also mean "starts at boot".
+    unit = tmp_path / "ufw.service"
+    unit.write_text("[Unit]\n")
+    link = tmp_path / "wants-ufw.service"
+    not_at_boot = firewall_check(conf, (unit,), link)
+    assert not_at_boot["state"] == "warning" and "restart" in not_at_boot["detail"]
+    link.symlink_to(unit)
+    assert firewall_check(conf, (unit,), link)["state"] == "ok"
 
     script = tmp_path / "guard"
     script.write_text("#!/bin/sh\necho 'stale boot image' >&2\n")

@@ -81,13 +81,13 @@ class DashboardPage:
 
         self._cards: dict[str, StatusCard] = {}
         titles = {
-            "protection": "Protection",
-            "definitions": "Definitions",
-            "realtime": "Real-time",
+            "protection": "Scanner",
+            "definitions": "Virus definitions",
+            "realtime": "Real-time protection",
             "last_scan": "Last scan",
             "quarantine": "Quarantine",
-            "host_shield": "Host shield",
-            "helper": "Helper",
+            "host_shield": "Firewall",
+            "helper": "Admin helper",
         }
         for cid in _CORE_IDS:
             card = StatusCard(titles[cid], on_activate=self._make_activate(cid))
@@ -247,7 +247,7 @@ class DashboardPage:
             self._card_nav["helper"] = helper.nav
 
     def _apply_error(self, message: str) -> bool:
-        self._set_status(f"Could not reach the backend: {message}")
+        self._set_status(f"oysterAV's background service is not answering: {message}")
         return False
 
     def _clear_history_rows(self) -> None:
@@ -294,17 +294,17 @@ class DashboardPage:
             self._history_rows.append(row)
 
     def _ensure_clamd(self) -> None:
-        self._set_status("Starting ClamAV daemon…")
+        self._set_status("Starting the virus scanner…")
 
         def done(result: dict[str, Any]) -> bool:
             if result.get("ok"):
-                self._set_status("ClamAV daemon started")
+                self._set_status("The virus scanner is running")
             else:
-                self._set_status(f"ClamAV daemon: {result.get('message', 'failed')}")
+                self._set_status(f"Virus scanner: {result.get('message', 'failed')}")
                 if self._window:
                     show_command_dialog(
                         self._window,
-                        heading="Could not start clamd",
+                        heading="Could not start the virus scanner",
                         body=str(result.get("message", "unknown error")),
                         copy_text="oyst-cli clamav clamd ensure",
                     )

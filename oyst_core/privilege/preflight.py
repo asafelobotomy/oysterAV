@@ -11,16 +11,16 @@ def preflight_body(plan: PrivilegePlan) -> str:
     privileged = plan.ordered_privileged_steps()
     local = plan.ordered_local_steps()
     if privileged:
-        lines.append("Administrator authentication is required once for:")
+        lines.append("With it, oysterAV will:")
         for step in privileged:
             lines.append(f"  • {step.label}")
         lines.append("")
     if local:
-        lines.append("Then continues without further password prompts for:")
+        lines.append("Then, without asking again:")
         for step in local:
             lines.append(f"  • {step.label}")
         lines.append("")
-    lines.append("You will not be asked again until this action finishes.")
+    lines.append("You won't be asked again until this is done.")
     return "\n".join(lines).strip()
 
 

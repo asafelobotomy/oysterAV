@@ -191,7 +191,10 @@ def run_setup(
             n for n in missing_recommended if n not in missing_required
         ]
     else:
-        set_config_value("setup.skipped_steps", "required_packs")
+        # Record the skip only when something needed really is missing: Finish also comes
+        # through here, and a blanket skip stopped setup from ever asking for ClamAV again.
+        if _missing_pack_names(packs_status, PackTier.REQUIRED):
+            set_config_value("setup.skipped_steps", "required_packs")
         steps.append({"step": "install-packs", "ok": True, "skipped": True})
 
     want_propupd = not skip_bootstrap and not (is_full_mode() and full_bootstrap)

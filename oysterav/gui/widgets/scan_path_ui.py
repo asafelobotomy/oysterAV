@@ -88,7 +88,7 @@ def update_path_label(page: _ScanPathHost) -> None:
     if paths == default:
         page.path_label.set_text(f"Default paths for {profile}: {', '.join(paths)}")
     else:
-        page.path_label.set_text(f"Selected: {', '.join(paths)}")
+        page.path_label.set_text(f"Scanning: {', '.join(paths)}")
     update_clear_path_visibility(page)
 
 

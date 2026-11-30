@@ -105,7 +105,7 @@ SettingsTab {
             }
         }
         UqLabel {
-            text: "Recommended also applies host hardening and turns the firewall on. Basic installs the scanners and the scan timer and leaves the rest as it is."
+            text: "Recommended also applies the hardening settings and turns the firewall on. Basic installs the scanners and the scan schedule and leaves the rest as it is."
             opacity: 0.7
             wrapMode: Text.Wrap
             Layout.fillWidth: true

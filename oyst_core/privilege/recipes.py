@@ -70,13 +70,13 @@ def build_scan_privileged_plan(
         helper_argv.append("--rkh-overlay")
 
     summary = (
-        "Integrity and audit scanners run first (one admin authentication), "
+        "Integrity and audit scanners run first (one password prompt), "
         "then malware scanners continue without further password prompts."
         if privileged and local
         else (
-            "Integrity and audit scanners require one admin authentication."
+            "The whole-system checks need your password once."
             if privileged
-            else "No administrator authentication is required for this scan."
+            else "This scan does not need your password."
         )
     )
 
@@ -124,7 +124,7 @@ def build_setup_plan(
         steps = [
             PrivilegeStep(
                 id="setup",
-                label="Install packs and apply recommended host hardenings",
+                label="Install the security tools and apply safe settings",
                 priority=PRIORITY_REQUIRED,
             ),
         ]
@@ -140,10 +140,10 @@ def build_setup_plan(
     if disclosure_only:
         return PrivilegePlan(
             recipe="setup",
-            title="Auto-Install",
+            title="Set up oysterAV",
             summary=(
-                "Administrator authentication is required once to install security packs "
-                "and apply recommended host hardenings."
+                "Your password is needed once to install the security tools "
+                "and apply safe settings."
             ),
             argv1="",
             helper_argv=[],
@@ -153,10 +153,9 @@ def build_setup_plan(
         )
     return PrivilegePlan(
         recipe="setup",
-        title="Auto-Install",
+        title="Set up oysterAV",
         summary=(
-            "Administrator authentication is required once to install security packs "
-            "and apply recommended host hardenings."
+            "Your password is needed once to install the security tools and apply safe settings."
         ),
         argv1="setup-concert",
         helper_argv=list(helper_argv),
@@ -173,13 +172,13 @@ def build_harden_plan(
 ) -> PrivilegePlan:
     """Plan for setup-harden (safe host hardenings only)."""
     labels = {
-        "harden-clamd": "Ensure clamd is enabled and running",
-        "harden-fdpass": "Ensure clamonacc --fdpass",
-        "harden-virusevent": "Ensure VirusEvent bridge",
-        "harden-disable-cache": "Ensure DisableCache for on-access",
-        "harden-rkhunter-defaults": "Ensure rkhunter DISABLE_TESTS defaults",
-        "firewall-ensure": "Enable host firewall (SSH-safe)",
-        "harden": "Apply recommended ClamAV, rkhunter, and firewall defaults",
+        "harden-clamd": "Keep the ClamAV scanner running",
+        "harden-fdpass": "Let real-time protection read every file",
+        "harden-virusevent": "Report real-time detections",
+        "harden-disable-cache": "Re-scan files every time on ClamAV older than 1.5",
+        "harden-rkhunter-defaults": "Turn off rkhunter's noisiest test",
+        "firewall-ensure": "Turn on the firewall",
+        "harden": "Apply safe ClamAV, rkhunter and firewall settings",
     }
     ids = list(step_ids) if step_ids else ["harden"]
     steps = [
@@ -193,11 +192,8 @@ def build_harden_plan(
     if disclosure_only:
         return PrivilegePlan(
             recipe="harden",
-            title="Apply hardenings",
-            summary=(
-                "Administrator authentication is required once to apply "
-                "recommended host hardenings."
-            ),
+            title="Apply safe scanner settings",
+            summary=("Your password is needed once to apply the safe scanner settings."),
             argv1="",
             helper_argv=[],
             privileged_steps=steps,
@@ -205,10 +201,8 @@ def build_harden_plan(
         )
     return PrivilegePlan(
         recipe="harden",
-        title="Apply hardenings",
-        summary=(
-            "Administrator authentication is required once to apply recommended host hardenings."
-        ),
+        title="Apply safe scanner settings",
+        summary=("Your password is needed once to apply the safe scanner settings."),
         argv1="setup-harden",
         helper_argv=list(helper_argv),
         privileged_steps=steps if helper_argv else [],
@@ -229,7 +223,7 @@ def build_rkhunter_resolve_plan(
         recipe="resolve-rkhunter",
         title="Resolve rkhunter findings",
         summary=(
-            "Administrator authentication is required once to update the oysterAV "
+            "Your password is needed once to update the oysterAV "
             "rkhunter whitelist overlay. Does not edit sshd_config or delete files."
         ),
         argv1="rkhunter-whitelist",
@@ -267,7 +261,7 @@ def build_install_packs_plan(
     ]
     if elevate:
         summary = (
-            "Administrator authentication is required once to install the selected "
+            "Your password is needed once to install the selected "
             "security packs (required first, then recommended, then optional)."
         )
         helper_argv: list[str] = []

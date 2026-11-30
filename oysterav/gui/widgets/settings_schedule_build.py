@@ -40,26 +40,27 @@ if TYPE_CHECKING:
 
 def build_schedule_group(page: SettingsPage) -> None:
     prefs = Adw.PreferencesPage()
-    schedule = Adw.PreferencesGroup(title="Scheduling")
+    schedule = Adw.PreferencesGroup(title="Scheduled scans")
     schedule.set_description(
-        "Configure when and what the systemd user timer scans. "
-        "Changes save automatically and update the timer.",
+        "Choose when oysterAV scans on its own and what it checks. Changes are saved as you go.",
     )
 
-    page.schedule_status_row = action_row(title="Timer status")
+    page.schedule_status_row = action_row(title="Right now")
     page.schedule_status_row.set_subtitle("Loading…")
     schedule.add(page.schedule_status_row)
 
-    page.sched_enabled_row = switch_row(title="Enable scheduled scan")
-    page.sched_enabled_row.set_subtitle("Enable or disable the systemd user timer")
+    page.sched_enabled_row = switch_row(title="Scan on a schedule")
+    page.sched_enabled_row.set_subtitle("Run a scan automatically at the time below")
     page.sched_enabled_row.connect(
         "notify::active",
         lambda *a: on_sched_enabled_saved(page, *a),
     )
     schedule.add(page.sched_enabled_row)
 
-    page.sched_profile_row = combo_row(title="Scan profile")
-    page.sched_profile_row.set_subtitle("Preset packs and paths (custom needs packs)")
+    page.sched_profile_row = combo_row(title="Scan type")
+    page.sched_profile_row.set_subtitle(
+        "Quick checks Downloads and Desktop. Full checks your whole home folder."
+    )
     bind_string_combo_row(page.sched_profile_row, SCHEDULE_PROFILE_LABELS)
     page.sched_profile_row.connect(
         "notify::selected",
@@ -67,8 +68,8 @@ def build_schedule_group(page: SettingsPage) -> None:
     )
     schedule.add(page.sched_profile_row)
 
-    page.sched_frequency_row = combo_row(title="Frequency")
-    page.sched_frequency_row.set_subtitle("How often the user timer fires")
+    page.sched_frequency_row = combo_row(title="How often")
+    page.sched_frequency_row.set_subtitle("Daily suits most people")
     bind_string_combo_row(page.sched_frequency_row, FREQUENCY_LABELS)
     page.sched_frequency_row.connect(
         "notify::selected",
@@ -76,14 +77,14 @@ def build_schedule_group(page: SettingsPage) -> None:
     )
     schedule.add(page.sched_frequency_row)
 
-    page.sched_time_row = entry_row(title="Time (HH:MM)")
-    page.sched_time_row.set_tooltip_text("Local time for daily and weekly schedules")
+    page.sched_time_row = entry_row(title="Time (24-hour, like 02:00)")
+    page.sched_time_row.set_tooltip_text("Your local time. Used for daily and weekly scans.")
     page.sched_time_row.set_show_apply_button(True)
     page.sched_time_row.connect("apply", lambda *a: on_sched_time_saved(page, *a))
     schedule.add(page.sched_time_row)
 
-    page.sched_weekday_row = combo_row(title="Weekday")
-    page.sched_weekday_row.set_subtitle("Used when frequency is weekly")
+    page.sched_weekday_row = combo_row(title="Day of the week")
+    page.sched_weekday_row.set_subtitle("Used for weekly scans")
     bind_string_combo_row(page.sched_weekday_row, WEEKDAY_LABELS)
     page.sched_weekday_row.connect(
         "notify::selected",
@@ -91,10 +92,9 @@ def build_schedule_group(page: SettingsPage) -> None:
     )
     schedule.add(page.sched_weekday_row)
 
-    page.sched_calendar_row = entry_row(title="Custom OnCalendar")
+    page.sched_calendar_row = entry_row(title="Custom timing (systemd calendar format)")
     page.sched_calendar_row.set_tooltip_text(
-        "Required when frequency is Custom. Example: *-*-* 03:30:00. "
-        "Press the row checkmark to save.",
+        "Only used when How often is Custom. Example: *-*-* 03:30:00. Press the tick to save.",
     )
     page.sched_calendar_row.set_show_apply_button(True)
     page.sched_calendar_row.connect(
@@ -103,25 +103,25 @@ def build_schedule_group(page: SettingsPage) -> None:
     )
     schedule.add(page.sched_calendar_row)
 
-    page.sched_packs_row = entry_row(title="Packs override")
+    page.sched_packs_row = entry_row(title="Tools to use (blank for the usual ones)")
     page.sched_packs_row.set_tooltip_text(
-        "Comma-separated packs; empty uses the profile default. Press the row checkmark to save.",
+        "Tool names separated by commas, for example clamav, rkhunter. Press the tick to save.",
     )
     page.sched_packs_row.set_show_apply_button(True)
     page.sched_packs_row.connect("apply", lambda *a: on_sched_packs_saved(page, *a))
     schedule.add(page.sched_packs_row)
 
-    page.sched_paths_row = entry_row(title="Paths override")
+    page.sched_paths_row = entry_row(title="Folders to scan (blank for the usual ones)")
     page.sched_paths_row.set_tooltip_text(
-        "Comma-separated paths; empty uses the profile default. Press the row checkmark to save.",
+        "Folders separated by commas, like ~/Downloads, ~/Documents. Press the tick to save.",
     )
     page.sched_paths_row.set_show_apply_button(True)
     page.sched_paths_row.connect("apply", lambda *a: on_sched_paths_saved(page, *a))
     schedule.add(page.sched_paths_row)
 
-    page.sched_quarantine_row = combo_row(title="Quarantine")
+    page.sched_quarantine_row = combo_row(title="Quarantine what it finds")
     page.sched_quarantine_row.set_subtitle(
-        "Timer override — Auto follows General auto-quarantine",
+        "Whether a scheduled scan locks away threats on its own",
     )
     bind_string_combo_row(page.sched_quarantine_row, QUARANTINE_LABELS)
     page.sched_quarantine_row.connect(
@@ -130,9 +130,9 @@ def build_schedule_group(page: SettingsPage) -> None:
     )
     schedule.add(page.sched_quarantine_row)
 
-    page.sched_backend_row = combo_row(title="Scan backend")
+    page.sched_backend_row = combo_row(title="Scanner")
     page.sched_backend_row.set_subtitle(
-        "Timer override — Inherit follows General scan backend",
+        "Which scanner scheduled scans use",
     )
     bind_string_combo_row(page.sched_backend_row, SCHED_BACKEND_LABELS)
     page.sched_backend_row.connect(
@@ -141,9 +141,9 @@ def build_schedule_group(page: SettingsPage) -> None:
     )
     schedule.add(page.sched_backend_row)
 
-    page.sched_persistent_row = switch_row(title="Catch up missed runs")
+    page.sched_persistent_row = switch_row(title="Catch up after a missed scan")
     page.sched_persistent_row.set_subtitle(
-        "Run missed scans after boot or login (systemd Persistent=true)",
+        "If the computer was off at scan time, scan soon after it next starts",
     )
     page.sched_persistent_row.connect(
         "notify::active",
@@ -151,9 +151,9 @@ def build_schedule_group(page: SettingsPage) -> None:
     )
     schedule.add(page.sched_persistent_row)
 
-    run_row = action_row(title="Run scheduled scan now")
+    run_row = action_row(title="Try it now")
     run_row.set_subtitle(
-        "Runs once with the current saved schedule (does not change the timer)",
+        "Runs the scheduled scan once, right away. The schedule stays as it is.",
     )
     page._schedule_run_btn = make_button("Run now", suggested=True, row_suffix=True)
     page._schedule_run_btn.connect("clicked", page._on_schedule_run_now)

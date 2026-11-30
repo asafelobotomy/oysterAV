@@ -17,12 +17,13 @@ SCHEDULE_PROFILE_LABELS = [
     for p in ScanProfile
 ]
 BACKEND_OPTIONS = ["auto", "clamd", "clamscan"]
+BACKEND_LABELS = ["Automatic", "Background scanner (faster)", "One-off scanner (slower)"]
 SCHED_BACKEND_OPTIONS = ["inherit", "auto", "clamd", "clamscan"]
 SCHED_BACKEND_LABELS = [
-    "Inherit (use General scan backend)",
-    "auto",
-    "clamd",
-    "clamscan",
+    "Same as General",
+    "Automatic",
+    "Background scanner (faster)",
+    "One-off scanner (slower)",
 ]
 THEME_OPTIONS: list[str] = list(UI_THEME_IDS)
 THEME_LABELS = [UI_THEME_LABELS[t] for t in UI_THEME_IDS]
@@ -41,18 +42,18 @@ WEEKDAY_LABELS = [
     "Sunday",
 ]
 QUARANTINE_OPTIONS = ["auto", "on", "off"]
-QUARANTINE_LABELS = ["Auto (follow General)", "Always on", "Always off"]
+QUARANTINE_LABELS = ["Same as General", "Always on", "Always off"]
 SCHEDULE_APPLY_DEBOUNCE_MS = 700
 
 # Sidebar section id → label (order is navigation order).
 SETTINGS_SECTIONS: tuple[tuple[str, str], ...] = (
     ("general", "General"),
-    ("services", "Services"),
-    ("realtime", "Real-time"),
-    ("scheduling", "Scheduling"),
-    ("host_audit", "Host & audit"),
-    ("terminal", "Terminal"),
-    ("maintenance", "Maintenance"),
-    ("packs", "Security packs"),
+    ("services", "Background services"),
+    ("realtime", "Real-time protection"),
+    ("scheduling", "Scheduled scans"),
+    ("host_audit", "Change history"),
+    ("terminal", "Activity log"),
+    ("maintenance", "Updates"),
+    ("packs", "Security tools"),
 )
 SETTINGS_SECTION_IDS = {section_id for section_id, _ in SETTINGS_SECTIONS}

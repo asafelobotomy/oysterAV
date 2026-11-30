@@ -93,7 +93,7 @@ def rebuild_rule_rows(
         page._rules_fallback.set_visible(False)
         empty = action_row(
             title="No rules yet",
-            subtitle="Use Add rule… to allow or deny a port",
+            subtitle="Everything incoming is blocked. Use Add rule… to open a port.",
         )
         page._rules_list_group.add(empty)
         page._rules_empty_row = empty
@@ -104,8 +104,8 @@ def rebuild_rule_rows(
     page.rules_buffer.set_text(text or "(no rules)")
     page._rules_fallback.set_visible(True)
     note = action_row(
-        title="Zone dump",
-        subtitle="Use Add rule… for ports/services; rich rules above",
+        title="Everything firewalld has set",
+        subtitle="The full list, as firewalld reports it",
     )
     page._rules_list_group.add(note)
     page._rules_empty_row = note
@@ -148,7 +148,7 @@ def _entry_to_delete_rule(entry: dict[str, Any]) -> dict[str, Any] | None:
 def present_remove_rule(page: ShieldPage, entry: dict[str, Any]) -> None:
     rule = _entry_to_delete_rule(entry)
     if rule is None:
-        page._set_status("This rule cannot be removed from the list")
+        page._set_status("This rule cannot be removed from here")
         return
     port = str(rule["port"])
     proto = str(rule["proto"])
@@ -160,12 +160,12 @@ def present_remove_rule(page: ShieldPage, entry: dict[str, Any]) -> None:
         page,
         heading=f"Remove {label}?",
         body=(
-            "This can lock out SSH. Prefer keeping an allow rule for 22."
+            "This is the remote sign-in (SSH) rule. Removing it can lock you out."
             if force
-            else f"Delete the UFW rule ({label})."
+            else f"Deletes the rule ({label})."
         ),
         action_id="force" if force else "remove",
-        action_label="Remove (force lockout risk)" if force else "Remove",
+        action_label="Remove anyway" if force else "Remove",
         destructive=True,
         worker=lambda: request_firewall_ufw_rule(
             page.client,
@@ -193,23 +193,25 @@ def present_delete_selected(page: ShieldPage) -> None:
             continue
         rule = _entry_to_delete_rule(entry)
         if rule is None:
-            page._set_status("A selected rule cannot be removed exactly; nothing deleted")
+            page._set_status(
+                "One of the ticked rules cannot be removed from here, so nothing was deleted"
+            )
             return
         rules.append(rule)
     if not rules:
-        page._set_status("Select one or more rules to delete")
+        page._set_status("Tick one or more rules first")
         return
     force = any(r.get("port") == "22" for r in rules)
     confirm_and_run(
         page,
-        heading=f"Delete {len(rules)} selected rule(s)?",
+        heading=f"Delete the ticked rules ({len(rules)})?",
         body=(
-            "Includes port 22 — can lock out SSH."
+            "This includes the remote sign-in (SSH) rule. Removing it can lock you out."
             if force
-            else "One authentication deletes all selected UFW rules."
+            else "You will be asked for your password once."
         ),
         action_id="force" if force else "remove",
-        action_label="Delete (force lockout risk)" if force else "Delete selected",
+        action_label="Delete anyway" if force else "Delete",
         destructive=True,
         worker=lambda: request_firewall_ufw_batch(
             page.client,

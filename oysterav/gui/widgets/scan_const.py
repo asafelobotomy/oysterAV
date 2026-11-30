@@ -14,9 +14,9 @@ SCAN_PROFILES: list[ScanProfile] = [
 PROFILE_LABELS = {
     ScanProfile.QUICK: "Quick",
     ScanProfile.FULL: "Full",
-    ScanProfile.SUITE: "Suite (malware + rootkits + hardening audit)",
-    ScanProfile.INTEGRITY: "Integrity (rkhunter + chkrootkit + unhide)",
-    ScanProfile.CUSTOM: "Custom (choose packs on the cards)",
+    ScanProfile.SUITE: "Everything (malware, rootkits and a system check)",
+    ScanProfile.INTEGRITY: "Rootkit check (whole system)",
+    ScanProfile.CUSTOM: "Custom (tick the tools below)",
 }
 
 # Display order by typical wall-clock (longest → quickest). Execution order is
@@ -28,7 +28,7 @@ PATH_PRESETS = [
     ("Home", "~"),
     ("Downloads", "~/Downloads"),
     ("Desktop", "~/Desktop"),
-    ("Custom", ""),
+    ("Somewhere else", ""),
 ]
 
 # Vertical rhythm for the single-column Scan layout (px).

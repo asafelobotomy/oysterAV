@@ -147,19 +147,19 @@ def setup_run_cmd(
     privileged_labels: list[tuple[str, str]] = []
     local_labels: list[tuple[str, str]] = []
     if not skip_packs:
-        privileged_labels.append(("packs", "Install missing required and recommended packs"))
+        privileged_labels.append(("packs", "Install the missing security tools"))
     if enable_linger:
-        privileged_labels.append(("linger", "Enable systemd user linger for scheduled scans"))
+        privileged_labels.append(("linger", "Let scheduled scans run while you are signed out"))
     if not skip_harden:
-        privileged_labels.append(("harden", "Apply recommended host hardenings"))
+        privileged_labels.append(("harden", "Apply safe scanner settings"))
         if enable_firewall:
-            privileged_labels.append(("firewall", "Enable host firewall (SSH-safe)"))
+            privileged_labels.append(("firewall", "Turn on the firewall"))
     elif enable_firewall:
-        privileged_labels.append(("firewall", "Enable host firewall (SSH-safe)"))
+        privileged_labels.append(("firewall", "Turn on the firewall"))
     if not skip_schedule:
-        local_labels.append(("schedule", "Install daily scheduled scan timer"))
+        local_labels.append(("schedule", "Turn on a quick scan every day"))
     if not skip_bootstrap:
-        local_labels.append(("bootstrap", "Runtime / maintenance bootstrap"))
+        local_labels.append(("bootstrap", "Download virus definitions"))
 
     needs_concert = bool(privileged_labels)
     plan = build_setup_plan(
@@ -178,7 +178,7 @@ def setup_run_cmd(
         if needs_concert:
             require_confirm(
                 confirm,
-                message="--confirm required when setup needs administrator authentication",
+                message="--confirm is required when setup needs your password",
             )
     elif dry_run:
         payload = preflight_dict(plan)

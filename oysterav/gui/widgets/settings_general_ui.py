@@ -11,7 +11,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw  # noqa: E402
 
-from oyst_core.security_news import DEFAULT_SOURCE_IDS, NEWS_SOURCES, normalize_max_age_days
+from oyst_core.security_news import NEWS_SOURCES, default_source_ids, normalize_max_age_days
 from oyst_core.ui_theme import DEFAULT_UI_THEME
 from oysterav.gui.widgets.plain_rows import action_row, combo_row, switch_row
 from oysterav.gui.rpc_actions import request_news_refresh
@@ -21,6 +21,7 @@ from oysterav.gui.widgets.clamonacc_ui import refresh_clamonacc_subtitle
 from oysterav.gui.widgets.common import bind_string_combo_row, make_button, run_in_thread
 from oysterav.gui.widgets.schedule_ui import format_timer_status
 from oysterav.gui.widgets.settings_const import (
+    BACKEND_LABELS,
     BACKEND_OPTIONS,
     NEWS_MAX_AGE_LABELS,
     NEWS_MAX_AGE_OPTIONS,
@@ -38,14 +39,14 @@ def build_general_section(page: SettingsPage) -> None:
     prefs = Adw.PreferencesPage()
     general = Adw.PreferencesGroup(title="General")
 
-    page.backend_status_row = action_row(title="oyst-cli backend")
+    page.backend_status_row = action_row(title="Background service")
     page.backend_status_row.set_subtitle("Checking connection…")
     page.backend_status_row.set_sensitive(False)
     general.add(page.backend_status_row)
 
     page.security_news_row = switch_row(title="Security news ticker")
     page.security_news_row.set_subtitle(
-        "Scroll selected advisories in the status bar (severity-prioritized)",
+        "Show security advisories along the top of the window, most serious first",
     )
     page.security_news_row.connect(
         "notify::active",
@@ -53,9 +54,9 @@ def build_general_section(page: SettingsPage) -> None:
     )
     general.add(page.security_news_row)
 
-    page.news_max_age_row = combo_row(title="News freshness")
+    page.news_max_age_row = combo_row(title="Show news from the last")
     page.news_max_age_row.set_subtitle(
-        "Only show advisories published within this window (default: 14 days)",
+        "Older advisories are left out",
     )
     bind_string_combo_row(page.news_max_age_row, NEWS_MAX_AGE_LABELS)
     page.news_max_age_row.connect(
@@ -65,7 +66,7 @@ def build_general_section(page: SettingsPage) -> None:
     general.add(page.news_max_age_row)
 
     news_refresh_row = action_row(title="Refresh security news")
-    news_refresh_row.set_subtitle("Force-refresh selected advisory feeds now")
+    news_refresh_row.set_subtitle("Fetch the latest advisories now")
     news_refresh_btn = make_button("Refresh", row_suffix=True)
     news_refresh_btn.connect("clicked", lambda *a: on_news_refresh(page, *a))
     news_refresh_row.add_suffix(news_refresh_btn)
@@ -75,17 +76,17 @@ def build_general_section(page: SettingsPage) -> None:
 
     sources_group = Adw.PreferencesGroup(
         title="News sources",
-        description="Enable one or more feeds. Highest-severity headlines appear first.",
+        description="Pick the systems you want advisories for. Yours is switched on to start with.",
     )
     page._news_source_rows = {}
     _source_subtitles = {
-        "arch": "Arch Linux Security Advisories (ASA)",
-        "ubuntu": "Ubuntu Security Notices (USN)",
-        "debian": "Debian Security Advisories (DSA)",
-        "gentoo": "Gentoo Linux Security Advisories (GLSA)",
-        "fedora": "Fedora Bodhi security updates",
-        "opensuse": "openSUSE / SUSE security-announce list",
-        "oss-security": "Open Source Security mailing list (seclists)",
+        "arch": "Arch Linux security advisories",
+        "ubuntu": "Ubuntu security notices",
+        "debian": "Debian security advisories",
+        "gentoo": "Gentoo Linux security advisories",
+        "fedora": "Fedora security updates",
+        "opensuse": "openSUSE and SUSE security announcements",
+        "oss-security": "Newly disclosed flaws in open source software",
     }
     for sid, src in NEWS_SOURCES.items():
         row = switch_row(title=src.label)
@@ -97,9 +98,9 @@ def build_general_section(page: SettingsPage) -> None:
 
     general_scan = Adw.PreferencesGroup(title="Scan defaults")
 
-    page.auto_quarantine_row = switch_row(title="Auto-quarantine threats")
+    page.auto_quarantine_row = switch_row(title="Quarantine threats automatically")
     page.auto_quarantine_row.set_subtitle(
-        "Default after scans; Scheduling can override for the timer",
+        "Lock away anything a scan finds. Scheduled scans can use their own setting.",
     )
     page.auto_quarantine_row.connect(
         "notify::active",
@@ -107,32 +108,34 @@ def build_general_section(page: SettingsPage) -> None:
     )
     general_scan.add(page.auto_quarantine_row)
 
-    page.profile_row = combo_row(title="Default scan profile")
+    page.profile_row = combo_row(title="Usual scan type")
     page.profile_row.set_subtitle(
-        "Default for the Scan tab and `oyst-cli scan` when --profile is omitted",
+        "The scan type the Scan tab starts with",
     )
     bind_string_combo_row(page.profile_row, SCHEDULE_PROFILE_LABELS)
     page.profile_row.connect("notify::selected", lambda *a: on_profile_saved(page, *a))
     general_scan.add(page.profile_row)
 
-    page.backend_row = combo_row(title="Scan backend")
+    page.backend_row = combo_row(title="Scanner")
     page.backend_row.set_subtitle(
-        "Default for manual scans (prefer clamd); Scheduling can inherit this",
+        "Automatic uses the faster background scanner when it is running",
     )
-    bind_string_combo_row(page.backend_row, BACKEND_OPTIONS)
+    bind_string_combo_row(page.backend_row, BACKEND_LABELS)
     page.backend_row.connect("notify::selected", lambda *a: on_backend_saved(page, *a))
     general_scan.add(page.backend_row)
 
     appearance = Adw.PreferencesGroup(title="Appearance &amp; desktop")
 
     page.theme_row = combo_row(title="Theme")
-    page.theme_row.set_subtitle("Application colors (default: follow the uQ theme)")
+    page.theme_row.set_subtitle(
+        "Colours for this window. It follows the uQ theme unless you pick one."
+    )
     bind_string_combo_row(page.theme_row, THEME_LABELS)
     page.theme_row.connect("notify::selected", lambda *a: on_theme_saved(page, *a))
     appearance.add(page.theme_row)
 
     page.run_at_startup_row = switch_row(title="Run at startup")
-    page.run_at_startup_row.set_subtitle("Launch oysterAV when you log in (XDG autostart)")
+    page.run_at_startup_row.set_subtitle("Open oysterAV when you sign in")
     page.run_at_startup_row.connect(
         "notify::active",
         lambda *a: on_run_at_startup_saved(page, *a),
@@ -141,7 +144,7 @@ def build_general_section(page: SettingsPage) -> None:
 
     page.start_minimized_row = switch_row(title="Start minimized")
     page.start_minimized_row.set_subtitle(
-        "Hide the window on launch (requires a working tray)",
+        "Start hidden in the system tray",
     )
     page.start_minimized_row.connect(
         "notify::active",
@@ -151,7 +154,7 @@ def build_general_section(page: SettingsPage) -> None:
 
     page.minimize_to_tray_row = switch_row(title="Minimize to tray on close")
     page.minimize_to_tray_row.set_subtitle(
-        "Close hides oysterAV in the tray instead of quitting",
+        "Closing the window keeps oysterAV running in the tray",
     )
     page.minimize_to_tray_row.connect(
         "notify::active",
@@ -197,16 +200,16 @@ def on_news_sources_saved(page: SettingsPage, *_args: object) -> None:
     selected = [sid for sid, row in page._news_source_rows.items() if row.get_active()]
     if not selected:
         # Keep at least one source — re-enable catalog defaults.
-        defaults = list(DEFAULT_SOURCE_IDS)
+        defaults = default_source_ids()
         page._loading = True
         for sid, row in page._news_source_rows.items():
             row.set_active(sid in defaults)
         page._loading = False
         selected = defaults
-        page._set_status("At least one news source is required")
+        page._set_status("At least one news source has to stay on")
 
     def done(_: object) -> bool:
-        page._set_status("Saved security news sources")
+        page._set_status("News sources saved")
         if page._on_security_news_changed:
             # Force refresh so the ticker matches the new selection.
             on_news_refresh(page)
@@ -271,11 +274,13 @@ def apply_settings_data(page: SettingsPage, data: dict[str, Any]) -> bool:
     page._loading = True
     config = data.get("config")
     if not isinstance(config, dict):
-        page.backend_status_row.set_subtitle("Not connected — invalid config response")
+        page.backend_status_row.set_subtitle(
+            "Not running: it sent settings oysterAV could not read"
+        )
         page._loading = False
         return False
 
-    page.backend_status_row.set_subtitle("Connected")
+    page.backend_status_row.set_subtitle("Running")
 
     runtime_status = data.get("runtime") if isinstance(data.get("runtime"), dict) else {}
     page.pack_list.set_packs(list(data.get("packs", [])), runtime=runtime_status)
@@ -299,7 +304,9 @@ def apply_settings_data(page: SettingsPage, data: dict[str, Any]) -> bool:
     page.news_max_age_row.set_selected(NEWS_MAX_AGE_OPTIONS.index(age_key))
     raw_sources = ui.get("security_news_sources")
     enabled_sources = (
-        {str(s) for s in raw_sources} if isinstance(raw_sources, list) else set(DEFAULT_SOURCE_IDS)
+        {str(s) for s in raw_sources}
+        if isinstance(raw_sources, list)
+        else set(default_source_ids())
     )
     for sid, row in page._news_source_rows.items():
         row.set_active(sid in enabled_sources)
@@ -320,17 +327,17 @@ def apply_settings_data(page: SettingsPage, data: dict[str, Any]) -> bool:
     tray_info_raw = tray.get("tray")
     tray_info = tray_info_raw if isinstance(tray_info_raw, dict) else {}
     if not tray_info.get("available", True):
-        hint = str(tray_info.get("hint") or "Tray host unavailable")
-        page.start_minimized_row.set_subtitle(f"Requires a working tray — {hint}")
+        hint = str(tray_info.get("hint") or "no system tray was found")
+        page.start_minimized_row.set_subtitle(f"Needs a system tray: {hint}")
         page.minimize_to_tray_row.set_subtitle(
-            f"Close hides to tray when available — {hint}",
+            f"Needs a system tray: {hint}",
         )
     else:
         page.start_minimized_row.set_subtitle(
-            "Hide the window on launch (requires a working tray)",
+            "Start hidden in the system tray",
         )
         page.minimize_to_tray_row.set_subtitle(
-            "Close hides oysterAV in the tray instead of quitting",
+            "Closing the window keeps oysterAV running in the tray",
         )
 
     clamonacc = config.get("clamonacc", {})

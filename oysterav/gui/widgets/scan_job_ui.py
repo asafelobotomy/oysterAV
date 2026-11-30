@@ -162,7 +162,7 @@ def set_card_state(
         case PackCardState.IDLE:
             card.set_values("Will run", purpose)
         case PackCardState.EXCLUDED:
-            card.set_values("Not used", "Not part of this profile")
+            card.set_values("Not used", "Not part of this scan type")
         case PackCardState.PENDING:
             card.set_values("Waiting", "Starts after earlier packs", css_class="warning")
         case PackCardState.RUNNING:

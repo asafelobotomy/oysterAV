@@ -8,6 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from oyst_core.security_news_sources import DEFAULT_SOURCE_IDS, default_source_ids
 from oyst_core.ui_theme import DEFAULT_UI_THEME, UiThemeId
 
 RuntimeMode = Literal["full", "lite"]
@@ -206,22 +207,20 @@ class UiConfig(BaseModel):
     start_minimized: bool = False
     minimize_to_tray: bool = False
     security_news: bool = True
-    security_news_sources: list[str] = Field(
-        default_factory=lambda: [
-            "arch",
-            "ubuntu",
-            "debian",
-            "fedora",
-            "opensuse",
-            "oss-security",
-        ],
-    )
+    security_news_sources: list[str] = Field(default_factory=default_source_ids)
     security_news_max_age_days: int = 14
     theme: UiThemeId = DEFAULT_UI_THEME
     # One-time marker: configs written before the uQ theme existed had the old
     # default (Gruvbox Dark Hard) auto-saved; it is moved to "uq" once.
     theme_migrated: bool = True
     terminal_show_raw: bool = False
+
+    @field_validator("security_news_sources")
+    @classmethod
+    def _own_distro_news(cls, value: list[str]) -> list[str]:
+        # Up to 0.6.3 every feed was on by default and that list was saved; it now means
+        # "the default", which is this system's own feed.
+        return default_source_ids() if value == list(DEFAULT_SOURCE_IDS) else value
 
 
 class OysterConfig(BaseModel):

@@ -36,12 +36,12 @@ def build_terminal_section(page: SettingsPage) -> None:
     root.set_margin_end(12)
 
     prefs = Adw.PreferencesGroup(
-        title="Terminal",
-        description="Verbose backend log for oysterAV and oyst-cli actions.",
+        title="Activity log",
+        description="A running record of what oysterAV is doing, useful when something goes wrong.",
     )
-    page.terminal_show_raw_row = switch_row(title="Show raw output")
+    page.terminal_show_raw_row = switch_row(title="Show full technical detail")
     page.terminal_show_raw_row.set_subtitle(
-        "Advanced: include full stdout/stderr and RPC payloads (redacted).",
+        "Include the complete output of every tool. Passwords and keys stay hidden.",
     )
     page.terminal_show_raw_row.connect(
         "notify::active",
@@ -49,7 +49,7 @@ def build_terminal_section(page: SettingsPage) -> None:
     )
     prefs.add(page.terminal_show_raw_row)
 
-    actions = action_row(title="Log actions")
+    actions = action_row(title="This log")
     clear_btn = make_button("Clear log", row_suffix=True)
     clear_btn.connect("clicked", lambda *_: on_clear_log(page))
     export_btn = make_button("Export…", row_suffix=True)
@@ -213,8 +213,8 @@ def append_entries(page: SettingsPage, entries: list[dict[str, Any]]) -> None:
 def on_clear_log(page: SettingsPage) -> None:
     dialog = Adw.MessageDialog(
         transient_for=page._window,
-        heading="Clear terminal log?",
-        body="This permanently deletes the session transcript. This cannot be undone.",
+        heading="Clear the activity log?",
+        body="Everything in the log is deleted for good.",
     )
     dialog.add_response("cancel", "Cancel")
     dialog.add_response("confirm", "Clear log")
@@ -230,11 +230,11 @@ def on_clear_log(page: SettingsPage) -> None:
             page._terminal_entries = []
             page._terminal_since_id = 0
             page.terminal_buffer.set_text("")
-            page._set_status("Terminal log cleared")
+            page._set_status("Activity log cleared")
             return False
 
         def on_err(message: str) -> bool:
-            page._set_status(f"Clear failed: {message}")
+            page._set_status(f"Could not clear the log: {message}")
             return False
 
         run_in_thread(lambda: request_terminal_clear(page.client), done, on_err)
@@ -246,8 +246,8 @@ def on_clear_log(page: SettingsPage) -> None:
 def on_export(page: SettingsPage) -> None:
     dialog = Adw.MessageDialog(
         transient_for=page._window,
-        heading="Export terminal log",
-        body="Choose plain text (.txt) or JSON Lines (.jsonl).",
+        heading="Save the activity log",
+        body="Plain text is easiest to read. JSON Lines keeps every detail for tools.",
     )
     dialog.add_response("cancel", "Cancel")
     dialog.add_response("txt", "Text")
@@ -267,7 +267,7 @@ def on_export(page: SettingsPage) -> None:
 def save_export_dialog(page: SettingsPage, *, fmt: str) -> None:
     exports = data_dir() / "exports"
     exports.mkdir(parents=True, exist_ok=True)
-    file_dialog = Gtk.FileDialog(title="Save terminal export")
+    file_dialog = Gtk.FileDialog(title="Save the activity log")
     file_dialog.set_initial_name(f"oysterav-terminal.{fmt}")
     file_dialog.set_initial_folder(Gio.File.new_for_path(str(exports)))
 
@@ -287,13 +287,13 @@ def save_export_dialog(page: SettingsPage, *, fmt: str) -> None:
 
         def done(result: dict[str, Any]) -> bool:
             if not result.get("ok"):
-                page._set_status(f"Export failed: {result.get('error')}")
+                page._set_status(f"Could not save the log: {result.get('error')}")
                 return False
-            page._set_status(f"Exported to {result.get('path')}")
+            page._set_status(f"Saved to {result.get('path')}")
             return False
 
         def on_err(message: str) -> bool:
-            page._set_status(f"Export failed: {message}")
+            page._set_status(f"Could not save the log: {message}")
             return False
 
         run_in_thread(worker, done, on_err)

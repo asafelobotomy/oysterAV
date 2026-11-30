@@ -55,7 +55,7 @@ class QuarantinePage:
         self.delete_btn = make_button("Delete", destructive=True)
         self.delete_btn.set_sensitive(False)
         self.delete_btn.connect("clicked", self._on_delete)
-        self.verify_btn = make_button("Verify vault")
+        self.verify_btn = make_button("Check stored files")
         self.verify_btn.connect("clicked", self._on_verify)
         toolbar.append(self.refresh_btn)
         toolbar.append(self.add_btn)
@@ -86,7 +86,7 @@ class QuarantinePage:
 
         self.empty_page = Adw.StatusPage(
             title="No quarantined items",
-            description="Threats quarantined during scans will appear here.",
+            description="Threats a scan locks away appear here. They cannot run or be opened.",
         )
         self.empty_page.set_icon_name("dialog-password-symbolic")
         self.detail_box.append(self.empty_page)
@@ -173,7 +173,7 @@ class QuarantinePage:
         return False
 
     def _apply_error(self, message: str) -> bool:
-        self._set_status(f"Quarantine error: {message}")
+        self._set_status(f"Could not load quarantine: {message}")
         return False
 
     def _on_row_selected(self, _list: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
@@ -260,7 +260,7 @@ class QuarantinePage:
 
         def failed(message: str) -> bool:
             if self._on_status:
-                self._on_status(f"Quarantine add failed: {message}")
+                self._on_status(f"Could not quarantine that file: {message}")
             return False
 
         run_in_thread(worker, done, failed)
@@ -281,7 +281,7 @@ class QuarantinePage:
 
         self._confirm(
             "Restore file?",
-            f"Restore {path} to its original location?",
+            f"Put {path} back where it was? Only do this if you are sure it is safe.",
             "Restore",
             do_restore,
         )
@@ -302,7 +302,7 @@ class QuarantinePage:
 
         self._confirm(
             "Delete quarantined file?",
-            f"Permanently delete the quarantined copy of {path}?",
+            f"Delete {path} for good? It cannot be brought back.",
             "Delete",
             do_delete,
         )
@@ -310,7 +310,7 @@ class QuarantinePage:
     def _on_verify(self, *_args: object) -> None:
         def done(result: dict[str, Any]) -> bool:
             if result.get("ok"):
-                self._set_status("Vault integrity OK")
+                self._set_status("All quarantined files are intact")
             else:
                 bad = result.get("invalid_entries", [])
                 orphans = int(result.get("orphan_count") or len(result.get("orphans") or []))
@@ -320,7 +320,7 @@ class QuarantinePage:
                 if orphans:
                     parts.append(f"{orphans} orphan(s)")
                 detail = ", ".join(parts) if parts else "issues found"
-                self._set_status(f"Vault verify failed: {detail}")
+                self._set_status(f"Some quarantined files are damaged or missing: {detail}")
             return False
 
         run_in_thread(self.client.quarantine_verify, done, self._apply_error)

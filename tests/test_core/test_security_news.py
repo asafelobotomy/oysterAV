@@ -222,8 +222,12 @@ def test_merge_max_age_days() -> None:
     assert [i["link"] for i in merged] == ["https://example/recent"]
 
 
-def test_normalize_source_ids() -> None:
-    assert normalize_source_ids([]) == [
+def test_normalize_source_ids(tmp_path, monkeypatch) -> None:
+    import oyst_core.security_news_sources as sources
+
+    # An unknown system gets every default feed; a known one gets only its own.
+    monkeypatch.setattr(sources, "OS_RELEASE", tmp_path / "missing")
+    everything = [
         "arch",
         "ubuntu",
         "debian",
@@ -231,15 +235,20 @@ def test_normalize_source_ids() -> None:
         "opensuse",
         "oss-security",
     ]
+    assert normalize_source_ids([]) == everything
+    assert normalize_source_ids(["bogus"]) == everything
+    for os_release, feed in (
+        ('ID=linuxmint\nID_LIKE="ubuntu debian"\n', "ubuntu"),
+        ('ID="opensuse-tumbleweed"\n', "opensuse"),
+        ('ID=nobara\nID_LIKE="rhel centos fedora"\n', "fedora"),
+    ):
+        (tmp_path / "os-release").write_text(os_release)
+        monkeypatch.setattr(sources, "OS_RELEASE", tmp_path / "os-release")
+        assert normalize_source_ids([]) == [feed]
+    for os_release in ("ID=arch\n", 'ID=cachyos\nID_LIKE="arch"\n'):
+        (tmp_path / "os-release").write_text(os_release)
+        assert normalize_source_ids([]) == ["arch", "oss-security"]
     assert normalize_source_ids(["fedora", "arch", "nope", "arch"]) == ["arch", "fedora"]
-    assert normalize_source_ids(["bogus"]) == [
-        "arch",
-        "ubuntu",
-        "debian",
-        "fedora",
-        "opensuse",
-        "oss-security",
-    ]
     assert normalize_source_ids(["opensuse", "gentoo"]) == ["gentoo", "opensuse"]
 
 

@@ -30,7 +30,7 @@ def distro_install_hint(pack: str) -> str:
         },
         "chkrootkit": {
             "debian": "sudo apt install chkrootkit",
-            "arch": "sudo paru -S chkrootkit  # AUR-only on Arch",
+            "arch": "paru -S chkrootkit  # from the AUR; do not run paru with sudo",
             "fedora": "sudo dnf install chkrootkit",
         },
         "lynis": {
@@ -40,9 +40,9 @@ def distro_install_hint(pack: str) -> str:
         },
         "maldet": {
             "debian": (
-                "See https://github.com/rfxn/linux-malware-detect (or: sudo paru -S maldet on Arch)"
+                "See https://github.com/rfxn/linux-malware-detect (or: paru -S maldet on Arch)"
             ),
-            "arch": "sudo paru -S maldet  # AUR, or tarball from rfxn.com",
+            "arch": "paru -S maldet  # from the AUR, or the tarball from rfxn.com",
             "fedora": "See https://github.com/rfxn/linux-malware-detect",
         },
         "unhide": {
@@ -67,7 +67,7 @@ def distro_install_hint(pack: str) -> str:
         },
         "fangfrisch": {
             "debian": "sudo apt install fangfrisch",
-            "arch": "sudo paru -S python-fangfrisch  # AUR",
+            "arch": "paru -S python-fangfrisch  # from the AUR",
             "fedora": "Install fangfrisch via pipx or your package manager",
         },
     }

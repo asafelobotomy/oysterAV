@@ -26,12 +26,12 @@ from oysterav.gui.rpc_actions import (
 from oysterav.gui.widgets.common import make_button, run_in_thread, show_command_dialog
 
 _SERVICE_TITLES = {
-    "clamd": "ClamAV daemon (clamd)",
-    "clamonacc": "On-access (clamonacc) — status",
-    "freshclam-timer": "Signature update timer",
-    "fail2ban": "fail2ban",
-    "maldet-monitor": "maldet monitor",
-    "schedule-linger": "User linger (scheduled scans)",
+    "clamd": "Background virus scanner",
+    "clamonacc": "Real-time protection",
+    "freshclam-timer": "Automatic virus definition updates",
+    "fail2ban": "Block repeated sign-in attempts (fail2ban)",
+    "maldet-monitor": "Malware Detect folder watch",
+    "schedule-linger": "Run scheduled scans while signed out",
 }
 
 
@@ -43,11 +43,11 @@ def build_services_group(
 ) -> tuple[Adw.PreferencesGroup, Callable[[], None]]:
     """Build Services preferences group; returns (group, refresh_fn)."""
     group = Adw.PreferencesGroup(
-        title="Services",
-        description="Start/stop oysterAV-related system services (polkit may prompt).",
+        title="Background services",
+        description="The jobs oysterAV relies on. Changing one may ask for your password.",
     )
     helper_row = action_row(
-        title="Privileged helper",
+        title="Admin helper",
         subtitle="Checking…",
     )
     install_btn = make_button("Install")
@@ -57,7 +57,7 @@ def build_services_group(
     group.add(helper_row)
 
     auth_switch = switch_row(
-        title="Passwordless service control",
+        title="Start services without a password",
         subtitle="Checking…",
     )
     group.add(auth_switch)
@@ -87,36 +87,39 @@ def build_services_group(
     def _service_subtitle(name: str, info: dict[str, Any], *, helper_ok: bool) -> str:
         if name == "schedule-linger":
             running = bool(info.get("running"))
-            state = "enabled" if running else "disabled"
-            return f"{state} — allows user timers after logout (Scheduling may also prompt)"
+            return (
+                "On: scheduled scans run even when you are signed out"
+                if running
+                else "Off: scheduled scans only run while you are signed in"
+            )
         if not helper_ok:
-            return "Requires privileged helper — use Install above"
+            return "Needs the admin helper. Use Install above."
         running = bool(info.get("running"))
         enabled = bool(info.get("enabled"))
-        base = f"{'running' if running else 'stopped'}"
+        base = "Running" if running else "Stopped"
         if enabled:
-            base += "; enabled at boot"
+            base += ", starts with the computer"
         details = info.get("details") or {}
         if name == "clamonacc":
-            unit_hint = "toggle under Real-time (paths there too)"
+            unit_hint = "Switch it on or off under Real-time protection"
             if not running:
                 nested = details.get("details") if isinstance(details, dict) else None
                 if isinstance(nested, dict) and not nested.get("clamd_running"):
-                    return f"{base} — needs clamd running; {unit_hint}"
+                    return f"{base}. It needs the background virus scanner running. {unit_hint}"
                 paths: list[Any] = []
                 if isinstance(nested, dict):
                     paths = list(nested.get("configured_paths") or [])
                 elif isinstance(details, dict):
                     paths = list(details.get("configured_paths") or [])
                 if not paths:
-                    return f"{base} — add watched paths under Real-time"
-            return f"{base} — {unit_hint}"
+                    return f"{base}. Add folders to watch under Real-time protection."
+            return f"{base}. {unit_hint}."
         if name == "maldet-monitor" and not running:
             overlaps = details.get("clamonacc_overlaps") if isinstance(details, dict) else None
             if overlaps:
-                return f"{base} — paths overlap clamonacc"
+                return f"{base}. Its folders are already covered by real-time protection."
             if isinstance(details, dict) and details.get("inotify_tools") is False:
-                return f"{base} — install inotify-tools"
+                return f"{base}. Install the inotify-tools package to use it."
         return base
 
     def refresh() -> None:
@@ -136,34 +139,32 @@ def build_services_group(
             helper_ok = bool(helper.get("installed") and helper.get("policy_current", True))
             state["helper_ok"] = helper_ok
             if helper_ok:
-                helper_row.set_subtitle(f"Installed (policy v{helper.get('policy_version', '?')})")
+                helper_row.set_subtitle("Installed and up to date")
                 install_btn.set_label("Reinstall")
                 install_btn.remove_css_class("suggested-action")
             elif helper.get("installed"):
-                helper_row.set_subtitle("Installed but policy outdated — reinstall helper")
+                helper_row.set_subtitle("Installed, but it needs updating to match this version")
                 install_btn.set_label("Update")
                 install_btn.add_css_class("suggested-action")
             else:
-                helper_row.set_subtitle("Not installed — privileged actions will fail")
+                helper_row.set_subtitle(
+                    "Not installed. Anything that needs your password will fail until it is."
+                )
                 install_btn.set_label("Install")
                 install_btn.add_css_class("suggested-action")
             install_btn.set_sensitive(True)
             if grant.get("granted"):
                 expires = grant.get("expires") or "unknown"
                 auth_switch.set_subtitle(
-                    f"Start/enable ClamAV & maldet without a password until {expires}. "
-                    "Stop/disable and fail2ban still prompt. "
-                    "Weakens defenses against same-user malware."
+                    f"On until {expires}. Turning protection off still asks for your password. "
+                    "This makes it a little easier for malware in your account to interfere."
                 )
             elif grant.get("expired"):
-                auth_switch.set_subtitle(
-                    "Grant expired — re-enable to renew (7 days). "
-                    "Stop/disable always require a password."
-                )
+                auth_switch.set_subtitle("This has run out. Switch it on again for another 7 days.")
             else:
                 auth_switch.set_subtitle(
-                    "Off — opt-in allows passwordless start/enable of ClamAV & maldet "
-                    "for 7 days (local session only). Stop/disable still prompt."
+                    "Off. When on, starting the scanner services skips the password for 7 days. "
+                    "Turning protection off always asks."
                 )
             state["loading"] = True
             auth_switch.set_active(bool(grant.get("granted")))
@@ -181,7 +182,7 @@ def build_services_group(
             return False
 
         def failed(message: str) -> bool:
-            helper_row.set_subtitle(f"Status failed: {message}")
+            helper_row.set_subtitle(f"Could not check: {message}")
             state["helper_ok"] = False
             install_btn.set_sensitive(True)
             auth_switch.set_sensitive(False)
@@ -195,7 +196,7 @@ def build_services_group(
     def _on_install(*_a: object) -> None:
         def start() -> None:
             install_btn.set_sensitive(False)
-            _status("Installing privileged helper (polkit may prompt)…")
+            _status("Installing the admin helper. You may be asked for your password.")
 
             def worker() -> dict[str, Any]:
                 return request_helper_install(client)
@@ -203,7 +204,7 @@ def build_services_group(
             def done(result: dict[str, Any]) -> bool:
                 install_btn.set_sensitive(True)
                 if result.get("ok"):
-                    _status("Privileged helper installed")
+                    _status("Admin helper installed")
                 else:
                     msg = str(result.get("message") or "Helper install failed")
                     _status(msg)
@@ -246,8 +247,8 @@ def build_services_group(
             return
         dialog = Adw.MessageDialog(
             transient_for=window,
-            heading="Install privileged helper",
-            body="Administrator authentication is required to install the polkit helper.",
+            heading="Install the admin helper",
+            body="Your password is needed to install the helper oysterAV uses for admin tasks.",
         )
         dialog.add_response("cancel", "Cancel")
         dialog.add_response("confirm", "Install")
@@ -275,7 +276,9 @@ def build_services_group(
             def done(result: dict[str, Any]) -> bool:
                 auth_switch.set_sensitive(True)
                 if result.get("ok"):
-                    _status("Passwordless service control " + ("granted" if want_on else "revoked"))
+                    _status(
+                        "Starting services without a password is " + ("on" if want_on else "off")
+                    )
                 else:
                     _status(str(result.get("message") or "Auth change failed"))
                     state["loading"] = True
@@ -289,7 +292,7 @@ def build_services_group(
                 state["loading"] = True
                 auth_switch.set_active(not want_on)
                 state["loading"] = False
-                _status(f"Auth change failed: {message}")
+                _status(f"Could not change that: {message}")
                 return False
 
             run_in_thread(worker, done, failed)
@@ -299,11 +302,11 @@ def build_services_group(
             return
         dialog = Adw.MessageDialog(
             transient_for=window,
-            heading="Passwordless service control",
+            heading="Start services without a password",
             body=(
-                "Grant passwordless start/enable for ClamAV and maldet for 7 days."
+                "For 7 days, starting the scanner services will not ask for your password."
                 if want_on
-                else "Revoke the passwordless service-lifecycle grant."
+                else "Starting the scanner services will ask for your password again."
             ),
         )
         dialog.add_response("cancel", "Cancel")
@@ -333,7 +336,7 @@ def build_services_group(
                 state["loading"] = True
                 row.set_active(False)
                 state["loading"] = False
-                _status("Install the privileged helper before toggling services")
+                _status("Install the admin helper first")
                 return
             want_on = bool(row.get_active())
             row.set_sensitive(False)
