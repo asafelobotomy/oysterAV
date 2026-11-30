@@ -10,8 +10,9 @@ import { parseToml } from "./toml-lite.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pageDir = join(here, "../../uq/pages/oysterav-security");
-const core = loadLogic(join(pageDir, "logic.js"));
-const reports = loadLogic(join(pageDir, "reports.js"), { Logic: core });
+const scripts = new Map();
+const core = loadLogic(join(pageDir, "logic.js"), scripts);
+const reports = loadLogic(join(pageDir, "reports.js"), scripts);
 const fixture = (name) => JSON.parse(readFileSync(join(here, "fixtures", name), "utf8"));
 const plain = (v) => JSON.parse(JSON.stringify(v));
 const ok = (output) => ({ code: 0, output });
