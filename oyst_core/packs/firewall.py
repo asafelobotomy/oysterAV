@@ -59,6 +59,26 @@ def _probe_ufw_active(ufw_bin: str) -> bool:
     return bool(conf)
 
 
+def _probe_firewalld_active() -> bool:
+    """True when firewalld is running.
+
+    Asks systemd first: ``firewall-cmd --state`` waits about ten seconds for the bus when the
+    daemon is stopped, which made every tool check (and the first-run wizard) that much slower.
+    """
+    if which("systemctl"):
+        try:
+            unit = run_command(["systemctl", "is-active", "firewalld"], timeout=10)
+        except (ValueError, OSError):
+            unit = None
+        if unit is not None and unit.stdout.strip() in {"inactive", "failed", "unknown"}:
+            return False
+    try:
+        res = run_command(["firewall-cmd", "--state"], timeout=30)
+    except (ValueError, OSError):
+        return False
+    return res.stdout.strip().lower() == "running"
+
+
 class FirewallPack(Pack):
     name = "firewall"
     tier = PackTier.RECOMMENDED
@@ -115,13 +135,7 @@ class FirewallPack(Pack):
         fw = which("firewall-cmd")
         nft = which("nft")
         ufw_active = _probe_ufw_active(ufw) if ufw else False
-        fw_active = False
-        if fw:
-            try:
-                res = run_command(["firewall-cmd", "--state"], timeout=30)
-                fw_active = res.stdout.strip().lower() == "running"
-            except (ValueError, OSError):
-                pass
+        fw_active = _probe_firewalld_active() if fw else False
         active = "none"
         binary = ""
         version: str | None = None

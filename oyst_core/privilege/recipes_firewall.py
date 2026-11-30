@@ -50,7 +50,7 @@ def build_ufw_batch_plan(rules: list[dict[str, Any]]) -> PrivilegePlan:
         recipe="firewall-ufw-batch",
         title="Apply firewall rules",
         summary=(
-            f"Administrator authentication is required once to apply {n} UFW rule(s). "
+            f"Your password is needed once to apply {n} UFW rule(s). "
             "Rules run in order; later rules are skipped if an earlier one fails."
         ),
         argv1="firewall",

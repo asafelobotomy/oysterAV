@@ -21,7 +21,7 @@
     }
   ],
   "local": [],
-  "body": "Integrity and audit scanners require one admin authentication.\n\nAdministrator authentication is required once for:\n  \u2022 chkrootkit scan\n  \u2022 rkhunter rootkit check\n  \u2022 unhide hidden-process scan\n\nYou will not be asked again until this action finishes.",
+  "body": "Integrity and audit scanners require one admin authentication.\n\nYour password is needed once for:\n  \u2022 chkrootkit scan\n  \u2022 rkhunter rootkit check\n  \u2022 unhide hidden-process scan\n\nYou will not be asked again until this action finishes.",
   "changes": [
     {
       "label": "chkrootkit scan",

@@ -234,7 +234,7 @@ def ensure_fdpass_dropin(unit: str, *, sockets: list[str] | None = None) -> None
         return
     write_text_nofollow(dropin, body, mode=0o644)
     _run_systemctl(["daemon-reload"])
-    _run_systemctl(["restart", unit])
+    _run_systemctl(["try-restart", unit])
 
 
 def _socket_ready(extra: list[str] | None = None) -> bool:
@@ -275,7 +275,9 @@ def restart_clam_stack(
         _run_systemctl(["restart", validate_unit(clamd_unit)])
         wait_for_clamd_ready(sockets=sockets)
     if clamonacc_unit:
-        _run_systemctl(["restart", validate_unit(clamonacc_unit)])
+        # Only when it is already running: starting it before on-access paths are chosen fails
+        # and leaves a failed unit behind.
+        _run_systemctl(["try-restart", validate_unit(clamonacc_unit)])
 
 
 def enable_clam_stack(

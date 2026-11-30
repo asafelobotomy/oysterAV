@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Any
 
 from oyst_core.packs.firewall import invalidate_firewall_detect_cache
@@ -11,6 +12,8 @@ from oyst_core.privileged.helper_firewall import (
     _build_ufw_argv,
 )
 from oyst_core.privileged.helper_services import _build_systemctl_argv
+
+_UNIT_DIRS = ("/usr/lib/systemd/system", "/lib/systemd/system", "/etc/systemd/system")
 
 
 def _step(
@@ -32,11 +35,16 @@ def _step(
 
 
 def ufw_status_text(run_cmd: Any) -> str:
+    """UFW's rules as text. While UFW is off, ``status`` lists none, so read ``show added``."""
     rc, out = run_cmd(["ufw", "status", "verbose"])
-    if rc == 0 and out:
-        return str(out)
-    _, numbered = run_cmd(["ufw", "status", "numbered"])
-    return str(numbered or "")
+    text = str(out or "") if rc == 0 else ""
+    if not text:
+        _, numbered = run_cmd(["ufw", "status", "numbered"])
+        text = str(numbered or "")
+    if "inactive" in text.lower():
+        _, added = run_cmd(["ufw", "show", "added"])
+        text = f"{text}\n{added or ''}"
+    return text
 
 
 def firewalld_ssh_ok(run_cmd: Any) -> bool:
@@ -78,8 +86,19 @@ def ensure_ufw(*, force_lockout: bool, run_cmd: Any) -> dict[str, Any]:
             message=detail or "ufw enable failed",
             soft_fail=True,
         )
+    _enable_ufw_at_boot(run_cmd)
     invalidate_firewall_detect_cache()
     return _step("firewall-ensure", ok=True, message="ufw enabled")
+
+
+def _enable_ufw_at_boot(run_cmd: Any) -> None:
+    """``ufw enable`` loads the rules now; on Arch and Fedora only ufw.service loads them at boot.
+
+    Without this the firewall is silently off again after a restart. Debian and Ubuntu ship the
+    unit enabled, where this changes nothing.
+    """
+    if any(Path(d, "ufw.service").is_file() for d in _UNIT_DIRS):
+        run_cmd(["systemctl", "enable", "ufw.service"])
 
 
 def ensure_firewalld(*, force_lockout: bool, run_cmd: Any) -> dict[str, Any]:

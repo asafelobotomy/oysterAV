@@ -78,7 +78,7 @@ def test_serve_is_one_request_per_connection() -> None:
     assert "while True" not in src
 
 
-def test_accept_semaphore_rejects_ninth_connection(rpc_tmp: Path) -> None:
+def test_ninth_connection_is_busy_after_the_queue_wait(rpc_tmp: Path) -> None:
     sock_path = rpc_tmp / "dos.sock"
     server = RpcServer(sock_path)
     hold = threading.Event()
@@ -90,7 +90,10 @@ def test_accept_semaphore_rejects_ninth_connection(rpc_tmp: Path) -> None:
             hold.wait(timeout=5.0)
 
     held: list[socket.socket] = []
-    with patch.object(RpcServer, "_handle_conn", _slow_handle):
+    with (
+        patch.object(RpcServer, "_handle_conn", _slow_handle),
+        patch.object(serve_mod, "_QUEUE_WAIT_SEC", 0.2),
+    ):
         thread = _start(server)
         try:
             for _ in range(serve_mod._MAX_CONCURRENT_CONNS):
@@ -299,3 +302,37 @@ def test_handle_deeply_nested_params_object(
         assert err["code"] != "internal_error"
     else:
         assert "result" in response
+
+
+def test_burst_over_the_cap_waits_its_turn(rpc_tmp: Path) -> None:
+    """Twelve requests at once (the GUI after setup) all get an answer, none "busy"."""
+    sock_path = rpc_tmp / "burst.sock"
+    server = RpcServer(sock_path)
+
+    def _brief_handle(_self: RpcServer, conn: socket.socket) -> None:
+        with conn:
+            recv_framed(conn)
+            time.sleep(0.15)
+            conn.sendall(b'{"result": "ok"}\n')
+
+    answers: list[dict[str, object]] = []
+
+    def _ask() -> None:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as sock:
+            sock.settimeout(10.0)
+            sock.connect(str(sock_path))
+            sock.sendall(b'{"method": "x"}\n')
+            answers.append(json.loads(recv_framed(sock)))
+
+    with patch.object(RpcServer, "_handle_conn", _brief_handle):
+        thread = _start(server)
+        try:
+            askers = [threading.Thread(target=_ask) for _ in range(12)]
+            for asker in askers:
+                asker.start()
+            for asker in askers:
+                asker.join(timeout=15.0)
+        finally:
+            server.stop()
+            thread.join(timeout=5.0)
+    assert answers == [{"result": "ok"}] * 12

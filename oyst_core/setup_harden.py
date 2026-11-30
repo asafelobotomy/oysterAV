@@ -8,6 +8,7 @@ from typing import Any
 from oyst_core.audit import SecurityAudit
 from oyst_core.config import load_config
 from oyst_core.packs.clamav import ClamAVPack
+from oyst_core.packs.clamav_version import cache_is_safe
 from oyst_core.packs.clamd_ensure import _append_restart_flags, fdpass_status
 from oyst_core.packs.clamd_onaccess import discover_clamd_conf_paths, probe_onaccess_prevention
 from oyst_core.packs.rkhunter_disable_tests import (
@@ -155,6 +156,16 @@ def _prepare_virusevent(argv: list[str], local: list[dict[str, Any]]) -> None:
 
 def _prepare_disable_cache(argv: list[str], local: list[dict[str, Any]]) -> None:
     probe = probe_onaccess_prevention()
+    if probe.get("disable_cache") is not True and cache_is_safe():
+        local.append(
+            _step(
+                "harden-disable-cache",
+                ok=True,
+                skipped=True,
+                message="Not needed on ClamAV 1.5 or newer: its scan cache is SHA-256 based",
+            ),
+        )
+        return
     if probe.get("disable_cache") is True:
         local.append(
             _step(

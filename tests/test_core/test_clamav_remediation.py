@@ -56,10 +56,10 @@ def test_version_gte_compares_minor_and_patch() -> None:
 @pytest.mark.parametrize(
     ("version", "advised"),
     [
-        ("1.4.5", True),
-        ("1.4.6", False),
-        ("1.5.3", True),
-        ("1.5.4", False),
+        ("1.4.6", True),
+        ("1.4.7", False),
+        ("1.5.4", True),
+        ("1.5.5", False),
         ("1.6.0", False),
         (None, False),
     ],

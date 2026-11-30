@@ -32,6 +32,11 @@ _ACCEPT_POLL_SEC = 0.5
 _ACCEPT_ERROR_BACKOFF_SEC = 0.1
 _logger = logging.getLogger("oyst.rpc")
 _accept_semaphore = threading.BoundedSemaphore(_MAX_CONCURRENT_CONNS)
+# A burst over the cap (the GUI refreshes every tab at once after setup) waits its turn for
+# this long instead of failing; only beyond _MAX_WAITING_CONNS is a client told "busy".
+_QUEUE_WAIT_SEC = 20.0
+_MAX_WAITING_CONNS = 32
+_waiting_semaphore = threading.BoundedSemaphore(_MAX_CONCURRENT_CONNS + _MAX_WAITING_CONNS)
 
 
 def socket_is_live(socket_path: Path) -> bool:
@@ -161,17 +166,17 @@ class RpcServer:
                     _logger.warning("RPC accept failed: %s", exc)
                     time.sleep(_ACCEPT_ERROR_BACKOFF_SEC)
                     continue
-                if not _accept_semaphore.acquire(blocking=False):
+                if not _waiting_semaphore.acquire(blocking=False):
                     self._reject_busy(conn)
                     continue
                 try:
                     threading.Thread(
-                        target=self._handle_conn_guarded,
+                        target=self._handle_conn_queued,
                         args=(conn,),
                         daemon=True,
                     ).start()
                 except RuntimeError:
-                    _accept_semaphore.release()
+                    _waiting_semaphore.release()
                     conn.close()
         finally:
             self._running = False
@@ -183,9 +188,28 @@ class RpcServer:
             except OSError:
                 pass
 
-    def _reject_busy(self, conn: socket.socket) -> None:
+    def _reject_busy(self, conn: socket.socket, *, drain: bool = False) -> None:
         with conn:
+            if drain:
+                # Read the request first: closing with it unread resets the connection, and
+                # the client then sees "Broken pipe" instead of this answer. Never on the
+                # accept thread, which must not wait on a client.
+                try:
+                    conn.settimeout(1.0)
+                    recv_framed(conn, max_bytes=64 * 1024, deadline_sec=1.0)
+                except (OSError, ValueError):
+                    pass
             self._send_error(conn, code="busy", message="RPC server busy; retry shortly")
+
+    def _handle_conn_queued(self, conn: socket.socket) -> None:
+        """Wait for one of the handler slots, then serve; "busy" only after a long wait."""
+        try:
+            if _accept_semaphore.acquire(timeout=_QUEUE_WAIT_SEC):
+                self._handle_conn_guarded(conn)
+            else:
+                self._reject_busy(conn, drain=True)
+        finally:
+            _waiting_semaphore.release()
 
     def _handle_conn_guarded(self, conn: socket.socket) -> None:
         with self._inflight_lock:

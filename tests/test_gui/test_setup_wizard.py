@@ -16,22 +16,33 @@ from oysterav.gui.widgets.setup_wizard import (  # noqa: E402
     schedule_timer_button_label,
     should_show_wizard,
 )
+from oysterav.gui.widgets.setup_wizard_firewall import (  # noqa: E402
+    firewall_status_text,
+    selected_firewall_backend,
+)
+from oysterav.gui.widgets.setup_wizard_text import (  # noqa: E402
+    CHECKING,
+    PAGE_LAST,
+    PAGE_TOOLS,
+    SCHEDULE_PROFILE_NOTES,
+    format_issue_lines,
+    runtime_note,
+    step_name,
+    valid_time_of_day,
+)
 
 
-def test_page_titles_include_host_hardening() -> None:
+def test_page_titles_are_six_plain_steps() -> None:
     assert PAGE_TITLES == (
         "Welcome",
-        "Security packs",
-        "Preferences",
-        "Scheduling",
+        "Security tools",
+        "Scans",
         "Firewall",
-        "Host hardening",
-        "Ready",
+        "Hardening",
+        "Finish",
     )
-    assert len(PAGE_TITLES) == 7
-    assert "Bootstrap" not in PAGE_TITLES
-    assert "Firewall" in PAGE_TITLES
-    assert "Host hardening" in PAGE_TITLES
+    assert PAGE_TITLES[PAGE_TOOLS] == "Security tools"
+    assert PAGE_LAST == 5
 
 
 def test_format_check_summary_lists_names() -> None:
@@ -42,7 +53,7 @@ def test_format_check_summary_lists_names() -> None:
     text = format_check_summary(setup)
     assert "clamav" in text
     assert "lynis" in text
-    assert format_check_summary({}, running=True) == "Running doctor…"
+    assert format_check_summary({}, running=True) == CHECKING
 
 
 def test_format_check_summary_attention_flags() -> None:
@@ -55,43 +66,134 @@ def test_format_check_summary_attention_flags() -> None:
             "install_mismatch": True,
         },
     )
-    assert "Virus definitions missing" in text
-    assert "Privileged helper" in text
-    assert "different install" in text
+    assert "Virus definitions have not been downloaded" in text
+    assert "admin helper" in text
+    assert "installed somewhere else" in text
 
 
 def test_format_check_summary_all_installed() -> None:
     setup = {"missing_required": [], "missing_recommended": []}
-    text = format_check_summary(setup)
-    assert "All required packs are installed." in text
-    assert "All recommended packs are installed." in text
+    assert format_check_summary(setup) == "Every security tool is installed."
+
+
+def test_wizard_text_has_no_internal_jargon() -> None:
+    """Nothing a person reads in the wizard names a unit, an option or a step id."""
+    setup = {
+        "missing_required": ["clamav"],
+        "missing_recommended": ["lynis"],
+        "missing_signatures": True,
+        "helper_missing": True,
+        "install_mismatch": True,
+    }
+    shown = [
+        format_check_summary(setup),
+        format_ready_checklist(
+            setup,
+            bootstrap_ran=False,
+            schedule_installed=False,
+            auto_quarantine=False,
+            full_mode=True,
+        ),
+        runtime_note({"mode": "full", "disk_bytes": 3 * 1024 * 1024}),
+        runtime_note({"mode": "lite"}),
+        *(step_name(s) for s in ("harden-fdpass", "firewall-select", "linger", "install-maldet")),
+        *SCHEDULE_PROFILE_NOTES,
+    ]
+    jargon = ("doctor", "bootstrap", "linger", "fdpass", "systemd", "polkit", "soft", "concert")
+    for text in shown:
+        assert not any(word in text.lower() for word in jargon), text
 
 
 def test_format_ready_checklist() -> None:
-    text = format_ready_checklist(
-        {"missing_required": ["clamav"], "skipped_steps": ["required_packs"]},
+    open_text = format_ready_checklist(
+        {"missing_required": ["clamav"]},
         bootstrap_ran=False,
         schedule_installed=False,
-        auto_quarantine=True,
+        auto_quarantine=False,
         full_mode=True,
     )
-    assert "skipped" in text
-    assert "not run" in text
-    assert "not installed" in text
-    assert "Host hardenings" in text
-    assert "Auto-quarantine: on" in text
-    assert "Real-time" in text
+    assert "Still missing: clamav" in open_text
+    assert "✓" not in open_text
+    assert open_text.count("–") == 5
+    done_text = format_ready_checklist(
+        {"missing_required": []},
+        bootstrap_ran=True,
+        schedule_installed=True,
+        auto_quarantine=True,
+        full_mode=True,
+        harden_ran=True,
+    )
+    assert done_text.count("✓") == 5
+    assert "–" not in done_text
+
+
+def test_lite_mode_counts_host_definitions() -> None:
+    text = format_ready_checklist(
+        {"missing_required": [], "missing_signatures": False},
+        bootstrap_ran=False,
+        schedule_installed=False,
+        auto_quarantine=False,
+        full_mode=False,
+    )
+    assert "✓  Virus definitions are up to date" in text
 
 
 def test_schedule_timer_button_label() -> None:
     assert (
         schedule_timer_button_label(present=False, profile="full", frequency="weekly")
-        == "Install weekly full-scan timer"
+        == "Turn on the scheduled scan"
     )
     assert (
         schedule_timer_button_label(present=True, profile="quick", frequency="daily")
-        == "Reinstall daily quick-scan timer"
+        == "Update the scheduled scan"
     )
+
+
+@pytest.mark.parametrize(
+    ("text", "ok"),
+    [
+        ("02:00", True),
+        ("2:05", True),
+        ("23:59", True),
+        ("24:00", False),
+        ("12:60", False),
+        ("noon", False),
+        ("12", False),
+        ("12:5", False),
+        ("", False),
+    ],
+)
+def test_valid_time_of_day(text: str, ok: bool) -> None:
+    assert valid_time_of_day(text) is ok
+
+
+def test_issue_lines_use_plain_step_names() -> None:
+    lines = format_issue_lines(
+        [
+            {"step": "firewall-select", "message": "ufw  failed\nbadly"},
+            {"step": "install-chkrootkit"},
+        ],
+    )
+    assert lines == [
+        "Turning on the firewall: ufw failed badly",
+        "Installing chkrootkit did not finish",
+    ]
+
+
+def test_leave_firewall_as_it_is_changes_nothing() -> None:
+    """ "Leave it as it is" must not reach the backend as ``none``, which turns a firewall off."""
+    wizard = MagicMock()
+    wizard.firewall_backend_row.get_selected.return_value = 2
+    assert selected_firewall_backend(wizard) is None
+    wizard.firewall_backend_row.get_selected.return_value = 1
+    assert selected_firewall_backend(wizard) == "firewalld"
+
+
+def test_firewall_status_text() -> None:
+    assert "is on (UFW)" in firewall_status_text({"active": "ufw", "ufw": True})
+    assert "off. Installed: UFW" in firewall_status_text({"active": "none", "ufw": True})
+    assert "no firewall is installed" in firewall_status_text({"active": "none"})
+    assert "both on" in firewall_status_text({"conflict": True, "active": "ufw"})
 
 
 def test_should_show_wizard_when_needs_attention() -> None:
@@ -113,16 +215,19 @@ def test_should_show_wizard_on_backend_error() -> None:
 
 
 def test_format_timer_status() -> None:
-    assert "enabled" in format_timer_status({"enabled": True, "active": True}).lower()
+    assert "is on" in format_timer_status({"enabled": True, "active": True})
     assert "*-*-* 02:00:00" in format_timer_status(
         {"enabled": True, "active": True, "on_calendar": "*-*-* 02:00:00"},
     )
-    assert "No timer" in format_timer_status({"installed": False})
-    assert "not fully enabled" in format_timer_status(
+    assert format_timer_status({"installed": False}) == "No scheduled scan yet"
+    assert "not switched on yet" in format_timer_status(
         {"installed": True, "enabled": False, "active": False},
     )
-    assert "not fully enabled" in format_timer_status(
+    assert "not switched on yet" in format_timer_status(
         {"ok": True, "timer": "/tmp/oyst-scan.timer", "enabled": False},
+    )
+    assert "pauses while you are signed out" in format_timer_status(
+        {"enabled": True, "active": True, "linger": {"linger": False}},
     )
 
 

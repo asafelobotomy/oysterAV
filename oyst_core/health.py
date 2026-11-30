@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any, Literal
 
 from oyst_core.models import PackTier
+from oyst_core.packs.clamav_version import cache_is_safe
 from oyst_core.privileged.helper_clamd_unit import host_daily_signatures_present
 
 SIGNATURE_STALE_HOURS = 48
@@ -158,8 +159,9 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
                 ),
             )
         if status.get("clamd_running") and onaccess.get("disable_cache") is not True:
-            # Only warn when conf is readable enough to probe.
-            if onaccess.get("conf_path"):
+            # Only warn when conf is readable enough to probe, and only on ClamAV older than
+            # 1.5.0, whose cache was MD5 based.
+            if onaccess.get("conf_path") and not cache_is_safe():
                 issues.append(
                     _issue(
                         "clamd_disable_cache_unset",

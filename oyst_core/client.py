@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import socket
 import threading
+import time
 import uuid
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -21,6 +22,8 @@ if TYPE_CHECKING:
 
 DEFAULT_SOCKET = data_dir() / "oyst.sock"
 _PROGRESS_POLL_SEC = 0.25
+_BUSY_RETRIES = 5
+_BUSY_BACKOFF_SEC = 0.2
 
 
 class OystClient(OystClientApi):
@@ -75,6 +78,20 @@ class OystClient(OystClientApi):
         )
 
     def _request(self, method: str, params: dict[str, Any] | None = None) -> dict[str, Any]:
+        """One RPC; a "busy" answer (the server never started the work) is retried."""
+        for attempt in range(_BUSY_RETRIES):
+            response = self._request_once(method, params)
+            error = response.get("error") if isinstance(response, dict) else None
+            if not (isinstance(error, dict) and error.get("code") == "busy"):
+                return response
+            time.sleep(_BUSY_BACKOFF_SEC * (attempt + 1))
+        return self._request_once(method, params)
+
+    def _request_once(
+        self,
+        method: str,
+        params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
         params = params or {}
         sock = self._connect(method)
         if sock is None and self.autostart:

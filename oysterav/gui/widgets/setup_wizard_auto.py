@@ -9,7 +9,7 @@ from oysterav.gui.widgets.common import run_in_thread, show_command_dialog
 from oysterav.gui.widgets.privilege_confirm import confirm_privilege_plan
 from oysterav.gui.widgets.setup_wizard_actions import run_doctor
 from oysterav.gui.widgets.setup_wizard_firewall import selected_firewall_backend
-from oysterav.gui.widgets.setup_wizard_text import PAGE_TITLES
+from oysterav.gui.widgets.setup_wizard_text import PAGE_LAST, format_issue_lines
 
 if TYPE_CHECKING:
     from oysterav.gui.widgets.setup_wizard import SetupWizard
@@ -23,11 +23,11 @@ def _recipe_labels(
     privileged: list[tuple[str, str]] = []
     local: list[tuple[str, str]] = []
     mapping = [
-        ("packs", "Install missing required and recommended packs", True),
-        ("linger", "Enable systemd user linger for scheduled scans", True),
-        ("schedule", "Install daily scheduled scan timer", False),
-        ("harden", "Apply recommended host hardenings", True),
-        ("firewall", "Enable host firewall (SSH-safe)", True),
+        ("packs", "Install the missing security tools", True),
+        ("linger", "Let scheduled scans run while you are signed out", True),
+        ("schedule", "Turn on a quick scan every day", False),
+        ("harden", "Apply safe scanner settings", True),
+        ("firewall", "Turn on the firewall", True),
     ]
     for key, label, elevated in mapping:
         row = switches.get(key)
@@ -76,24 +76,11 @@ def _apply_ran_flags(wizard: SetupWizard, steps: list[dict[str, Any]]) -> None:
     wizard._harden_ran = harden_ok
 
 
-def _issue_lines(steps: list[dict[str, Any]]) -> list[str]:
-    lines: list[str] = []
-    for step in steps[:8]:
-        name = str(step.get("step", "?"))
-        message = str(step.get("message", "")).strip()
-        tag = "soft" if step.get("soft_fail") else "fail"
-        if message:
-            lines.append(f"{name} ({tag}): {message[:200]}")
-        else:
-            lines.append(f"{name} ({tag})")
-    return lines
-
-
 def _run_auto_install(wizard: SetupWizard) -> None:
     # Preferences were loaded when the wizard opened; keep the user's toggles.
     wizard._auto_install_busy = True
-    wizard.welcome_status.set_text("Running Auto-Install with recommended defaults…")
-    wizard._set_status("Running Auto-Install…")
+    wizard.welcome_status.set_text("Setting up. This takes a few minutes…")
+    wizard._set_status("Setting up oysterAV…")
     wizard._update_nav()
     auto_quarantine = wizard.auto_quarantine.get_active()
     switches = getattr(wizard, "auto_recipe_switches", {})
@@ -106,10 +93,11 @@ def _run_auto_install(wizard: SetupWizard) -> None:
     skip_schedule = not _on("schedule")
     skip_harden = not _on("harden")
     enable_linger = _on("linger")
-    enable_firewall = _on("firewall")
+    # "Leave it as it is" on the Firewall step wins over the switch here.
+    backend = selected_firewall_backend(wizard) if _on("firewall") else None
+    enable_firewall = backend is not None
 
     def worker() -> dict[str, Any]:
-        backend = selected_firewall_backend(wizard) if enable_firewall else None
         result = wizard.client.setup_run(
             confirm_aur=True,
             skip_packs=skip_packs,
@@ -135,7 +123,7 @@ def _run_auto_install(wizard: SetupWizard) -> None:
             ]
             if select_steps:
                 fw_ok = all(s.get("ok") or s.get("skipped") for s in select_steps)
-            if fw_ok or backend == "none":
+            if fw_ok:
                 try:
                     wizard.client.config_set("firewall.managed_backend", backend)
                 except Exception:
@@ -158,41 +146,42 @@ def _run_auto_install(wizard: SetupWizard) -> None:
         _apply_ran_flags(wizard, steps)
         pure_success = completed and ok and not soft_fails
         if pure_success:
-            summary = f"Auto-Install finished ({steps_ok}/{steps_total} steps OK)."
+            summary = "Setup finished. Everything worked."
             wizard.welcome_status.set_text(summary)
             wizard._set_status(summary)
             wizard._refresh_schedule_status()
             run_doctor(wizard)
-            wizard._go_to_page(len(PAGE_TITLES) - 1)
+            wizard._go_to_page(PAGE_LAST)
             wizard._emit_changed()
             if wizard._on_complete:
                 wizard._on_complete()
             return False
 
         issues = soft_fails + hard_fails
-        if completed and soft_fails and not hard_fails:
-            summary = f"Auto-Install completed with warnings ({steps_ok}/{steps_total} steps OK)."
-            heading = "Auto-Install completed with warnings"
+        left = steps_total - steps_ok
+        if completed:
+            summary = f"Setup finished, but {left} of {steps_total} steps did not work."
+            heading = "Setup finished with a few things left"
         else:
-            summary = f"Auto-Install finished with issues ({steps_ok}/{steps_total} steps OK)."
-            heading = "Auto-Install completed with issues"
+            summary = f"Setup is not finished: {left} of {steps_total} steps did not work."
+            heading = "Setup could not finish"
         wizard.welcome_status.set_text(summary)
         wizard._set_status(summary)
         body = summary
         if issues:
-            body = f"{summary}\n\n" + "\n".join(_issue_lines(issues))
+            body = f"{summary}\n\n" + "\n".join(format_issue_lines(issues))
         show_command_dialog(
             wizard.dialog,
             heading=heading,
             body=body,
-            copy_text=f"{body}\n\nRetry: oyst-cli setup run --enable-linger",
+            copy_text=f"{body}\n\nRetry: oyst-cli setup run --enable-linger --confirm",
             copy_label="Copy details",
         )
         wizard._refresh_schedule_status()
         run_doctor(wizard)
         wizard._emit_changed()
         if completed:
-            wizard._go_to_page(len(PAGE_TITLES) - 1)
+            wizard._go_to_page(PAGE_LAST)
             if wizard._on_complete:
                 wizard._on_complete()
         else:
@@ -201,14 +190,14 @@ def _run_auto_install(wizard: SetupWizard) -> None:
 
     def fail(message: str) -> bool:
         wizard._auto_install_busy = False
-        wizard.welcome_status.set_text(f"Auto-Install failed: {message}")
-        wizard._set_status(f"Auto-Install failed: {message}")
+        wizard.welcome_status.set_text(f"Setup did not run: {message}")
+        wizard._set_status(f"Setup did not run: {message}")
         wizard._update_nav()
         show_command_dialog(
             wizard.dialog,
-            heading="Auto-Install failed",
-            body=message,
-            copy_text="oyst-cli setup run --enable-linger",
+            heading="Setup did not run",
+            body=f"{message}\n\nTry again, or run this in a terminal:",
+            copy_text="oyst-cli setup run --enable-linger --confirm",
         )
         return False
 

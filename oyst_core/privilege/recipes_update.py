@@ -104,7 +104,7 @@ def build_update_all_plan(
 
     if helper_argv:
         summary = (
-            "Administrator authentication is required once to upgrade packages and "
+            "Your password is needed once to upgrade packages and "
             "refresh rkhunter data/baseline, then signatures continue without further "
             "password prompts."
         )

@@ -260,22 +260,19 @@ def format_timer_status(status: dict[str, Any]) -> str:
     linger = linger_raw if isinstance(linger_raw, dict) else {}
     parts: list[str] = []
     if status.get("enabled") and status.get("active"):
-        if cal:
-            parts.append(f"Timer enabled ({cal})")
-        else:
-            parts.append("Timer enabled and active")
+        parts.append(f"The scheduled scan is on ({cal})" if cal else "The scheduled scan is on")
     elif timer_is_present(status):
-        parts.append("Timer unit exists but is not fully enabled yet")
+        parts.append("The scheduled scan is set up but not switched on yet")
     else:
-        parts.append("No timer installed yet — enable scheduled scan to install")
-    if cfg.get("profile"):
-        parts.append(f"profile {cfg['profile']}")
+        parts.append("No scheduled scan yet")
+    if cfg.get("profile") and timer_is_present(status):
+        parts.append(f"{cfg['profile']} scan")
     if next_run:
-        parts.append(f"next {next_run}")
+        parts.append(f"next run {next_run}")
     if cal_err:
-        parts.append(f"calendar error: {cal_err}")
+        parts.append(f"the time isn't valid: {cal_err}")
     if linger and linger.get("linger") is False:
-        parts.append("linger off (timers stop after logout)")
+        parts.append("pauses while you are signed out")
     return " · ".join(parts)
 
 

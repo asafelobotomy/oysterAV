@@ -51,7 +51,7 @@ def test_build_scan_privileged_plan_preflight() -> None:
     assert [s.id for s in plan.privileged_steps] == ["rkhunter", "unhide"]
     assert [s.id for s in plan.local_steps] == ["clamav"]
     body = preflight_body(plan)
-    assert "Administrator authentication is required once" in body
+    assert "With it, oysterAV will:" in body
     assert "rkhunter" in body.lower() or "rootkit" in body.lower()
     assert "ClamAV" in body
     data = preflight_dict(plan)
@@ -138,7 +138,7 @@ def test_build_rkhunter_resolve_plan_preflight() -> None:
     assert plan.to_helper_argv()[0] == "set-many"
     assert "ALLOW_SSH_PROT_V1=2" in plan.to_helper_argv()
     body = preflight_body(plan)
-    assert "Administrator authentication is required once" in body
+    assert "With it, oysterAV will:" in body
     assert "sshd_config" in body
     assert "whitelist" in body.lower()
 

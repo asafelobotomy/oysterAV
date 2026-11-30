@@ -244,6 +244,10 @@ def select_firewall_as_root(backend: str, *, force_lockout: bool = False) -> dic
         _restart_peer(peer_stopped)
         prior = str(step.get("message") or "enable failed")
         step["message"] = f"{prior}; restored {peer_stopped}"
+    elif step.get("ok") and peer_stopped == "firewalld":
+        # Keep the switch across restarts: a still-enabled firewalld would come back at boot
+        # next to UFW.
+        _run_cmd(_build_systemctl_argv(["disable", "firewalld"]))
     invalidate_firewall_detect_cache()
     return step
 
