@@ -125,6 +125,9 @@ Description=oysterAV scheduled scan
 
 [Service]
 Type=oneshot
+Nice=19
+IOSchedulingClass=idle
+CPUSchedulingPolicy=idle
 ExecStart={exec_cli} schedule run --json
 """,
         encoding="utf-8",
@@ -136,6 +139,7 @@ Description=oysterAV scheduled scan timer
 [Timer]
 OnCalendar={on_calendar}
 Persistent={persistent}
+RandomizedDelaySec=5min
 
 [Install]
 WantedBy=timers.target

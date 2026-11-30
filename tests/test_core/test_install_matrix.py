@@ -35,7 +35,7 @@ def test_install_result_fields_on_failure() -> None:
     mock_pack = MagicMock()
     status = MagicMock()
     status.installed = False
-    status.install_hint = "sudo paru -S chkrootkit"
+    status.install_hint = "paru -S chkrootkit"
     mock_pack.doctor.side_effect = [status, status]
     with (
         patch("oyst_core.pack_install.get_registry") as reg,

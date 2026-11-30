@@ -45,3 +45,9 @@ def test_version_check_newer_exits_one() -> None:
     ):
         result = CliRunner().invoke(cli, ["version", "--check"])
     assert result.exit_code == 1
+
+
+def test_version_flag_prints_installed() -> None:
+    result = CliRunner().invoke(cli, ["--version"])
+    assert result.exit_code == 0
+    assert result.output.strip() == f"oysterAV {__version__}"

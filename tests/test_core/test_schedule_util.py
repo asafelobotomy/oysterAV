@@ -146,6 +146,8 @@ def test_install_user_timer_writes_schedule_run_execstart(
     assert result["active"] is True
     service_text = Path(str(result["service"])).read_text(encoding="utf-8")
     assert f"ExecStart={cli} schedule run --json" in service_text
+    # Scheduled scans must not slow the desktop down.
+    assert "Nice=19" in service_text and "IOSchedulingClass=idle" in service_text
     timer_text = Path(str(result["timer"])).read_text(encoding="utf-8")
     assert "OnCalendar=*-*-* 02:00:00" in timer_text
     assert "Persistent=true" in timer_text

@@ -112,6 +112,15 @@ def _install_maldet(argv: Sequence[str]) -> list[dict[str, Any]]:
         return [_step("install-maldet", ok=False, message=str(exc), soft_fail=True)]
 
 
+def _propupd_message(rc: int, detail: str) -> str:
+    """Plain result line; rkhunter's own output carries grep warnings on new greps."""
+    if rc == 0:
+        return "rkhunter recorded the current system files as its baseline"
+    lines = [ln.strip() for ln in detail.splitlines() if ln.strip()]
+    useful = [ln for ln in lines if not ln.startswith("grep: warning")]
+    return (useful[-1] if useful else "rkhunter could not record its baseline")[:200]
+
+
 def _propupd(argv: Sequence[str]) -> list[dict[str, Any]]:
     if not _has_bool(argv, "propupd"):
         return []
@@ -122,7 +131,7 @@ def _propupd(argv: Sequence[str]) -> list[dict[str, Any]]:
             _step(
                 "rkhunter-propupd",
                 ok=rc == 0,
-                message=(detail or ("ok" if rc == 0 else "failed"))[:200],
+                message=_propupd_message(rc, detail),
                 soft_fail=rc != 0,
             ),
         ]

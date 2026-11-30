@@ -113,7 +113,10 @@ def plan_official_installs(
                     _step(
                         f"install-{name}",
                         ok=False,
-                        message="AUR installs stay outside setup-concert (use pack install)",
+                        message=(
+                            f"{name} comes from the AUR, so setup cannot install it for you. "
+                            f"Install it with your AUR helper, for example: paru -S {name}"
+                        ),
                         soft_fail=True,
                         mode="aur",
                     ),

@@ -42,12 +42,16 @@ from oyst_cli.commands.terminal_cmd import terminal_group
 from oyst_cli.commands.updates_cmd import updates_group
 from oyst_cli.commands.version_cmd import version_cmd
 from oyst_cli.commands.virusevent_cmd import virusevent_group
+from oyst_core import __version__
 from oyst_core.logging_util import setup_logging
 from oyst_core.serve import SCHEMA_VERSION, RpcServer
 
 
 @click.group(cls=OystGroup)
 @click.option("-v", "--verbose", is_flag=True)
+@click.version_option(
+    __version__, "--version", prog_name="oysterAV", message="%(prog)s %(version)s"
+)
 @click.pass_context
 def cli(ctx: click.Context, verbose: bool) -> None:
     """oyst-cli — Linux security orchestrator backend for oysterAV."""

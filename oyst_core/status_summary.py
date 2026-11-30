@@ -28,7 +28,22 @@ UFW_CONF = Path("/etc/ufw/ufw.conf")
 BOOT_GUARD = Path("/usr/local/libexec/bindle/boot-guard-check")
 
 
-def firewall_check(conf: Path = UFW_CONF) -> dict[str, Any]:
+UFW_UNITS = (Path("/usr/lib/systemd/system/ufw.service"), Path("/lib/systemd/system/ufw.service"))
+UFW_BOOT_LINK = Path("/etc/systemd/system/multi-user.target.wants/ufw.service")
+
+
+def _ufw_starts_at_boot(units: tuple[Path, ...], link: Path) -> bool:
+    """False only where ufw ships a systemd unit (Arch, Fedora) that isn't enabled."""
+    if not any(unit.is_file() for unit in units):
+        return True
+    return link.is_symlink() or link.is_file()
+
+
+def firewall_check(
+    conf: Path = UFW_CONF,
+    units: tuple[Path, ...] = UFW_UNITS,
+    boot_link: Path = UFW_BOOT_LINK,
+) -> dict[str, Any]:
     """ufw's on/off state from its config file; never runs ufw (that needs root)."""
     try:
         text = conf.read_text(encoding="utf-8", errors="replace")
@@ -39,6 +54,13 @@ def firewall_check(conf: Path = UFW_CONF) -> dict[str, Any]:
             "detail": "ufw is not installed or not readable",
         }
     on = any(line.strip().upper() == "ENABLED=YES" for line in text.splitlines())
+    if on and not _ufw_starts_at_boot(units, boot_link):
+        return {
+            "id": "firewall",
+            "state": "warning",
+            "detail": "ufw is on now but will not start after a restart. "
+            "Turn the firewall off and on again in Security to fix it.",
+        }
     return {
         "id": "firewall",
         "state": "ok" if on else "warning",
