@@ -72,8 +72,8 @@ def update_schedule_override_hints(page: SettingsPage, profile: str) -> None:
         sp = ScanProfile.QUICK
     pack_default = ", ".join(PROFILE_PACKS.get(sp, [])) or "(none)"
     path_default = ", ".join(PROFILE_PATHS.get(sp, [])) or "(none)"
-    page.sched_packs_row.set_title(f"Packs override (default: {pack_default})")
-    page.sched_paths_row.set_title(f"Paths override (default: {path_default})")
+    page.sched_packs_row.set_title(f"Tools to use (blank means {pack_default})")
+    page.sched_paths_row.set_title(f"Folders to scan (blank means {path_default})")
 
 
 def update_schedule_row_sensitivity(page: SettingsPage, frequency: str) -> None:
@@ -81,9 +81,9 @@ def update_schedule_row_sensitivity(page: SettingsPage, frequency: str) -> None:
     page.sched_weekday_row.set_sensitive(frequency == "weekly")
     page.sched_calendar_row.set_sensitive(frequency == "custom")
     if frequency == "custom":
-        page.sched_calendar_row.set_title("Custom OnCalendar (required)")
+        page.sched_calendar_row.set_title("Custom timing (needed, systemd calendar format)")
     else:
-        page.sched_calendar_row.set_title("Custom OnCalendar")
+        page.sched_calendar_row.set_title("Custom timing (systemd calendar format)")
 
 
 def seed_custom_on_calendar_if_empty(page: SettingsPage) -> None:
@@ -110,14 +110,14 @@ def schedule_validation_error(page: SettingsPage) -> str | None:
     packs = page.sched_packs_row.get_text().strip()
     if frequency == "custom" and not on_calendar:
         return (
-            "Frequency is Custom, but Custom OnCalendar is empty.\n\n"
-            "Enter a systemd OnCalendar expression such as:\n"
+            "How often is set to Custom, but Custom timing is empty.\n\n"
+            "Type a time in systemd calendar format, such as:\n"
             "*-*-* 03:30:00"
         )
     if profile == "custom" and not packs:
         return (
-            "Scan profile is Custom, but Packs override is empty.\n\n"
-            "Add one or more packs (comma-separated), for example:\n"
+            "Scan type is set to Custom, but no tools are listed.\n\n"
+            "Type one or more tool names separated by commas, for example:\n"
             "clamav,rkhunter"
         )
     if frequency in ("daily", "weekly"):
@@ -126,8 +126,8 @@ def schedule_validation_error(page: SettingsPage) -> str | None:
             parse_schedule_time(at_time)
         except ValueError:
             return (
-                "Time must be HH:MM (24-hour), for example 02:00 or 14:30.\n\n"
-                f"Current value: {at_time or '(empty)'}"
+                "The time needs to be in 24-hour form, for example 02:00 or 14:30.\n\n"
+                f"It is currently: {at_time or 'empty'}"
             )
     return None
 
@@ -135,7 +135,7 @@ def schedule_validation_error(page: SettingsPage) -> str | None:
 def show_schedule_validation_dialog(page: SettingsPage, body: str) -> None:
     dialog = Adw.MessageDialog(
         transient_for=page._window,
-        heading="Cannot update schedule timer",
+        heading="The schedule was not saved",
         body=body,
     )
     dialog.add_response("ok", "OK")
@@ -231,7 +231,7 @@ def on_sched_time_saved(page: SettingsPage, row: Adw.EntryRow, *_args: object) -
             page,
             f"Time must be HH:MM (24-hour), for example 02:00 or 14:30.\n\nCurrent value: {text}",
         )
-        page._set_status("Invalid schedule.time — expected HH:MM")
+        page._set_status("The time needs to look like 02:00 or 14:30")
         return
     page._save("schedule.time", f"{hour:02d}:{minute:02d}")
 

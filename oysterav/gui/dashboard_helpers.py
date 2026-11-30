@@ -126,7 +126,7 @@ def definitions_card(status: dict[str, Any]) -> DashboardCardModel:
                 css = "warning"
     return DashboardCardModel(
         id="definitions",
-        title="Definitions",
+        title="Virus definitions",
         value=value,
         description=desc,
         css_class=css,

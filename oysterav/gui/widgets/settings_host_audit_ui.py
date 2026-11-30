@@ -72,9 +72,20 @@ def describe_audit_entry(entry: dict[str, Any]) -> tuple[str, str]:
     return title or "Change", " · ".join(parts)
 
 
+def _worth_showing(entry: dict[str, Any]) -> bool:
+    """Hide internal bookkeeping and settings saved without actually changing."""
+    kind = str(entry.get("kind") or "")
+    if kind.startswith("rpc."):
+        return False
+    data = entry.get("data")
+    if kind == "config.set" and isinstance(data, dict) and "new" in data:
+        return data.get("old") != data.get("new")
+    return True
+
+
 def refresh_audit(page: SettingsPage) -> None:
     def worker() -> list[dict[str, Any]]:
-        return request_audit_list(page.client, limit=8)
+        return [e for e in request_audit_list(page.client, limit=40) if _worth_showing(e)]
 
     def done(entries: list[dict[str, Any]]) -> bool:
         for row in page._audit_detail_rows:

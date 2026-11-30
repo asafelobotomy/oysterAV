@@ -81,13 +81,13 @@ class DashboardPage:
 
         self._cards: dict[str, StatusCard] = {}
         titles = {
-            "protection": "Protection",
-            "definitions": "Definitions",
-            "realtime": "Real-time",
+            "protection": "Scanner",
+            "definitions": "Virus definitions",
+            "realtime": "Real-time protection",
             "last_scan": "Last scan",
             "quarantine": "Quarantine",
-            "host_shield": "Host shield",
-            "helper": "Helper",
+            "host_shield": "Firewall",
+            "helper": "Admin helper",
         }
         for cid in _CORE_IDS:
             card = StatusCard(titles[cid], on_activate=self._make_activate(cid))

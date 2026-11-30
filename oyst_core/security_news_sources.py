@@ -49,6 +49,10 @@ def default_source_ids() -> list[str]:
     tokens = [fields.get("ID", ""), *fields.get("ID_LIKE", "").split()]
     for token in tokens:
         feed = _DISTRO_FEEDS.get(token.split("-")[0])
+        if feed == "arch":
+            # Arch has published almost no advisories since 2025, so its feed alone leaves
+            # the ticker empty; oss-security carries the disclosures a rolling release needs.
+            return ["arch", "oss-security"]
         if feed:
             return [feed]
     return list(DEFAULT_SOURCE_IDS)
