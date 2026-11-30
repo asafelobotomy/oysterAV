@@ -63,7 +63,7 @@ class FreshclamPack(Pack):
             if age is not None and age > 48 and clamscan_database_args():
                 status.message = (
                     f"Virus definitions are {age:.0f}h old; run oyst-cli freshclam update "
-                    "or turn on the signature update timer in Settings → Services"
+                    "or turn on automatic definition updates in Settings → Background services"
                 )
             elif age is not None and age > 48:
                 family = detect_distro_family()

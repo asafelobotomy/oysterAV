@@ -192,7 +192,7 @@ def _build_finish(wizard: SetupWizard) -> Gtk.Box:
         box,
         "Ready",
         "Here is what is in place. Anything left open can be done later; "
-        "Settings → Maintenance opens this setup again.",
+        "Settings → Updates opens this setup again.",
     )
     wizard.ready_summary = Gtk.Label(label="", xalign=0, wrap=True)
     box.append(wizard.ready_summary)

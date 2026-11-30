@@ -58,7 +58,7 @@ def build_harden_page(wizard: SetupWizard, harden_box: Gtk.Box) -> None:
         harden_box,
         "Hardening",
         "Safe settings for the scanners, applied with one password prompt. Nothing here blocks "
-        "files: blocking is chosen later, per folder, in Settings → Real-time.",
+        "files: blocking is chosen later, per folder, in Settings → Real-time protection.",
     )
     group = Adw.PreferencesGroup(title="Scanner settings")
     wizard.harden_switches = {}
