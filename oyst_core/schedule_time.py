@@ -74,3 +74,26 @@ def build_on_calendar(cfg: ScheduleConfig) -> str:
         return f"{day} *-*-* {hour:02d}:{minute:02d}:00"
     msg = f"invalid schedule.frequency: {freq}"
     raise ValueError(msg)
+
+
+_DAY_NAMES = {
+    "Mon": "Monday",
+    "Tue": "Tuesday",
+    "Wed": "Wednesday",
+    "Thu": "Thursday",
+    "Fri": "Friday",
+    "Sat": "Saturday",
+    "Sun": "Sunday",
+}
+
+
+def describe_schedule(cfg: ScheduleConfig) -> str:
+    """When the scheduled scan runs, in words: "every day at 02:00"."""
+    if cfg.frequency == "hourly":
+        return "every hour"
+    if cfg.frequency == "custom":
+        return f"on your own timing ({cfg.on_calendar.strip()})"
+    if cfg.frequency == "weekly":
+        day = _DAY_NAMES.get(WEEKDAYS.get(cfg.weekday.strip().lower(), ""), "week")
+        return f"every {day} at {cfg.time}"
+    return f"every day at {cfg.time}"

@@ -216,7 +216,8 @@ def test_should_show_wizard_on_backend_error() -> None:
 
 def test_format_timer_status() -> None:
     assert "is on" in format_timer_status({"enabled": True, "active": True})
-    assert "*-*-* 02:00:00" in format_timer_status(
+    # The raw systemd calendar string is never shown.
+    assert "*-*-*" not in format_timer_status(
         {"enabled": True, "active": True, "on_calendar": "*-*-* 02:00:00"},
     )
     assert format_timer_status({"installed": False}) == "No scheduled scan yet"
@@ -242,5 +243,5 @@ def test_timer_is_present_from_install_result() -> None:
         "timer": "/home/user/.config/systemd/user/oyst-scan-quick.timer",
     }
     assert timer_is_present(install_result)
-    assert schedule_action_label(install_result) == "Reinstall timer…"
-    assert schedule_action_label({"installed": False}) == "Install timer…"
+    assert schedule_action_label(install_result) == "Set up again…"
+    assert schedule_action_label({"installed": False}) == "Set up…"

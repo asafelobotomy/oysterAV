@@ -15,6 +15,7 @@ from oyst_core.schedule_linger import (
     resolve_oyst_cli_path,
 )
 from oyst_core.schedule_time import build_on_calendar as _build_on_calendar
+from oyst_core.schedule_time import describe_schedule
 from oyst_core.schedule_validate import validate_schedule_config
 
 UNIT_SERVICE = "oyst-scan.service"
@@ -187,7 +188,7 @@ WantedBy=timers.target
         _run_user_systemctl(["disable", "--now", UNIT_TIMER])
         result["enabled"] = False
         result["active"] = False
-        result["message"] = "Timer units written; schedule.enabled=false (timer disabled)"
+        result["message"] = "Scheduled scans are off"
 
     if smoke_test and sched.enabled:
         # oyst-scan.service is Type=oneshot: a blocking start waits for the whole scan,
@@ -196,19 +197,24 @@ WantedBy=timers.target
         if start_res.returncode != 0:
             result["ok"] = False
             detail = (start_res.stderr or start_res.stdout or "service start failed").strip()
-            result["message"] = f"Timer enabled but service failed: {detail[:300]}"
+            result["message"] = (
+                f"The schedule is on, but the test scan did not start: {detail[:300]}"
+            )
         else:
             result["smoke_test"] = "started"
 
     if result["ok"] and result.get("enabled") and result.get("active"):
-        result["message"] = f"Scheduled scan timer enabled ({on_calendar})"
+        result["message"] = f"A scan will run {describe_schedule(sched)}"
     elif result["ok"] and result.get("enabled"):
-        result["message"] = f"Timer unit installed ({on_calendar}); verify with schedule status"
+        result["message"] = (
+            f"The schedule is saved ({describe_schedule(sched)}) but has not started yet"
+        )
 
     linger = result.get("linger", {})
     if isinstance(linger, dict) and not linger.get("linger", True) and sched.enabled:
         result["linger_advisory"] = (
-            "Timers stop when you log out. Enable linger for 24/7 scheduling."
+            "Scheduled scans pause while you are signed out. "
+            "Switch on Run scheduled scans while signed out to keep them going."
         )
 
     from oyst_core.audit import SecurityAudit

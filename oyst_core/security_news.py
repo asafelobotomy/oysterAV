@@ -28,6 +28,7 @@ from oyst_core.security_news_sources import (
     NEWS_SOURCES,
     SEVERITY_RULES,
     NewsSource,
+    default_source_ids,
     normalize_max_age_days,
     normalize_source_ids,
 )
@@ -37,6 +38,7 @@ __all__ = [
     "CACHE_MAX_AGE",
     "DEFAULT_MAX_AGE_DAYS",
     "DEFAULT_SOURCE_IDS",
+    "default_source_ids",
     "FETCH_TIMEOUT_S",
     "MAX_ITEMS",
     "NEWS_SOURCES",

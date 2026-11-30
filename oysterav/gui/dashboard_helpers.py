@@ -87,17 +87,17 @@ def protection_card(status: dict[str, Any]) -> DashboardCardModel:
     if running:
         return DashboardCardModel(
             id="protection",
-            title="Protection",
-            value="Running",
-            description="On-demand scanning engine",
+            title="Scanner",
+            value="Ready",
+            description="The virus scanner is running",
             css_class="success",
             nav=DashboardNav(tab="settings", section="realtime"),
         )
     return DashboardCardModel(
         id="protection",
-        title="Protection",
+        title="Scanner",
         value="Stopped",
-        description="Tap to start clamd",
+        description="Click to start the virus scanner",
         css_class="warning",
         nav=DashboardNav(tab="settings", section="realtime", action="ensure_clamd"),
     )
@@ -109,7 +109,7 @@ def definitions_card(status: dict[str, Any]) -> DashboardCardModel:
         if isinstance(status.get("signature_age_hours"), (int, float))
         else None,
     )
-    desc = "ClamAV definitions"
+    desc = "Virus definitions"
     providers = status.get("fangfrisch_providers")
     if isinstance(providers, list) and not providers:
         fangfrisch = next(
@@ -121,7 +121,7 @@ def definitions_card(status: dict[str, Any]) -> DashboardCardModel:
             None,
         )
         if fangfrisch is not None:
-            desc = "ClamAV definitions — Fangfrisch: no providers"
+            desc = "Extra definition sources are off (Fangfrisch)"
             if css == "success":
                 css = "warning"
     return DashboardCardModel(
@@ -159,34 +159,34 @@ def realtime_card(status: dict[str, Any], services: dict[str, Any]) -> Dashboard
         prevention_requested and not prevention_enforced and classification != "blocking"
     ):
         reason = {
-            "impossible": "Kernel cannot block on access",
-            "block_misconfigured": "Host OnAccessPrevention misconfigured",
-            "handoff_required": "Host clamd.conf not readable",
-        }.get(classification, "Prevention requested but not enforced")
+            "impossible": "This kernel cannot block files",
+            "block_misconfigured": "Blocking is set up wrongly in ClamAV",
+            "handoff_required": "ClamAV's settings file cannot be read",
+        }.get(classification, "Blocking is switched on but not working")
         return DashboardCardModel(
             id="realtime",
-            title="Real-time",
-            value="Misconfigured",
+            title="Real-time protection",
+            value="Needs attention",
             description=reason,
             css_class="error",
             nav=nav,
         )
     if running:
         n = len(include_paths)
-        paths = f"{n} watched path" if n == 1 else f"{n} watched paths"
+        paths = f"{n} folder watched" if n == 1 else f"{n} folders watched"
         return DashboardCardModel(
             id="realtime",
-            title="Real-time",
+            title="Real-time protection",
             value="Watching",
-            description=paths if n else "On-access monitor running",
+            description=paths if n else "Checking files as they arrive",
             css_class="success",
             nav=nav,
         )
     return DashboardCardModel(
         id="realtime",
-        title="Real-time",
+        title="Real-time protection",
         value="Off",
-        description="On-access monitor not running",
+        description="Files are not checked as they arrive",
         css_class="warning",
         nav=nav,
     )
@@ -270,7 +270,7 @@ def quarantine_card(count: int) -> DashboardCardModel:
         id="quarantine",
         title="Quarantine",
         value=str(count),
-        description="item in vault" if count == 1 else "items in vault",
+        description="file locked away" if count == 1 else "files locked away",
         css_class="error" if count else "success",
         nav=DashboardNav(tab="quarantine"),
     )
@@ -336,7 +336,7 @@ def host_shield_card(firewall: dict[str, Any], services: dict[str, Any]) -> Dash
 
     return DashboardCardModel(
         id="host_shield",
-        title="Host shield",
+        title="Firewall",
         value=fw_value,
         description=desc,
         css_class=fw_css,
@@ -353,20 +353,19 @@ def helper_card(auth: dict[str, Any]) -> DashboardCardModel | None:
     if installed and current:
         return None
     if installed and not current:
-        ver = helper.get("policy_version", "?")
         return DashboardCardModel(
             id="helper",
-            title="Helper",
+            title="Admin helper",
             value="Needs update",
-            description=f"Policy outdated (v{ver})",
+            description="Click to update it",
             css_class="warning",
             nav=DashboardNav(tab="settings", section="services"),
         )
     return DashboardCardModel(
         id="helper",
-        title="Helper",
+        title="Admin helper",
         value="Not installed",
-        description="Privileged actions will fail",
+        description="Click to install it",
         css_class="warning",
         nav=DashboardNav(tab="settings", section="services"),
     )

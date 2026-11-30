@@ -278,14 +278,9 @@ def test_ui_theme_default_and_set(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     assert load_config().ui.security_news_sources == ["arch", "fedora"]
 
     set_config_value("ui.security_news_sources", "")
-    assert load_config().ui.security_news_sources == [
-        "arch",
-        "ubuntu",
-        "debian",
-        "fedora",
-        "opensuse",
-        "oss-security",
-    ]
+    from oyst_core.security_news_sources import default_source_ids
+
+    assert load_config().ui.security_news_sources == default_source_ids()
 
     set_config_value("ui.security_news_max_age_days", "7")
     assert load_config().ui.security_news_max_age_days == 7

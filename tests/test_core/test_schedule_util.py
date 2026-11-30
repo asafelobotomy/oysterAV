@@ -236,3 +236,14 @@ def test_run_scheduled_scan_passes_packs_and_paths() -> None:
     assert kwargs["paths"] == ["/tmp/scan-me"]
     assert kwargs["quarantine"] is True
     assert kwargs["backend"] == "clamscan"
+
+
+def test_describe_schedule_in_words() -> None:
+    from oyst_core.schedule_time import describe_schedule
+
+    assert describe_schedule(ScheduleConfig(time="02:00")) == "every day at 02:00"
+    assert (
+        describe_schedule(ScheduleConfig(frequency="weekly", weekday="fri", time="18:30"))
+        == "every Friday at 18:30"
+    )
+    assert describe_schedule(ScheduleConfig(frequency="hourly")) == "every hour"

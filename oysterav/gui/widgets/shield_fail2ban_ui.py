@@ -24,9 +24,9 @@ def rebuild_jail_rows(
     page._jail_rows.clear()
     for name in jails:
         row = action_row(title=name)
-        en = make_button("Enable", row_suffix=True)
+        en = make_button("Protect", row_suffix=True)
         en.connect("clicked", lambda *_a, n=name: on_enable(n))
-        dis = make_button("Disable", row_suffix=True)
+        dis = make_button("Stop", row_suffix=True)
         dis.connect("clicked", lambda *_a, n=name: on_disable(n))
         row.add_suffix(en)
         row.add_suffix(dis)
@@ -50,10 +50,10 @@ def rebuild_ban_rows(
         for ip in ips:
             total += 1
             ip_s = str(ip)
-            row = action_row(title=ip_s, subtitle=f"Jail: {jail}")
-            btn = make_button("Unban", row_suffix=True)
+            row = action_row(title=ip_s, subtitle=f"Banned from {jail}")
+            btn = make_button("Lift ban", row_suffix=True)
             btn.connect("clicked", lambda *_a, i=ip_s, j=str(jail): on_unban(i, j))
             row.add_suffix(btn)
             page._bans_group.add(row)
             page._ban_rows.append(row)
-    page._bans_status.set_subtitle(f"{total} banned address(es)" if total else "No bans")
+    page._bans_status.set_subtitle(f"Banned addresses: {total}" if total else "Nobody is banned")

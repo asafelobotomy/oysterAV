@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 DEFAULT_SOURCE_IDS: tuple[str, ...] = (
     "arch",
@@ -13,6 +14,45 @@ DEFAULT_SOURCE_IDS: tuple[str, ...] = (
     "opensuse",
     "oss-security",
 )
+
+OS_RELEASE = Path("/etc/os-release")
+# os-release ID / ID_LIKE token → the feed that covers that system.
+_DISTRO_FEEDS: dict[str, str] = {
+    "arch": "arch",
+    "ubuntu": "ubuntu",
+    "debian": "debian",
+    "gentoo": "gentoo",
+    "fedora": "fedora",
+    "rhel": "fedora",
+    "centos": "fedora",
+    "opensuse": "opensuse",
+    "suse": "opensuse",
+    "sles": "opensuse",
+}
+
+
+def default_source_ids() -> list[str]:
+    """This system's own advisory feed; every default feed when the system is unknown.
+
+    A ticker full of other distributions' advisories is noise, so a fresh install follows only
+    the feed that matches ``/etc/os-release`` (``ID`` first, then ``ID_LIKE``).
+    """
+    try:
+        text = OS_RELEASE.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return list(DEFAULT_SOURCE_IDS)
+    fields: dict[str, str] = {}
+    for line in text.splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            fields[key.strip()] = value.strip().strip("\"'").lower()
+    tokens = [fields.get("ID", ""), *fields.get("ID_LIKE", "").split()]
+    for token in tokens:
+        feed = _DISTRO_FEEDS.get(token.split("-")[0])
+        if feed:
+            return [feed]
+    return list(DEFAULT_SOURCE_IDS)
+
 
 # Allowed ticker freshness windows (Settings + config).
 ALLOWED_MAX_AGE_DAYS: tuple[int, ...] = (7, 14, 30)
@@ -128,7 +168,7 @@ SEVERITY_RULES: tuple[tuple[int, str, tuple[str, ...]], ...] = (
 def normalize_source_ids(raw: Sequence[str] | None) -> list[str]:
     """Return valid unique source ids in catalog order; empty → defaults."""
     if not raw:
-        return list(DEFAULT_SOURCE_IDS)
+        return default_source_ids()
     seen: set[str] = set()
     ordered: list[str] = []
     for token in raw:
@@ -138,7 +178,7 @@ def normalize_source_ids(raw: Sequence[str] | None) -> list[str]:
         seen.add(sid)
         ordered.append(sid)
     if not ordered:
-        return list(DEFAULT_SOURCE_IDS)
+        return default_source_ids()
     # Preserve NEWS_SOURCES catalog order for stable cache fingerprints.
     return [sid for sid in NEWS_SOURCES if sid in seen]
 

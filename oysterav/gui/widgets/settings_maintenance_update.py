@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 def on_update_all(page: SettingsPage, *_args: object) -> None:
     page.update_all_btn.set_sensitive(False)
-    page.maintenance_status_row.set_subtitle("Checking updates…")
+    page.maintenance_status_row.set_subtitle("Checking for updates…")
 
     def load() -> dict[str, Any]:
         check = request_updates_check(page.client)
@@ -54,7 +54,7 @@ def on_update_all(page: SettingsPage, *_args: object) -> None:
 
     def fail(message: str) -> bool:
         page.update_all_btn.set_sensitive(True)
-        page.maintenance_status_row.set_subtitle(f"Update check failed: {message}")
+        page.maintenance_status_row.set_subtitle(f"Could not check for updates: {message}")
         return False
 
     run_in_thread(load, done, fail)

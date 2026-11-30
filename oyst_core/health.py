@@ -43,7 +43,7 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
             _issue(
                 "missing_required_packs",
                 "critical",
-                "Required security packs missing",
+                "Some required security tools are not installed",
                 f"Missing: {names}",
                 "Run: oyst-cli setup run --skip-schedule or oyst-cli packs install <name>",
             ),
@@ -55,8 +55,8 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
             _issue(
                 "stale_signatures",
                 "high",
-                "Virus signatures are stale",
-                f"Last update was {int(sig_hours)} hours ago.",
+                "Virus definitions are out of date",
+                f"They were last updated {int(sig_hours)} hours ago.",
                 "Run: oyst-cli runtime bootstrap --skip-install or oyst-cli freshclam update",
             ),
         )
@@ -70,8 +70,7 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
                 "signatures_missing",
                 "high",
                 "Virus definitions are missing",
-                "Host ClamAV daily signatures are not present; the daemon will not start "
-                "on Arch-family systems until they are downloaded.",
+                "ClamAV has no virus definitions yet, so it cannot scan until they are downloaded.",
                 "Run: oyst-cli freshclam update",
             ),
         )
@@ -80,9 +79,8 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
             _issue(
                 "clamd_down",
                 "medium",
-                "ClamAV daemon is not running",
-                "On-demand scans fall back to slower clamscan until clamd is started "
-                "(scan.backend=auto).",
+                "The background virus scanner is not running",
+                "Scans still work but are slower until it is started.",
                 "Run: oyst-cli clamav clamd ensure",
             ),
         )
@@ -100,8 +98,9 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
                 _issue(
                     "clamonacc_prevention_impossible",
                     "medium",
-                    "On-access prevention not possible on this kernel",
-                    "Kernel lacks CONFIG_FANOTIFY_ACCESS_PERMISSIONS; blocking cannot work.",
+                    "Blocking infected files is not possible on this kernel",
+                    "The kernel was built without the feature blocking needs "
+                    "(CONFIG_FANOTIFY_ACCESS_PERMISSIONS).",
                     "Set clamonacc.prevention false, or use a kernel with "
                     "fanotify access permissions",
                 ),
@@ -111,9 +110,9 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
                 _issue(
                     "clamonacc_prevention_misconfigured",
                     "medium",
-                    "On-access prevention is misconfigured on the host",
-                    "OnAccessPrevention is set but OnAccessMountPath is also present "
-                    "(incompatible). Use OnAccessIncludePath only.",
+                    "Blocking infected files is set up wrongly",
+                    "ClamAV's settings use OnAccessMountPath together with blocking, and the two "
+                    "do not work together. Use OnAccessIncludePath only.",
                     "See docs/user-guide/clamonacc-prevention.md",
                 ),
             )
@@ -122,9 +121,9 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
                 _issue(
                     "clamonacc_prevention_unmanaged",
                     "medium",
-                    "On-access prevention is requested but host conf was not readable",
-                    "clamonacc.prevention=true but no readable clamd.conf was found to verify "
-                    "OnAccessPrevention.",
+                    "Blocking infected files could not be checked",
+                    "Blocking is switched on, but ClamAV's settings file (clamd.conf) could not "
+                    "be read to confirm it.",
                     "Install/configure host ClamAV, or set clamonacc.prevention false",
                 ),
             )
@@ -133,9 +132,9 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
                 _issue(
                     "clamonacc_prevention_unmanaged",
                     "medium",
-                    "On-access prevention is requested but not enabled on the host",
-                    "clamonacc.prevention=true requires OnAccessPrevention yes in host "
-                    "clamd.conf; process-mode clamonacc remains detect-only with --fdpass.",
+                    "Blocking infected files is switched on but not working",
+                    "ClamAV's own settings do not have blocking turned on yet, so threats are "
+                    "reported but not blocked.",
                     "Set OnAccessPrevention yes in clamd.conf "
                     "(docs/user-guide/clamonacc-prevention.md), or run: "
                     "oyst-cli clamonacc ensure-prevention --confirm — or set "
@@ -151,9 +150,9 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
                 _issue(
                     "clamd_conf_package_conflict",
                     "medium",
-                    "Host clamd.conf has package upgrade sidecars",
+                    "A system update left a second copy of ClamAV's settings",
                     "Found: " + ", ".join(str(s) for s in sidecars) + ". "
-                    "Merge manually before oysterAV surgical ensures.",
+                    "Merge it into clamd.conf by hand before changing ClamAV settings here.",
                     "See docs/user-guide/clamonacc-prevention.md "
                     "(do not auto-merge .rpmnew/.dpkg-dist)",
                 ),
@@ -166,9 +165,9 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
                     _issue(
                         "clamd_disable_cache_unset",
                         "info",
-                        "ClamAV DisableCache is not enabled",
-                        "Daemon result caching may hide freshly written threats. "
-                        "Enable DisableCache when safe for on-access scanning.",
+                        "The scanner's result cache is on",
+                        "On this older ClamAV the cache can hide a threat written just after "
+                        "a clean scan. Switching it off is safer.",
                         "Run: oyst-cli clamav ensure-disable-cache --confirm "
                         "(skips if an admin set DisableCache no outside oysterAV)",
                     ),
@@ -182,8 +181,8 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
                 _issue(
                     "fangfrisch_no_providers",
                     "info",
-                    "Fangfrisch has no providers enabled",
-                    "Unofficial ClamAV databases will not refresh until providers are set.",
+                    "Extra virus definitions are switched off",
+                    "No extra definition source is chosen, so only ClamAV's own are updated.",
                     "Run: oyst-cli config set fangfrisch.providers sanesecurity",
                 ),
             )
@@ -194,8 +193,8 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
             _issue(
                 "active_job",
                 "info",
-                "Scan in progress",
-                f"Job {active_job} is running.",
+                "A scan is running",
+                "Results appear on the Scan tab when it finishes.",
                 "Wait for the scan to finish or check: oyst-cli history --json",
             ),
         )
@@ -216,7 +215,7 @@ def assess_health(status: dict[str, Any]) -> dict[str, Any]:
     show_banner = overall in ("critical", "high", "medium", "info")
     if overall == "ok":
         banner_title = "System protected"
-        banner_body = "All required packs are installed."
+        banner_body = "All required security tools are installed."
     else:
         banner_title = issues[0]["title"]
         banner_body = issues[0]["detail"]

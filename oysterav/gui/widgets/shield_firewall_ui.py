@@ -47,23 +47,28 @@ __all__ = [
 ]
 
 
+_FW_NAMES = {"ufw": "UFW", "firewalld": "firewalld"}
+
+
 def update_firewall_posture(page: ShieldPage, active: str, *, conflict: bool) -> None:
     """1A: Switch = managed UFW/firewalld only; nftables is a subtitle note."""
     managed = active in {"ufw", "firewalld"}
     page.fw_managed_row.set_sensitive(not conflict)
     if conflict:
-        page.fw_managed_row.set_subtitle(f"Conflict · resolve UFW vs firewalld ({active})")
+        page.fw_managed_row.set_subtitle(
+            "UFW and firewalld are both on. Use Choose firewall… to keep one."
+        )
         page.fw_managed_row.set_active(False)
     elif managed:
-        page.fw_managed_row.set_subtitle(f"On · {active}")
+        page.fw_managed_row.set_subtitle(f"On, using {_FW_NAMES.get(active, active)}")
         page.fw_managed_row.set_active(True)
     elif active == "nft-direct":
         page.fw_managed_row.set_subtitle(
-            "Host nftables filtering · managed firewall off",
+            "Off here. Rules made by hand (nftables) are filtering instead.",
         )
         page.fw_managed_row.set_active(False)
     else:
-        page.fw_managed_row.set_subtitle("Off · no managed firewall")
+        page.fw_managed_row.set_subtitle("Off. Nothing is filtering connections to this computer.")
         page.fw_managed_row.set_active(False)
     page._rich_group.set_visible(active == "firewalld" and not conflict)
     btns = getattr(page, "_fw_action_btns", {})
@@ -110,19 +115,19 @@ def build_rules_section(
     group = Adw.PreferencesGroup(
         title="Firewall rules",
         description=(
-            "Allow/deny ports when UFW or firewalld is managed. "
-            "Select rules to delete several at once; firewalld uses Add rule… or rich rules."
+            "Rules open or close a port. A port is a numbered door that a program listens on. "
+            "Tick rules to delete several at once."
         ),
     )
-    actions = action_row(title="Actions")
+    actions = action_row(title="Rules")
     btns: dict[str, Gtk.Button] = {}
     for key, label, cb, destructive in (
         ("refresh", "Refresh", on_export, False),
         ("add", "Add rule…", on_add, False),
         ("delete_selected", "Delete selected", on_delete_selected, True),
-        ("ufw_defaults", "UFW defaults…", on_default, False),
-        ("fw_reload", "firewalld reload", on_fw_reload, False),
-        ("choose", "Choose managed firewall…", on_choose or (lambda: None), False),
+        ("ufw_defaults", "Default rules…", on_default, False),
+        ("fw_reload", "Reload firewalld", on_fw_reload, False),
+        ("choose", "Choose firewall…", on_choose or (lambda: None), False),
     ):
         btn = make_button(label, row_suffix=True, destructive=destructive)
         btn.connect("clicked", lambda *_a, c=cb: c())
@@ -133,7 +138,7 @@ def build_rules_section(
     group.add(actions)
     outer.append(group)
 
-    rich = Adw.PreferencesGroup(title="firewalld rich rules")
+    rich = Adw.PreferencesGroup(title="Advanced firewalld rules (rich rules)")
     rich.set_visible(False)
     entry = entry_row(title="Rich rule")
     entry.set_show_apply_button(False)
@@ -158,12 +163,15 @@ def present_backend_picker(page: ShieldPage) -> None:
 
     dialog = Adw.MessageDialog(
         transient_for=page._window,
-        heading="Choose managed firewall",
-        body="Stops the other manager if needed, then enables the choice (SSH-safe).",
+        heading="Choose a firewall",
+        body=(
+            "oysterAV switches the other one off first. Remote sign-in (SSH) is kept open "
+            "if you are using it."
+        ),
     )
     dialog.add_response("cancel", "Cancel")
     for key in ("ufw", "firewalld", "none"):
-        dialog.add_response(key, "Keep off" if key == "none" else key)
+        dialog.add_response(key, "Turn off" if key == "none" else _FW_NAMES[key])
     dialog.set_default_response("cancel")
     dialog.set_close_response("cancel")
 
@@ -172,8 +180,10 @@ def present_backend_picker(page: ShieldPage) -> None:
             return
         confirm_and_run(
             page,
-            heading=f"Select {response}?",
-            body="Authentication is required to change the managed firewall.",
+            heading=(
+                "Turn the firewall off?" if response == "none" else f"Use {_FW_NAMES[response]}?"
+            ),
+            body="You will be asked for your password.",
             action_id="select",
             action_label="Apply",
             destructive=response == "none",
@@ -195,7 +205,7 @@ def wire_rich_rule_buttons(
     def _run(action: str) -> None:
         rule = entry.get_text().strip()
         if not rule:
-            page._set_status("Enter a rich rule first")
+            page._set_status("Type a rule first")
             return
         force = False
         if action == "add":
@@ -207,12 +217,12 @@ def wire_rich_rule_buttons(
             page,
             heading=f"{action.title()} rich rule?",
             body=(
-                f"{rule}\n\nThis rule drops/rejects SSH; force lockout risk required."
+                f"{rule}\n\nThis rule blocks remote sign-in (SSH). You could lock yourself out."
                 if force
                 else rule
             ),
             action_id="force" if force else action,
-            action_label="Apply (force lockout risk)" if force else action.title(),
+            action_label="Apply anyway" if force else action.title(),
             destructive=action == "remove" or force,
             worker=lambda: request_firewall_firewalld_rich_rule(
                 page.client,
@@ -240,8 +250,7 @@ def on_managed_toggled(page: ShieldPage, row: Adw.SwitchRow) -> None:
         nft_note = ""
         if active == "nft-direct":
             nft_note = (
-                " Host nftables may already filter traffic; enabling adds a managed "
-                "layer oysterAV can edit."
+                " Rules made by hand (nftables) are already filtering. They stay as they are."
             )
 
         def _cancel_enable() -> None:
@@ -254,14 +263,13 @@ def on_managed_toggled(page: ShieldPage, row: Adw.SwitchRow) -> None:
 
         confirm_and_run(
             page,
-            heading="Enable managed firewall?",
+            heading="Turn the firewall on?",
             body=(
-                "Enables UFW or firewalld when installed (SSH-safe). "
-                "Host nftables tables are not edited; a managed layer may start "
-                f"alongside existing host filtering.{nft_note}"
+                "Incoming connections are blocked unless a rule allows them. Remote sign-in "
+                f"(SSH) is kept open if you are using it.{nft_note}"
             ),
             action_id="enable",
-            action_label="Enable",
+            action_label="Turn on",
             worker=_start_enable,
             cli_hint="oyst-cli firewall ensure-enable --confirm",
             on_cancel=_cancel_enable,
@@ -271,10 +279,10 @@ def on_managed_toggled(page: ShieldPage, row: Adw.SwitchRow) -> None:
         return
     confirm_and_run(
         page,
-        heading="Disable managed firewall?",
-        body="Stops UFW or firewalld. Host nftables rules are left unchanged.",
+        heading="Turn the firewall off?",
+        body="Other devices on the network will be able to reach every program that is listening.",
         action_id="disable",
-        action_label="Disable",
+        action_label="Turn off",
         destructive=True,
         worker=lambda: request_firewall_set_enabled(page.client, False),
         cli_hint=(

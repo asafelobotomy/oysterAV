@@ -210,20 +210,22 @@ class SettingsPage:
 
     def _build_realtime_section(self) -> None:
         page = Adw.PreferencesPage()
-        self.realtime_group = Adw.PreferencesGroup(title="Real-time monitoring")
-        self.clamonacc_row = switch_row(title="Clamonacc monitoring")
+        self.realtime_group = Adw.PreferencesGroup(
+            title="Real-time protection",
+            description="Checks files in the folders below the moment they are saved or opened.",
+        )
+        self.clamonacc_row = switch_row(title="Watch folders for threats")
         self.clamonacc_row.set_subtitle(
-            "Start/stop on-access scanning and persist clamonacc.enabled "
-            "(paths below; Services shows status only)",
+            "Scans new and changed files in the watched folders straight away",
         )
         self.clamonacc_row.connect("notify::active", self._on_clamonacc_saved)
         self.realtime_group.add(self.clamonacc_row)
 
         self._path_action_rows: list[Adw.ActionRow] = []
-        add_path_btn = make_button("Add path…", row_suffix=True)
+        add_path_btn = make_button("Add folder…", row_suffix=True)
         add_path_btn.connect("clicked", self._on_add_clamonacc_path)
         add_path_row = action_row(title="Add watched folder")
-        add_path_row.set_subtitle("Folders for on-access scanning")
+        add_path_row.set_subtitle("Downloads and Desktop are good places to watch")
         add_path_row.add_suffix(add_path_btn)
         self.realtime_group.add(add_path_row)
         self.host_group, self.onaccess_probe_row = build_host_cocontrol_group(
@@ -279,8 +281,8 @@ class SettingsPage:
         return apply_settings_data(self, data)
 
     def _apply_error(self, message: str) -> bool:
-        self.backend_status_row.set_subtitle(f"Not connected — {message}")
-        self._set_status(f"Settings error: {message}")
+        self.backend_status_row.set_subtitle(f"Not running: {message}")
+        self._set_status(f"Could not load settings: {message}")
         self._loading = False
         return False
 
@@ -303,8 +305,8 @@ class SettingsPage:
     def _on_remove_clamonacc_path(self, path: str) -> None:
         confirm_destructive(
             self._window,
-            heading="Remove watch path?",
-            body=f"On-access scanning will stop watching:\n{path}",
+            heading="Stop watching this folder?",
+            body=f"New files here will no longer be checked as they arrive:\n{path}",
             confirm_label="Remove",
             on_confirm=lambda: remove_clamonacc_path_from_gui(
                 self.client,
@@ -371,12 +373,12 @@ class SettingsPage:
             errors = errors_raw if isinstance(errors_raw, list) else []
             if result.get("ok"):
                 body = (
-                    f"Finished with {len(findings)} finding(s)."
+                    f"Finished. Threats found: {len(findings)}."
                     if findings
                     else "Finished — no findings."
                 )
                 if errors:
-                    body += f"\n{len(errors)} pack error(s) reported."
+                    body += f"\nTools that could not finish: {len(errors)}."
                 body += "\n\nOpen the Scan or Quarantine tab for details."
                 show_command_dialog(self._window, heading="Scheduled scan complete", body=body)
                 self._set_status("Scheduled scan complete")

@@ -26,16 +26,16 @@ if TYPE_CHECKING:
 
 def build_maintenance_group(page: SettingsPage) -> None:
     prefs = Adw.PreferencesPage()
-    maintenance = Adw.PreferencesGroup(title="Maintenance")
+    maintenance = Adw.PreferencesGroup(title="Updates")
     maintenance.set_description(
-        "Install or refresh the private runtime, virus signatures, and baselines. "
-        "Maintenance only may refresh the rkhunter baseline without a separate confirm.",
+        "Keep the security tools and their threat definitions current. "
+        "Update all does everything; the single steps are there if you need one.",
     )
 
     update_all_row = action_row(title="Update all")
     update_all_row.set_subtitle(
-        "Upgrade related packages when needed, refresh definitions, then baselines. "
-        "New oysterAV releases appear in the status bar (GitHub).",
+        "Updates the security tools, fetches the latest threat definitions and refreshes "
+        "the record of your system files.",
     )
     page.update_all_btn = make_button("Update all", suggested=True, row_suffix=True)
     page.update_all_btn.connect("clicked", lambda *a: on_update_all(page, *a))
@@ -43,8 +43,8 @@ def build_maintenance_group(page: SettingsPage) -> None:
     maintenance.add(update_all_row)
 
     expander = make_bulk_expander(
-        "Steps included in Update all",
-        subtitle="Run individual steps, or use Update all above",
+        "Single steps",
+        subtitle="Run one part of Update all on its own",
         expanded=True,
     )
 
@@ -53,42 +53,45 @@ def build_maintenance_group(page: SettingsPage) -> None:
         "clicked",
         lambda *a: on_maintenance_only(page, *a),
     )
-    maint_row = action_row(title="Maintenance only")
+    maint_row = action_row(title="Definitions and system file record")
     maint_row.set_subtitle(
-        "Signatures and baselines without reinstalling the runtime "
-        "(may refresh the rkhunter file baseline)",
+        "Fetches threat definitions and refreshes the system file record, "
+        "without touching the tools themselves",
     )
     maint_row.add_suffix(page.maintenance_only_btn)
     expander.add_row(maint_row)
 
     page.post_update_btn = make_button("Run", row_suffix=True)
     page.post_update_btn.connect("clicked", lambda *a: on_post_update(page, *a))
-    post_row = action_row(title="Post-update maintenance")
-    post_row.set_subtitle("After OS package updates (refresh rkhunter baseline, etc.)")
+    post_row = action_row(title="After a system update")
+    post_row.set_subtitle(
+        "Refreshes the system file record so updated programs are not reported as changed"
+    )
     post_row.add_suffix(page.post_update_btn)
     expander.add_row(post_row)
 
     page.rkh_update_btn = make_button("Update", row_suffix=True)
     page.rkh_update_btn.connect("clicked", lambda *a: on_rkh_update(page, *a))
-    rkh_u = action_row(title="Update rkhunter data")
-    rkh_u.set_subtitle("Refresh rkhunter data files (not ClamAV signatures)")
+    rkh_u = action_row(title="Rootkit Hunter data")
+    rkh_u.set_subtitle("Fetches the lists Rootkit Hunter uses to recognise rootkits")
     rkh_u.add_suffix(page.rkh_update_btn)
     expander.add_row(rkh_u)
 
-    page.rkh_propupd_btn = make_button("Update baseline", row_suffix=True)
+    page.rkh_propupd_btn = make_button("Refresh", row_suffix=True)
     page.rkh_propupd_btn.connect("clicked", lambda *a: on_rkh_propupd(page, *a))
-    rkh_p = action_row(title="Refresh rkhunter baseline")
+    rkh_p = action_row(title="System file record")
     rkh_p.set_subtitle(
-        "Updates the trusted file property baseline. "
-        "Never run on a system you suspect is compromised.",
+        "Records your system files as they are now, to compare against later. "
+        "Do not do this if you think the computer is already infected.",
     )
     rkh_p.add_suffix(page.rkh_propupd_btn)
     expander.add_row(rkh_p)
     maintenance.add(expander)
 
-    bootstrap_row = action_row(title="Install runtime and update signatures")
+    bootstrap_row = action_row(title="Reinstall the security tools")
     bootstrap_row.set_subtitle(
-        "Private runtime, virus signatures, and pack maintenance (not part of Update all)",
+        "Installs oysterAV's own copies of the tools again and fetches definitions. "
+        "Not part of Update all.",
     )
     page.bootstrap_btn = make_button("Run", suggested=True, row_suffix=True)
     page.bootstrap_btn.connect("clicked", lambda *a: on_runtime_bootstrap(page, *a))
@@ -96,14 +99,14 @@ def build_maintenance_group(page: SettingsPage) -> None:
     maintenance.add(bootstrap_row)
 
     page.maintenance_status_row = action_row(title="Last run")
-    page.maintenance_status_row.set_subtitle("No maintenance run yet")
+    page.maintenance_status_row.set_subtitle("Nothing has been run yet")
     page.maintenance_status_row.set_sensitive(False)
     maintenance.add(page.maintenance_status_row)
 
     setup_group = Adw.PreferencesGroup(title="Setup")
     setup_row = action_row(title="First-time setup")
-    setup_row.set_subtitle("Re-run the guided setup wizard")
-    setup_btn = make_button("Run setup wizard", row_suffix=True)
+    setup_row.set_subtitle("Go through the guided setup again")
+    setup_btn = make_button("Open setup", row_suffix=True)
     setup_btn.connect("clicked", lambda *a: on_setup_wizard(page, *a))
     setup_row.add_suffix(setup_btn)
     setup_group.add(setup_row)
@@ -133,19 +136,19 @@ def reload_security_packs(page: SettingsPage) -> None:
 
 
 def on_runtime_bootstrap(page: SettingsPage, *_args: object) -> None:
-    page.maintenance_status_row.set_subtitle("Running full bootstrap…")
+    page.maintenance_status_row.set_subtitle("Reinstalling the security tools…")
     page.maintenance_only_btn.set_sensitive(False)
 
     def on_complete(steps: list[dict[str, Any]]) -> None:
         ok_count = sum(1 for s in steps if s.get("ok"))
         page.maintenance_status_row.set_subtitle(
-            f"Full bootstrap finished ({ok_count}/{len(steps)} steps OK)",
+            f"Reinstall finished: {ok_count} of {len(steps)} steps worked",
         )
         page.maintenance_only_btn.set_sensitive(True)
         reload_security_packs(page)
 
     def on_error(message: str) -> None:
-        page.maintenance_status_row.set_subtitle(f"Bootstrap failed: {message}")
+        page.maintenance_status_row.set_subtitle(f"Reinstall did not work: {message}")
         page.maintenance_only_btn.set_sensitive(True)
 
     bootstrap_runtime_from_gui(
@@ -163,7 +166,7 @@ def on_runtime_bootstrap(page: SettingsPage, *_args: object) -> None:
 
 def on_maintenance_only(page: SettingsPage, *_args: object) -> None:
     idle = page.maintenance_only_btn.get_label() or "Run"
-    page.maintenance_status_row.set_subtitle("Running maintenance…")
+    page.maintenance_status_row.set_subtitle("Fetching definitions and refreshing the file record…")
     page.bootstrap_btn.set_sensitive(False)
 
     def worker(report: Callable[[int], None]) -> list[dict[str, object]]:
@@ -174,13 +177,13 @@ def on_maintenance_only(page: SettingsPage, *_args: object) -> None:
     def done(steps: list[dict[str, object]]) -> None:
         ok_count = sum(1 for s in steps if s.get("ok"))
         page.maintenance_status_row.set_subtitle(
-            f"Maintenance finished ({ok_count}/{len(steps)} steps OK)",
+            f"Finished: {ok_count} of {len(steps)} steps worked",
         )
         page.bootstrap_btn.set_sensitive(True)
         reload_security_packs(page)
 
     def fail(message: str) -> None:
-        page.maintenance_status_row.set_subtitle(f"Maintenance failed: {message}")
+        page.maintenance_status_row.set_subtitle(f"That did not work: {message}")
         page.bootstrap_btn.set_sensitive(True)
 
     run_progress_button(
@@ -195,18 +198,18 @@ def on_maintenance_only(page: SettingsPage, *_args: object) -> None:
 
 def on_rkh_update(page: SettingsPage, *_args: object) -> None:
     page.rkh_update_btn.set_sensitive(False)
-    page.maintenance_status_row.set_subtitle("Updating rkhunter data…")
+    page.maintenance_status_row.set_subtitle("Fetching Rootkit Hunter data…")
 
     def done(result: dict[str, Any]) -> bool:
         page.rkh_update_btn.set_sensitive(True)
         msg = result.get("message", "Update finished")
-        page.maintenance_status_row.set_subtitle("rkhunter data update finished")
-        show_command_dialog(page._window, heading="rkhunter update", body=str(msg))
+        page.maintenance_status_row.set_subtitle("Rootkit Hunter data is up to date")
+        show_command_dialog(page._window, heading="Rootkit Hunter data", body=str(msg))
         return False
 
     def fail(message: str) -> bool:
         page.rkh_update_btn.set_sensitive(True)
-        page.maintenance_status_row.set_subtitle(f"rkhunter update failed: {message}")
+        page.maintenance_status_row.set_subtitle(f"Could not fetch Rootkit Hunter data: {message}")
         return False
 
     run_in_thread(page.client.rkhunter_update, done, fail)
@@ -215,10 +218,10 @@ def on_rkh_update(page: SettingsPage, *_args: object) -> None:
 def on_rkh_propupd(page: SettingsPage, *_args: object) -> None:
     dialog = Adw.MessageDialog(
         transient_for=page._window,
-        heading="Update rkhunter baseline?",
+        heading="Refresh the system file record?",
         body=(
-            "Only refresh the file baseline on trusted systems. "
-            "Never update the baseline on a system you suspect is compromised."
+            "This records your system files as they are now and treats them as clean. "
+            "Do not do it if you think the computer is already infected."
         ),
     )
     dialog.add_response("cancel", "Cancel")
@@ -238,18 +241,18 @@ def on_propupd_confirmed(
     if response != "confirm":
         return
     page.rkh_propupd_btn.set_sensitive(False)
-    page.maintenance_status_row.set_subtitle("Refreshing rkhunter baseline…")
+    page.maintenance_status_row.set_subtitle("Refreshing the system file record…")
 
     def done(result: dict[str, Any]) -> bool:
         page.rkh_propupd_btn.set_sensitive(True)
         msg = result.get("message", "Baseline refresh finished")
-        page.maintenance_status_row.set_subtitle("rkhunter baseline refresh finished")
-        show_command_dialog(page._window, heading="Refresh rkhunter baseline", body=str(msg))
+        page.maintenance_status_row.set_subtitle("System file record refreshed")
+        show_command_dialog(page._window, heading="System file record", body=str(msg))
         return False
 
     def fail(message: str) -> bool:
         page.rkh_propupd_btn.set_sensitive(True)
-        page.maintenance_status_row.set_subtitle(f"Baseline refresh failed: {message}")
+        page.maintenance_status_row.set_subtitle(f"Could not refresh the file record: {message}")
         return False
 
     run_in_thread(page.client.rkhunter_propupd, done, fail)
@@ -262,7 +265,7 @@ def on_setup_wizard(page: SettingsPage, *_args: object) -> None:
 
 def on_post_update(page: SettingsPage, *_args: object) -> None:
     page.post_update_btn.set_sensitive(False)
-    page.maintenance_status_row.set_subtitle("Running post-update maintenance…")
+    page.maintenance_status_row.set_subtitle("Refreshing after a system update…")
 
     def worker() -> list[dict[str, object]]:
         return page.client.maintenance_post_update()
@@ -271,14 +274,14 @@ def on_post_update(page: SettingsPage, *_args: object) -> None:
         page.post_update_btn.set_sensitive(True)
         ok_count = sum(1 for s in steps if s.get("ok"))
         page.maintenance_status_row.set_subtitle(
-            f"Post-update finished ({ok_count}/{len(steps)} steps OK)",
+            f"Finished: {ok_count} of {len(steps)} steps worked",
         )
         reload_security_packs(page)
         return False
 
     def fail(message: str) -> bool:
         page.post_update_btn.set_sensitive(True)
-        page.maintenance_status_row.set_subtitle(f"Post-update failed: {message}")
+        page.maintenance_status_row.set_subtitle(f"That did not work: {message}")
         return False
 
     run_in_thread(worker, done, fail)

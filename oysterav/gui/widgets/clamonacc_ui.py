@@ -17,6 +17,29 @@ from oysterav.gui.widgets.plain_rows import action_row
 from oysterav.gui.widgets.common import make_button, run_in_thread, show_command_dialog
 
 
+# (title, what it does) for the three Advanced actions, in display order.
+ENSURE_ACTIONS: tuple[tuple[str, str], ...] = (
+    (
+        "Let the scanner read your files",
+        "Passes each file to the scanner directly, so files only you can open are still checked.",
+    ),
+    (
+        "Block infected files",
+        "Stops a file in a watched folder being opened until it has been checked.",
+    ),
+    (
+        "Tell me when a threat is found",
+        "Shows a notification the moment real-time protection finds something.",
+    ),
+)
+MODE_TEXT = {
+    "blocking": "Blocked: an infected file cannot be opened",
+    "notify_only": "Reported only: you are told, but the file is not blocked",
+    "block_misconfigured": "Blocking is set up wrongly in ClamAV's settings, so nothing is blocked",
+    "impossible": "Reported only: this kernel cannot block files",
+}
+
+
 def enable_clamonacc_from_gui(
     client: OystClient,
     *,
@@ -25,18 +48,18 @@ def enable_clamonacc_from_gui(
     on_complete: Callable[[], None] | None = None,
 ) -> None:
     if on_status:
-        on_status("Starting clamonacc…")
+        on_status("Starting real-time protection…")
 
     def done(result: dict[str, Any]) -> bool:
         if on_status:
             if result.get("ok"):
-                on_status("Clamonacc monitoring enabled")
+                on_status("Real-time protection is on")
             else:
-                on_status(f"Clamonacc: {result.get('message', 'failed')}")
+                on_status(f"Real-time protection: {result.get('message', 'failed')}")
         if not result.get("ok") and window:
             show_command_dialog(
                 window,
-                heading="Could not start clamonacc",
+                heading="Could not start real-time protection",
                 body=str(result.get("message", "unknown error")),
                 copy_text="oyst-cli clamonacc enable",
             )
@@ -46,11 +69,11 @@ def enable_clamonacc_from_gui(
 
     def failed(message: str) -> bool:
         if on_status:
-            on_status(f"Clamonacc: {message}")
+            on_status(f"Real-time protection: {message}")
         if window:
             show_command_dialog(
                 window,
-                heading="Could not start clamonacc",
+                heading="Could not start real-time protection",
                 body=message,
                 copy_text="oyst-cli clamonacc enable",
             )
@@ -69,19 +92,19 @@ def disable_clamonacc_from_gui(
     on_complete: Callable[[], None] | None = None,
 ) -> None:
     if on_status:
-        on_status("Stopping clamonacc…")
+        on_status("Stopping real-time protection…")
 
     def done(result: dict[str, Any]) -> bool:
         if result.get("ok"):
             if on_status:
-                on_status("Clamonacc monitoring disabled")
+                on_status("Real-time protection is off")
         else:
             if on_status:
-                on_status(f"Clamonacc: {result.get('message', 'failed')}")
+                on_status(f"Real-time protection: {result.get('message', 'failed')}")
             if window:
                 show_command_dialog(
                     window,
-                    heading="Could not stop clamonacc",
+                    heading="Could not stop real-time protection",
                     body=str(result.get("message", "unknown error")),
                     copy_text="oyst-cli clamonacc disable",
                 )
@@ -91,11 +114,11 @@ def disable_clamonacc_from_gui(
 
     def failed(message: str) -> bool:
         if on_status:
-            on_status(f"Clamonacc: {message}")
+            on_status(f"Real-time protection: {message}")
         if window:
             show_command_dialog(
                 window,
-                heading="Could not stop clamonacc",
+                heading="Could not stop real-time protection",
                 body=message,
                 copy_text="oyst-cli clamonacc disable",
             )
@@ -172,12 +195,16 @@ def _on_folder_selected(
 
     def done(added: str) -> bool:
         if on_status:
-            on_status(f"Added watch path: {added}")
+            on_status(f"Now watching {added}")
         if on_complete:
             on_complete()
         return False
 
-    run_in_thread(worker, done, lambda m: on_status(f"Path error: {m}") if on_status else False)
+    run_in_thread(
+        worker,
+        done,
+        lambda m: on_status(f"Could not change the folder list: {m}") if on_status else False,
+    )
 
 
 def remove_clamonacc_path_from_gui(
@@ -193,12 +220,16 @@ def remove_clamonacc_path_from_gui(
 
     def done(removed: str) -> bool:
         if on_status:
-            on_status(f"Removed watch path: {removed}")
+            on_status(f"No longer watching {removed}")
         if on_complete:
             on_complete()
         return False
 
-    run_in_thread(worker, done, lambda m: on_status(f"Path error: {m}") if on_status else False)
+    run_in_thread(
+        worker,
+        done,
+        lambda m: on_status(f"Could not change the folder list: {m}") if on_status else False,
+    )
 
 
 def populate_clamonacc_paths(
@@ -213,8 +244,8 @@ def populate_clamonacc_paths(
         group.remove(row)
     path_rows.clear()
     if not paths:
-        empty = action_row(title="No watched paths configured")
-        empty.set_subtitle("Add folders for on-access scanning")
+        empty = action_row(title="No folders are being watched")
+        empty.set_subtitle("Add a folder above to start")
         group.add(empty)
         path_rows.append(empty)
         return
@@ -234,6 +265,7 @@ def _run_ensure(
     window: Gtk.Window | None,
     heading: str,
     copy_text: str,
+    explain: str,
     on_status: Callable[[str], None] | None,
     on_complete: Callable[[], None] | None,
 ) -> None:
@@ -269,7 +301,7 @@ def _run_ensure(
     dialog = Adw.MessageDialog(
         transient_for=window,
         heading=heading,
-        body=f"Administrator authentication may be required.\n\n{copy_text}",
+        body=f"{explain}\n\nYou may be asked for your password.",
     )
     dialog.add_response("cancel", "Cancel")
     dialog.add_response("confirm", "Continue")
@@ -296,8 +328,9 @@ def ensure_fdpass_from_gui(
     _run_ensure(
         client.clamonacc_ensure_fdpass,
         window=window,
-        heading="Ensure clamonacc --fdpass",
+        heading=ENSURE_ACTIONS[0][0],
         copy_text="oyst-cli clamonacc ensure-fdpass --confirm",
+        explain=ENSURE_ACTIONS[0][1],
         on_status=on_status,
         on_complete=on_complete,
     )
@@ -313,8 +346,9 @@ def ensure_prevention_from_gui(
     _run_ensure(
         client.clamonacc_ensure_prevention,
         window=window,
-        heading="Ensure host OnAccessPrevention",
+        heading=ENSURE_ACTIONS[1][0],
         copy_text="oyst-cli clamonacc ensure-prevention --confirm",
+        explain=ENSURE_ACTIONS[1][1],
         on_status=on_status,
         on_complete=on_complete,
     )
@@ -330,8 +364,9 @@ def ensure_virusevent_from_gui(
     _run_ensure(
         client.virusevent_ensure,
         window=window,
-        heading="Ensure VirusEvent bridge",
+        heading=ENSURE_ACTIONS[2][0],
         copy_text="oyst-cli virusevent ensure --confirm",
+        explain=ENSURE_ACTIONS[2][1],
         on_status=on_status,
         on_complete=on_complete,
     )
@@ -341,11 +376,8 @@ def refresh_onaccess_probe_row(client: OystClient, row: Adw.ActionRow) -> None:
     def done(status: dict[str, Any]) -> bool:
         details = status.get("details") or {}
         onaccess = details.get("onaccess") or {}
-        classification = onaccess.get("classification") or "unknown"
-        enforced = bool(onaccess.get("prevention_enforced"))
-        row.set_subtitle(
-            f"{classification}" + (" · blocking" if enforced else " · not blocking"),
-        )
+        classification = str(onaccess.get("classification") or "")
+        row.set_subtitle(MODE_TEXT.get(classification, "Could not tell from ClamAV's settings"))
         return False
 
     run_in_thread(client.clamonacc_status, done, lambda _m: False)
@@ -360,28 +392,20 @@ def build_host_cocontrol_group(
 ) -> tuple[Adw.PreferencesGroup, Adw.ActionRow]:
     """Build Real-time host co-control group; returns (group, probe_row)."""
     group = Adw.PreferencesGroup(
-        title="Host ClamAV co-control",
+        title="Advanced",
         description=(
-            "Surgical host edits only. Prevention is opt-in and path-scoped; "
-            "blocking large trees can hurt performance (see operator guide)."
+            "Each of these changes ClamAV's own settings on this computer. "
+            "Blocking is optional and can slow down very large folders."
         ),
     )
-    probe = action_row(title="On-access probe")
-    probe.set_subtitle("Classification from host clamd.conf")
+    probe = action_row(title="What happens to a threat")
+    probe.set_subtitle("Checking…")
     group.add(probe)
-    actions: list[tuple[str, str, Callable[..., None]]] = [
-        ("Ensure --fdpass", "oyst-cli clamonacc ensure-fdpass --confirm", ensure_fdpass_from_gui),
-        (
-            "Ensure prevention",
-            "oyst-cli clamonacc ensure-prevention --confirm",
-            ensure_prevention_from_gui,
-        ),
-        ("Ensure VirusEvent", "oyst-cli virusevent ensure --confirm", ensure_virusevent_from_gui),
-    ]
-    for title, copy, fn in actions:
+    callers = (ensure_fdpass_from_gui, ensure_prevention_from_gui, ensure_virusevent_from_gui)
+    for (title, explain), fn in zip(ENSURE_ACTIONS, callers, strict=True):
         row = action_row(title=title)
-        row.set_subtitle(copy)
-        btn = make_button("Ensure…", row_suffix=True)
+        row.set_subtitle(explain)
+        btn = make_button("Set up…", row_suffix=True)
         btn.connect(
             "clicked",
             lambda _b, call=fn: call(

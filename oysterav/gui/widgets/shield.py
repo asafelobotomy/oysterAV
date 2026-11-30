@@ -66,7 +66,7 @@ class ShieldPage:
         root.set_margin_end(12)
 
         self._posture = Adw.PreferencesGroup(title="Firewall")
-        self.fw_managed_row = switch_row(title="Managed firewall")
+        self.fw_managed_row = switch_row(title="Firewall")
         self.fw_managed_row.set_subtitle("Loading…")
         self.fw_managed_row.connect(
             "notify::active",
@@ -96,32 +96,37 @@ class ShieldPage:
         shield_firewall_ui.wire_rich_rule_buttons(self, rich_entry, rich_add, rich_rem)
         root.append(self._rules_box)
 
-        self._f2b_group = Adw.PreferencesGroup(title="Intrusion prevention")
-        self.f2b_service_row = switch_row(title="fail2ban service")
-        self.f2b_service_row.set_subtitle("Start or stop the fail2ban system service")
+        self._f2b_group = Adw.PreferencesGroup(
+            title="Block repeated sign-in attempts",
+            description="fail2ban bans an address for a while after too many failed sign-ins.",
+        )
+        self.f2b_service_row = switch_row(title="fail2ban")
+        self.f2b_service_row.set_subtitle(
+            "Only useful if this computer accepts sign-ins from the network, such as SSH"
+        )
         self.f2b_service_row.connect("notify::active", self._on_f2b_service_toggled)
         self._f2b_group.add(self.f2b_service_row)
-        reload_row = action_row(title="Reload fail2ban")
+        reload_row = action_row(title="Apply changed fail2ban settings")
         reload_btn = make_button("Reload", row_suffix=True)
         reload_btn.connect("clicked", lambda *_: self._on_f2b_reload(False))
-        clear_btn = make_button("Reload and clear bans", row_suffix=True)
+        clear_btn = make_button("Reload and lift all bans", row_suffix=True)
         clear_btn.connect("clicked", lambda *_: self._on_f2b_reload(True))
         reload_row.add_suffix(reload_btn)
         reload_row.add_suffix(clear_btn)
         self._f2b_group.add(reload_row)
-        self._jails_header = action_row(title="Jails")
+        self._jails_header = action_row(title="Protected services")
         self._jails_header.set_subtitle("Loading…")
         self._f2b_group.add(self._jails_header)
         root.append(self._f2b_group)
 
-        self._bans_group = Adw.PreferencesGroup(title="Banned IPs")
-        unban_row = entry_row(title="Unban IP")
+        self._bans_group = Adw.PreferencesGroup(title="Banned addresses")
+        unban_row = entry_row(title="Lift a ban (type the address)")
         unban_row.set_show_apply_button(True)
         unban_row.connect("apply", lambda *a: self._on_unban_entry(*a))
         self._bans_group.add(unban_row)
         self._bans_status = action_row(title="Current bans")
-        self._bans_status.set_subtitle("Not loaded — authenticate to refresh")
-        load_bans = make_button("Refresh bans", row_suffix=True)
+        self._bans_status.set_subtitle("Not loaded yet. Refreshing asks for your password.")
+        load_bans = make_button("Refresh", row_suffix=True)
         load_bans.connect("clicked", lambda *_: self._on_load_bans())
         self._bans_status.add_suffix(load_bans)
         self._bans_group.add(self._bans_status)
@@ -155,7 +160,7 @@ class ShieldPage:
             return False
 
         def failed(message: str) -> bool:
-            self.fw_managed_row.set_subtitle(f"Unavailable — {message}")
+            self.fw_managed_row.set_subtitle(f"Could not check: {message}")
             return False
 
         run_in_thread(worker, done, failed)
@@ -220,8 +225,7 @@ class ShieldPage:
                 if self._fw_active not in {"ufw", "firewalld"}:
                     shield_firewall_ui._revert_switch(self, False)
                     self._set_status(
-                        "Could not confirm managed firewall is active. "
-                        "Use Choose managed firewall… or oyst-cli firewall select.",
+                        "The firewall did not come on. Try Choose firewall… to pick one.",
                     )
 
     def _on_load_bans(self) -> None:
@@ -265,18 +269,18 @@ class ShieldPage:
 
     def _on_ufw_default(self) -> None:
         if self._fw_active != "ufw":
-            self._set_status("Defaults apply only when UFW is active")
+            self._set_status("Default rules can only be changed while UFW is on")
             return
         shield_firewall_ui.present_ufw_default_dialog(self)
 
     def _on_firewalld_reload(self) -> None:
         if self._fw_active != "firewalld":
-            self._set_status("Reload applies only when firewalld is active")
+            self._set_status("Reload only works while firewalld is on")
             return
         shield_firewall_ui.confirm_and_run(
             self,
             heading="Reload firewalld?",
-            body="Applies permanent zone changes to the running firewall.",
+            body="Applies saved rule changes to the running firewall.",
             action_id="reload",
             action_label="Reload",
             worker=lambda: request_firewall_firewalld_reload(self.client),
@@ -301,9 +305,9 @@ class ShieldPage:
 
     def _on_f2b_reload(self, unban: bool) -> None:
         body = (
-            "Reload configuration and clear all bans."
+            "Applies changed settings and lifts every current ban."
             if unban
-            else "Reload fail2ban configuration."
+            else "Applies changed settings. Current bans stay."
         )
         shield_firewall_ui.confirm_and_run(
             self,
@@ -323,8 +327,8 @@ class ShieldPage:
     def _on_jail_enable(self, name: str) -> None:
         shield_firewall_ui.confirm_and_run(
             self,
-            heading=f"Enable jail {name}?",
-            body="The jail will start protecting matching services.",
+            heading=f"Protect {name}?",
+            body="Addresses that keep failing to sign in to this service will be banned.",
             action_id="enable",
             action_label="Enable",
             worker=lambda: request_fail2ban_jail_enable(self.client, name),
@@ -334,8 +338,8 @@ class ShieldPage:
     def _on_jail_disable(self, name: str) -> None:
         shield_firewall_ui.confirm_and_run(
             self,
-            heading=f"Disable jail {name}?",
-            body="The jail will stop protecting matching services until re-enabled.",
+            heading=f"Stop protecting {name}?",
+            body="Failed sign-ins to this service will no longer lead to a ban.",
             action_id="disable",
             action_label="Disable",
             destructive=True,
@@ -352,8 +356,8 @@ class ShieldPage:
     def _on_unban_ip(self, ip: str, jail: str | None) -> None:
         shield_firewall_ui.confirm_and_run(
             self,
-            heading="Unban IP?",
-            body=f"Unban {ip}" + (f" from {jail}" if jail else ""),
+            heading="Lift this ban?",
+            body=f"{ip} will be allowed to connect again" + (f" to {jail}" if jail else ""),
             action_id="unban",
             action_label="Unban",
             destructive=True,
@@ -368,7 +372,7 @@ class ShieldPage:
         else:
             show_command_dialog(
                 self._window,
-                heading="Action failed",
+                heading="That did not work",
                 body=str(result.get("message") or "failed"),
             )
         return False

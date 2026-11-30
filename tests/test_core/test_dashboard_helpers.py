@@ -23,7 +23,7 @@ def test_format_definitions_age() -> None:
 
 def test_protection_card_running_and_stopped() -> None:
     running = protection_card({"clamd_running": True})
-    assert running.value == "Running"
+    assert running.value == "Ready"
     assert running.nav is not None
     assert running.nav.action is None
     stopped = protection_card({"clamd_running": False})
@@ -56,7 +56,7 @@ def test_realtime_watching_off_misconfigured() -> None:
         {"services": {"clamonacc": {"running": True}}},
     )
     assert watching.value == "Watching"
-    assert "1 watched path" in watching.description
+    assert "1 folder watched" in watching.description
 
     off = realtime_card(
         {
@@ -76,7 +76,7 @@ def test_realtime_watching_off_misconfigured() -> None:
         },
         {"services": {"clamonacc": {"running": False}}},
     )
-    assert bad.value == "Misconfigured"
+    assert bad.value == "Needs attention"
     assert bad.css_class == "error"
 
 

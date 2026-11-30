@@ -33,25 +33,25 @@ def show_schedule_result(
     if result.get("ok"):
         message = str(
             result.get("message")
-            or ("Daily scan timer enabled" if result.get("enabled") else "Schedule timer updated")
+            or ("Scheduled scans are on" if result.get("enabled") else "Schedule saved")
         )
         if on_status:
             on_status(message)
         return
 
     hint = str(result.get("enable_hint", ""))
-    message = str(result.get("message", "Timer install failed"))
+    message = str(result.get("message", "The schedule could not be set up"))
     body = message
     if hint:
         body = f"{message}\n\nRun in a terminal:\n{hint}"
     show_command_dialog(
         parent_win,
-        heading="Schedule timer",
+        heading="Scheduled scans",
         body=body,
         copy_text=hint or None,
     )
     if on_status:
-        on_status("Schedule timer needs manual setup")
+        on_status("The schedule could not be set up automatically")
 
 
 def _linger_is_off(status: dict[str, Any] | object) -> bool:
@@ -251,7 +251,6 @@ def apply_schedule_timer(
 
 
 def format_timer_status(status: dict[str, Any]) -> str:
-    cal = str(status.get("on_calendar") or "").strip()
     config_raw = status.get("config")
     cfg = config_raw if isinstance(config_raw, dict) else {}
     next_run = str(status.get("next") or "").strip()
@@ -260,7 +259,7 @@ def format_timer_status(status: dict[str, Any]) -> str:
     linger = linger_raw if isinstance(linger_raw, dict) else {}
     parts: list[str] = []
     if status.get("enabled") and status.get("active"):
-        parts.append(f"The scheduled scan is on ({cal})" if cal else "The scheduled scan is on")
+        parts.append("The scheduled scan is on")
     elif timer_is_present(status):
         parts.append("The scheduled scan is set up but not switched on yet")
     else:
@@ -286,4 +285,4 @@ def timer_is_present(status: dict[str, Any]) -> bool:
 
 
 def schedule_action_label(status: dict[str, Any]) -> str:
-    return "Reinstall timer…" if timer_is_present(status) else "Install timer…"
+    return "Set up again…" if timer_is_present(status) else "Set up…"

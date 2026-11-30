@@ -60,14 +60,14 @@ class ReportsPage:
         self.refresh_btn = make_button("Refresh")
         self.refresh_btn.connect("clicked", lambda *_: self.refresh())
         toolbar.append(self.refresh_btn)
-        self.quarantine_open_btn = make_button("Quarantine open")
+        self.quarantine_open_btn = make_button("Quarantine all threats")
         self.quarantine_open_btn.set_sensitive(False)
         self.quarantine_open_btn.connect(
             "clicked",
             lambda *_: reports_actions.confirm_handle_open(self, quarantine=True),
         )
         toolbar.append(self.quarantine_open_btn)
-        self.resolve_open_btn = make_button("Resolve open")
+        self.resolve_open_btn = make_button("Mark all as dealt with")
         self.resolve_open_btn.set_sensitive(False)
         self.resolve_open_btn.connect(
             "clicked",
@@ -75,11 +75,11 @@ class ReportsPage:
         )
         toolbar.append(self.resolve_open_btn)
         toolbar.append(Gtk.Box(hexpand=True))
-        self.export_btn = make_button("Export")
+        self.export_btn = make_button("Save report…")
         self.export_btn.set_sensitive(False)
         self.export_btn.connect("clicked", lambda *_: reports_actions.export_selected(self))
         toolbar.append(self.export_btn)
-        self.export_all_btn = make_button("Export all")
+        self.export_all_btn = make_button("Save all…")
         self.export_all_btn.set_sensitive(False)
         self.export_all_btn.connect("clicked", lambda *_: reports_actions.export_all(self))
         toolbar.append(self.export_all_btn)
@@ -120,14 +120,14 @@ class ReportsPage:
 
         self.empty_page = Adw.StatusPage(
             title="No scan reports yet",
-            description="Run a scan from the Scan tab to generate your first report.",
+            description="Run a scan from the Scan tab and its report will appear here.",
         )
         self.empty_page.set_icon_name("document-open-recent-symbolic")
         self.detail_box.append(self.empty_page)
 
         self.select_page = Adw.StatusPage(
             title="Select a report",
-            description="Choose a scan report from the list to view detailed results.",
+            description="Pick a scan on the left to see what it found.",
         )
         self.select_page.set_icon_name("view-list-symbolic")
         self.select_page.set_visible(False)
@@ -157,9 +157,9 @@ class ReportsPage:
             self._detail_labels[key] = value
             self.detail_group.append(box)
 
-        findings_heading = make_section_heading("Findings")
+        findings_heading = make_section_heading("What it found")
         self.detail_group.append(findings_heading)
-        self.findings_empty = Gtk.Label(label="No threats detected", xalign=0)
+        self.findings_empty = Gtk.Label(label="No threats found", xalign=0)
         self.findings_empty.add_css_class("dim-label")
         self.detail_group.append(self.findings_empty)
         self.findings_list = Gtk.ListBox()
@@ -167,7 +167,7 @@ class ReportsPage:
         self.findings_list.set_visible(False)
         self.detail_group.append(self.findings_list)
 
-        errors_heading = make_section_heading("Errors")
+        errors_heading = make_section_heading("Problems during the scan")
         self._errors_heading = errors_heading
         self.detail_group.append(errors_heading)
         self.errors_label = Gtk.Label(label="", xalign=0)
@@ -259,7 +259,7 @@ class ReportsPage:
             if rid == job_id:
                 self.list_box.select_row(row)
                 return
-        self._set_status(f"Report not found: {job_id}")
+        self._set_status(f"That report is no longer there: {job_id}")
 
     def _show_idle_detail(self, *, has_rows: bool) -> None:
         self.detail_group.set_visible(False)
@@ -277,7 +277,7 @@ class ReportsPage:
             self.empty_page.set_visible(True)
 
     def _apply_error(self, message: str) -> bool:
-        self._set_status(f"Reports error: {message}")
+        self._set_status(f"Could not load reports: {message}")
         return False
 
     def _on_row_selected(self, _list: Gtk.ListBox, row: Gtk.ListBoxRow | None) -> None:
@@ -327,7 +327,7 @@ class ReportsPage:
         if gen != self._detail_gen:
             return False
         if not isinstance(result, dict) or not result:
-            self._set_status("Report detail unavailable")
+            self._set_status("Could not open that report")
             return False
 
         self.empty_page.set_visible(False)

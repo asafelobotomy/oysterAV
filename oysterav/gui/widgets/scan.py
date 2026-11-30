@@ -80,18 +80,6 @@ class ScanPage:
         )
         actions_section.set_margin_bottom(SCAN_ACTIONS_TO_OPTIONS_GAP)
 
-        self.scan_btn = make_button("Run scan", suggested=True)
-        self.scan_btn.add_css_class("oyster-scan-run")
-        self.scan_btn.set_halign(Gtk.Align.CENTER)
-        self.scan_btn.connect("clicked", self._on_start_scan)
-        actions_section.append(self.scan_btn)
-
-        self.cancel_btn = make_button("Cancel scan")
-        self.cancel_btn.set_halign(Gtk.Align.CENTER)
-        self.cancel_btn.set_visible(False)
-        self.cancel_btn.connect("clicked", lambda *a: scan_job_ui.on_cancel_scan(self, *a))
-        actions_section.append(self.cancel_btn)
-
         self.path_controls = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
             spacing=SCAN_ACTION_INNER_GAP,
@@ -99,13 +87,13 @@ class ScanPage:
         path_buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         path_buttons.set_homogeneous(False)
         path_buttons.set_halign(Gtk.Align.CENTER)
-        self.browse_folder_btn = make_button("Browse folder…")
+        self.browse_folder_btn = make_button("Choose a folder…")
         self.browse_folder_btn.connect(
             "clicked", lambda *a: scan_path_ui.on_browse_folder(self, *a)
         )
-        self.browse_file_btn = make_button("Browse file…")
+        self.browse_file_btn = make_button("Choose a file…")
         self.browse_file_btn.connect("clicked", lambda *a: scan_path_ui.on_browse_file(self, *a))
-        self.clear_path_btn = make_button("Clear path")
+        self.clear_path_btn = make_button("Clear choice")
         self.clear_path_btn.connect("clicked", lambda *a: scan_path_ui.on_clear_path(self, *a))
         self.clear_path_btn.set_visible(False)
         path_buttons.append(self.browse_folder_btn)
@@ -119,14 +107,25 @@ class ScanPage:
         self.path_label.set_wrap(True)
         self.path_controls.append(self.path_label)
         actions_section.append(self.path_controls)
-        stack.append(actions_section)
+
+        self.scan_btn = make_button("Run scan", suggested=True)
+        self.scan_btn.add_css_class("oyster-scan-run")
+        self.scan_btn.set_halign(Gtk.Align.CENTER)
+        self.scan_btn.connect("clicked", self._on_start_scan)
+        actions_section.append(self.scan_btn)
+
+        self.cancel_btn = make_button("Cancel scan")
+        self.cancel_btn.set_halign(Gtk.Align.CENTER)
+        self.cancel_btn.set_visible(False)
+        self.cancel_btn.connect("clicked", lambda *a: scan_job_ui.on_cancel_scan(self, *a))
+        actions_section.append(self.cancel_btn)
 
         options_section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         options_section.set_margin_bottom(SCAN_OPTIONS_TO_PROGRESS_GAP)
 
         options_group = PreferencesGroup("")
         options_group.add_css_class("oyster-scan-options")
-        profile_row = combo_row(title="Scan profile")
+        profile_row = combo_row(title="Scan type")
         profile_labels = [PROFILE_LABELS[p] for p in SCAN_PROFILES]
         bind_string_combo_row(profile_row, profile_labels, compact=True)
         profile_row.connect(
@@ -136,7 +135,7 @@ class ScanPage:
         options_group.add(profile_row)
         self.profile_row = profile_row
 
-        self.path_row = combo_row(title="Scan target")
+        self.path_row = combo_row(title="Where to scan")
         bind_string_combo_row(
             self.path_row,
             [label for label, _ in PATH_PRESETS],
@@ -149,7 +148,7 @@ class ScanPage:
         options_section.append(options_group)
 
         self.integrity_note = Gtk.Label(
-            label="System-wide integrity tools; paths ignored",
+            label="This scan checks the whole system, so the folder choice is not used",
             xalign=0.5,
         )
         self.integrity_note.set_halign(Gtk.Align.CENTER)
@@ -158,13 +157,14 @@ class ScanPage:
         self.integrity_note.set_visible(False)
         options_section.append(self.integrity_note)
         stack.append(options_section)
+        stack.append(actions_section)
 
         progress_section = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
             spacing=SCAN_PROGRESS_INNER_GAP,
         )
         progress_section.set_margin_bottom(SCAN_PROGRESS_TO_RESULTS_GAP)
-        progress_heading = make_section_heading("Scan Progress")
+        progress_heading = make_section_heading("Progress")
         progress_heading.add_css_class("oyster-scan-section")
         progress_heading.set_xalign(0.5)
         progress_heading.set_halign(Gtk.Align.CENTER)
@@ -182,7 +182,7 @@ class ScanPage:
         stack.append(progress_section)
 
         results_section = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        results_heading = make_section_heading("Scan Results")
+        results_heading = make_section_heading("Tools in this scan")
         results_heading.add_css_class("oyster-scan-section")
         results_heading.set_xalign(0.5)
         results_heading.set_halign(Gtk.Align.CENTER)
@@ -303,18 +303,18 @@ class ScanPage:
         if self._scanning:
             return
         if not self._is_integrity() and self.path_row.get_selected() == 3 and not self._custom_path:
-            self._set_status("Choose a folder or file for Custom target")
+            self._set_status("Choose a folder or a file to scan first")
             return
 
         packs: list[str] | None = None
         if self._profile() is ScanProfile.CUSTOM:
             packs = scan_path_ui.selected_custom_packs(self)
             if not packs:
-                self._set_status("Select at least one pack for a custom scan")
+                self._set_status("Tick at least one tool for a custom scan")
                 return
             unknown = [p for p in packs if p not in CUSTOM_PACK_CHOICES]
             if unknown:
-                self._set_status(f"Unknown packs: {', '.join(unknown)}")
+                self._set_status(f"These tools are not known: {', '.join(unknown)}")
                 return
 
         profile = self._profile()
