@@ -11,8 +11,9 @@ import { parseToml } from "./toml-lite.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pageDir = join(here, "../../uq/pages/oysterav-security");
-const Logic = loadLogic(join(pageDir, "logic.js"));
-const fw = loadLogic(join(pageDir, "firewall.js"), { Logic });
+const scripts = new Map();
+const Logic = loadLogic(join(pageDir, "logic.js"), scripts);
+const fw = loadLogic(join(pageDir, "firewall.js"), scripts);
 const manifest = parseToml(readFileSync(join(pageDir, "page.toml"), "utf8"));
 const fixture = (name) => JSON.parse(readFileSync(join(here, "fixtures", name), "utf8"));
 const plain = (v) => JSON.parse(JSON.stringify(v));
