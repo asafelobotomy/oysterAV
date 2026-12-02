@@ -102,6 +102,25 @@ packs, runs a subprocess or asks for a password, so a status bar can poll it. Fi
 findings; `warning` means no scan yet, a failed scan or scanner errors, or missing or
 stale (> 48 h) signatures. uQ's quick-settings tile uses it (`uq/README.md`).
 
+## Updates and known issues
+
+```bash
+oyst-cli status updates --json      # the last hour's result, or a new check
+oyst-cli status updates --refresh   # check now
+```
+
+Read-only, no password, Arch only (`supported` is false without pacman). It reports how
+many updates are waiting (`checkupdates` from pacman-contrib, which asks the package
+servers without touching the real database; else `pacman -Qu`, which only knows the
+last sync), the days since the last full update (pacman's log), the waiting updates
+that are security-sensitive (kernel and firmware, browsers, system core, desktop,
+security tools: `SENSITIVE` in `oyst_core/updates_check.py`), and installed packages
+that Arch's security tracker marks as fixed in a newer version. `state` is `ok`
+(nothing waiting), `info`, `warn` (a known issue, or a sensitive update with the last
+full update a week or more ago) or `unknown`. The tracker is thinly maintained, so an
+empty `known_issues` is not proof that nothing is wrong; tracker entries with no fix
+are left out because many are stale. The result is cached for an hour.
+
 ## System hardening
 
 ```bash
