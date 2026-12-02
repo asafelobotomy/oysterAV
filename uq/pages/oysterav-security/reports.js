@@ -193,6 +193,7 @@ function parseAudit(result) {
     return { ok: true, problem: "", rows: rows };
 }
 
+var UPDATE_STATES = ["ok", "info", "warn", "unknown"];
 var HARDENING_STATES = { ok: "On", warn: "Weak", info: "Off", unknown: "Can't tell" };
 
 /// `oyst-cli status hardening --json`: one row per check (title, state word, why, how to fix).
@@ -209,6 +210,26 @@ function parseHardening(result) {
     var summary = (Number(counts.ok) || 0) + " of " + rows.length + " checks pass" + (weak > 0 ? ", " + plural(weak, "needs", "need") + " attention" : "") + ".";
     var fixes = Array.isArray(env.output.sysctl_fixes) ? env.output.sysctl_fixes.length : 0;
     return { ok: true, problem: "", rows: rows, summary: summary, canHarden: fixes > 0, canUndo: env.output.hardened_by_oysterav === true };
+}
+
+/// `oyst-cli status updates --json`: the summary, then one row per known issue and per waiting
+/// security-sensitive update. `supported` is false where there is no pacman.
+function parseUpdates(result) {
+    var env = envelope(result);
+    if (!env.ok || !isObject(env.output) || typeof env.output.summary !== "string")
+        return { ok: false, problem: env.ok ? "oysterAV printed no update check." : env.error, rows: [], summary: "", state: "unknown", supported: true };
+    var out = env.output;
+    var state = UPDATE_STATES.indexOf(out.state) >= 0 ? out.state : "unknown";
+    var rows = [];
+    (Array.isArray(out.known_issues) ? out.known_issues : []).filter(isObject).forEach(function (i) {
+        var cves = Array.isArray(i.issues) ? i.issues.slice(0, 4).join(", ") : "";
+        rows.push({ title: clip(i.package || ""), state: "warn", text: "Known issue", detail: clip("Installed " + (i.installed || "?") + ", fixed in " + (i.fixed || "?") + (cves ? " (" + cves + ")" : "") + ".") });
+    });
+    (Array.isArray(out.sensitive) ? out.sensitive : []).filter(isObject).forEach(function (u) {
+        rows.push({ title: clip(u.name || ""), state: state === "warn" ? "warn" : "info", text: clip(u.group || ""), detail: clip((u.old || "?") + " → " + (u.new || "?")) });
+    });
+    var note = out.source === "pacman" ? "Install pacman-contrib for a list that is checked against the servers each time." : "";
+    return { ok: true, problem: "", supported: out.supported !== false, state: state, summary: clip(out.summary), rows: rows.slice(0, MAX_ROWS), note: note };
 }
 
 // ---- Preferences --------------------------------------------------------------------------------------------------

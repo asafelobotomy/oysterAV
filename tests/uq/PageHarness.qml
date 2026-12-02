@@ -83,6 +83,7 @@ Item {
             doctor: ok(fixture("doctor.json")),
             helper: ok(fixture("helper.json")),
             hardening: ok(fixture("hardening.json")),
+            updates: ok(fixture("updates.json")),
             audit: ok(fixture("audit.json")),
             config: config(),
             "preview-scan": ok(fixture("preview-scan.json")),

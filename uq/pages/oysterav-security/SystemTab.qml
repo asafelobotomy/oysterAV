@@ -74,6 +74,10 @@ SettingsTab {
         }
     }
 
+    UpdatesCard {
+        host: tab.host
+    }
+
     HardeningCard {
         host: tab.host
     }

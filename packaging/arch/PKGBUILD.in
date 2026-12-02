@@ -27,6 +27,7 @@ optdepends=(
   'inotify-tools: maldet real-time monitoring'
   'fail2ban: SSH brute-force protection'
   'ufw: firewall tab (or firewalld)'
+  'pacman-contrib: checks waiting updates against the package servers'
   'uq: security tile and Settings page in the uQ desktop'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")

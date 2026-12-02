@@ -50,3 +50,24 @@ test("page.toml: hardening read as the user, Harden behind a preview", () => {
   assert.deepEqual(set.args.map((a) => a.pattern), ["^(apply|revert)$"]);
   assert.ok(manifest.command.length <= 64, "uQ allows 64 commands per page");
 });
+
+test("parseUpdates lists known issues first, then the sensitive updates", () => {
+  const u = plain(reports.parseUpdates(ok(fixture("updates.json"))));
+  assert.equal(u.ok, true);
+  assert.equal(u.state, "warn");
+  assert.match(u.summary, /12 days ago/);
+  assert.deepEqual(u.rows.map((r) => r.title), ["clamav", "linux-zen", "qt6-base"]);
+  assert.equal(u.rows[0].text, "Known issue");
+  assert.match(u.rows[0].detail, /fixed in 1\.4\.3-1 \(CVE-2025-20260/);
+  assert.equal(u.rows[1].text, "Kernel and firmware");
+  assert.equal(u.note, "");
+});
+
+test("parseUpdates: no pacman, a stale local list, bad output", () => {
+  assert.equal(reports.parseUpdates(ok({ ok: true, supported: false, state: "unknown", summary: "" })).supported, false);
+  const local = plain(reports.parseUpdates(ok({ summary: "x", state: "<b>", source: "pacman" })));
+  assert.equal(local.state, "unknown");
+  assert.match(local.note, /pacman-contrib/);
+  assert.equal(reports.parseUpdates(ok({})).ok, false);
+  assert.equal(reports.parseUpdates({ code: 2, error: "boom", output: null }).ok, false);
+});

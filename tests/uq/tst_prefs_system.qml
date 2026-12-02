@@ -128,6 +128,22 @@ PageHarness {
             tryVerify(() => root.showing("Kernel hardening is on.") !== null);
         }
 
+        function test_system_shows_waiting_updates_and_known_issues() {
+            root.tab("System");
+            tryVerify(() => root.named("updates-summary") !== null && root.named("updates-summary").visible);
+            verify(root.named("updates-summary").text.indexOf("The last full update was 12 days ago.") > 0);
+            verify(root.shown("clamav") !== null);
+            verify(root.showing("Installed 1.4.2-1, fixed in 1.4.3-1 (CVE-2025-20260, CVE-2025-20234).") !== null);
+            verify(root.shown("linux-zen") !== null);
+            verify(root.showing("Kernel and firmware") !== null);
+        }
+
+        function test_a_failed_update_check_says_so() {
+            root.fakeCtx.commands.updates = { code: 2, error: "exit code 2", output: null };
+            root.tab("System");
+            tryVerify(() => root.showing("the update check") !== null);
+        }
+
         function test_a_failed_hardening_read_says_so() {
             root.fakeCtx.commands.hardening = { code: 2, error: "exit code 2", output: null };
             root.tab("System");
