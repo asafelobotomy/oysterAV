@@ -88,4 +88,4 @@ modules:
     sources:
       - type: archive
         url: https://github.com/asafelobotomy/oysterAV/archive/refs/tags/v0.8.0.tar.gz
-        sha256: 81215c4f35f788e5a503b39e40186045f3f66d53659c8447e1e93971cc2b76d4
+        sha256: 7aac676f3d3ee5a970f2bb37d52c968394ab93fda478cb172148c0e693b0af0c

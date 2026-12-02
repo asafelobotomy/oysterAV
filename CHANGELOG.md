@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.8.0 - 2026-12-02
+
+### Documentation
+
+- *(changelog)* V0.7.1; pin release checksums
+
+
+### Other
+
+- 0.8.0 — Updates and known issues on the Security page (#91)
+
 ## 0.7.1 - 2026-12-02
 
 ### CI
