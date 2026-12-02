@@ -2,6 +2,28 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.7.1 - 2026-12-02
+
+### CI
+
+- Job timeouts and a concurrency group for PR runs (#84)
+
+
+### Documentation
+
+- *(changelog)* V0.7.0; pin release checksums
+
+
+### Other
+
+- *(deps)* Bump github/codeql-action/upload-sarif (#86)
+
+- *(deps)* Bump ruff from 0.17.5 to 0.17.6 (#87)
+
+- Take the page tests and page CI job from uQ (#89)
+
+- 0.7.1 — Scan with oysterAV from Dolphin's right-click menu (#90)
+
 ## 0.7.0 - 2026-11-30
 
 ### Documentation
