@@ -277,3 +277,33 @@ def history_export_all_cmd(fmt: str, output: str, limit: int, json_mode: bool) -
     else:
         click.echo(f"Wrote {result.get('count', 0)} report(s) to {result.get('path')}")
     raise SystemExit(0 if result.get("ok") else 2)
+
+
+@status_group.command(
+    "updates",
+    epilog="""
+Examples:
+  oyst-cli status updates --json
+  oyst-cli status updates --refresh
+""",
+)
+@click.option("--refresh", is_flag=True, help="Check now instead of using the last hour's result")
+@json_option
+def status_updates_cmd(refresh: bool, json_mode: bool) -> None:
+    """Updates that are waiting, days since the last full update, and known security issues."""
+    from oyst_core.updates_check import assess_updates
+
+    data = assess_updates(refresh=refresh)
+    if json_mode:
+        emit(data, json_mode=True)
+        return
+    if not data["supported"]:
+        click.echo("This check needs pacman (Arch Linux).")
+        return
+    click.echo(f"[{data['state']}] {data['summary']}")
+    for issue in data["known_issues"]:
+        cves = ", ".join(issue["issues"])
+        click.echo(f"  {issue['package']} {issue['installed']}: fixed in {issue['fixed']} ({cves})")
+    for update in data["sensitive"]:
+        line = f"  {update['name']} {update['old']} -> {update['new']} ({update['group']})"
+        click.echo(line)

@@ -1,0 +1,20 @@
+{
+  "ok": true,
+  "supported": true,
+  "state": "warn",
+  "summary": "1 installed package has a known security issue that an update fixes. The last full update was 12 days ago.",
+  "pending": 23,
+  "sensitive": [
+    {"name": "linux-zen", "old": "6.18.2.zen1-1", "new": "6.18.4.zen1-1", "group": "Kernel and firmware"},
+    {"name": "qt6-base", "old": "6.12.0-2", "new": "6.12.1-1", "group": "Desktop"}
+  ],
+  "known_issues": [
+    {"package": "clamav", "installed": "1.4.2-1", "fixed": "1.4.3-1", "severity": "High", "issues": ["CVE-2025-20260", "CVE-2025-20234"], "group": "AVG-2903"}
+  ],
+  "last_full_upgrade": "2026-11-20T09:00:00+00:00",
+  "days_since_upgrade": 12,
+  "source": "checkupdates",
+  "tracker": true,
+  "checked_at": "2026-12-02T18:00:00+00:00",
+  "cached": false
+}

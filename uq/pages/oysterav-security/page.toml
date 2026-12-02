@@ -82,6 +82,11 @@ label = "Scanners and helper"
 keywords = ["packs", "doctor", "polkit", "helper", "audit"]
 
 [[setting]]
+id = "updates"
+label = "Updates and known issues"
+keywords = ["security updates", "vulnerabilities", "cve", "outdated", "patch", "upgrade"]
+
+[[setting]]
 id = "hardening"
 label = "System hardening"
 keywords = ["apparmor", "selinux", "secure boot", "lockdown", "sysctl", "kernel", "auditd", "usbguard", "mitigations"]
@@ -156,6 +161,14 @@ id = "hardening"
 argv = ["/usr/bin/oyst-cli", "status", "hardening", "--json"]
 output = "json"
 timeout_ms = 10000
+
+# Waiting updates, days since the last full update, known security issues. Asks the package
+# servers (checkupdates) at most once an hour; read-only, no password.
+[[command]]
+id = "updates"
+argv = ["/usr/bin/oyst-cli", "status", "updates", "--json"]
+output = "json"
+timeout_ms = 150000
 
 [[command]]
 id = "helper"
