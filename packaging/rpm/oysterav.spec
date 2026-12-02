@@ -2,7 +2,7 @@
 # Community GitHub .rpm artifacts remain fpm-built; this .spec is the COPR path.
 
 Name:           oysterav
-Version:        0.7.0
+Version:        0.7.1
 Release:        1%{?dist}
 Summary:        Linux security orchestrator (oyst-cli + GTK4 GUI)
 License:        GPL-3.0-or-later
@@ -54,6 +54,8 @@ ln -sf ../lib/oysterav/oyst-helper %{buildroot}%{_bindir}/oyst-helper
 
 install -Dm644 packaging/oysterav/io.github.asafelobotomy.OysterAV.desktop \
   %{buildroot}%{_datadir}/applications/io.github.asafelobotomy.OysterAV.desktop
+install -Dm644 packaging/oysterav/oysterav-scan.desktop \
+  %{buildroot}%{_datadir}/kio/servicemenus/oysterav-scan.desktop
 install -Dm644 packaging/oysterav/flatpak/io.github.asafelobotomy.OysterAV.metainfo.xml \
   %{buildroot}%{_metainfodir}/io.github.asafelobotomy.OysterAV.metainfo.xml
 install -Dm644 packaging/polkit/io.github.asafelobotomy.policy \
@@ -79,6 +81,7 @@ done
 %{_bindir}/oyst-helper
 /usr/lib/oysterav/oyst-helper
 %{_datadir}/applications/io.github.asafelobotomy.OysterAV.desktop
+%{_datadir}/kio/servicemenus/oysterav-scan.desktop
 %{_metainfodir}/io.github.asafelobotomy.OysterAV.metainfo.xml
 %{_datadir}/polkit-1/actions/io.github.asafelobotomy.policy
 %{_datadir}/uq/shell/widgets/oysterav/

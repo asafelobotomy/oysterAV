@@ -10,7 +10,7 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from oyst_core.client import OystClient
 from oyst_core.config import load_config
@@ -64,7 +64,12 @@ def install_default_app_icon() -> None:
 
 class OysterApp(Adw.Application):
     def __init__(self, *, start_minimized: bool = False) -> None:
-        super().__init__(application_id="io.github.asafelobotomy.OysterAV")
+        # HANDLES_OPEN: `oysterav PATH...` (Dolphin's "Scan with oysterAV") scans those paths,
+        # in the window that is already open if there is one.
+        super().__init__(
+            application_id="io.github.asafelobotomy.OysterAV",
+            flags=Gio.ApplicationFlags.HANDLES_OPEN,
+        )
         # Never dispatch security work in the GTK process: talk to (and spawn) a
         # separate `oyst-cli serve` backend instead (ADR-002).
         self.client = OystClient(local_fallback=False, autostart=True)
@@ -101,6 +106,13 @@ class OysterApp(Adw.Application):
             win.present()
             if minimized and (self._tray is None or not self._tray.active):
                 win.set_status("Start minimized requested but tray is unavailable")
+
+    def do_open(self, files: list[Gio.File], _n_files: int, _hint: str) -> None:
+        self.activate()
+        paths = [p for p in (f.get_path() for f in files) if p]
+        if self._window is not None and paths:
+            self._window.present_from_tray()
+            self._window.scan_paths(paths)
 
     def _setup_tray(self, win: OysterWindow) -> None:
         self._tray = create_tray(
@@ -289,6 +301,10 @@ class OysterWindow(Adw.ApplicationWindow):
         if tab == "settings":
             self.settings.show_section(section)
         self.stack.set_visible_child_name(tab)
+
+    def scan_paths(self, paths: list[str]) -> None:
+        self.stack.set_visible_child_name("scan")
+        self.scan.scan_paths(paths)
 
     def _initial_load(self) -> bool:
         # Only refresh the visible Dashboard (+ news). Other tabs

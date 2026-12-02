@@ -2,6 +2,7 @@
 # (symlink/copy packaging/debian → ./debian for dpkg-buildpackage).
 # oyst-helper is installed (renamed) by execute_after_dh_install in debian/rules.
 packaging/oysterav/io.github.asafelobotomy.OysterAV.desktop usr/share/applications/
+packaging/oysterav/oysterav-scan.desktop usr/share/kio/servicemenus/
 packaging/oysterav/flatpak/io.github.asafelobotomy.OysterAV.metainfo.xml usr/share/metainfo/
 packaging/polkit/io.github.asafelobotomy.policy usr/share/polkit-1/actions/
 # uQ integration (inert without uQ): uq/README.md lists what each file adds.

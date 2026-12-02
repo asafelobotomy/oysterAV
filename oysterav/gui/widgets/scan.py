@@ -60,6 +60,8 @@ class ScanPage:
         self._on_scan_complete = on_scan_complete
         self._scanning = False
         self._custom_path: str | None = None
+        # Several files or folders handed over at once (`oysterav PATH...`), else empty.
+        self._custom_paths: list[str] = []
         self._poll_id = 0
         self._poll_inflight = False
         self._last_scan: dict[str, Any] | None = None
@@ -254,8 +256,20 @@ class ScanPage:
     def set_window(self, window: Gtk.Window) -> None:
         self._window = window
 
-    def refresh(self) -> None:
-        """Apply scan.profile default from config when not mid-scan."""
+    def scan_paths(self, paths: list[str]) -> None:
+        """Scan `paths` now, with the default scan type (`oysterav PATH...`: a file manager's
+        "Scan with oysterAV"). The usual privilege confirmation still comes first."""
+        if self._scanning:
+            self._set_status("A scan is already running. Scan these once it has finished.")
+            return
+        self.refresh(then=lambda: self._start_on(paths))
+
+    def _start_on(self, paths: list[str]) -> None:
+        scan_path_ui.use_paths(self, paths)
+        self._on_start_scan()
+
+    def refresh(self, then: Callable[[], None] | None = None) -> None:
+        """Apply scan.profile default from config when not mid-scan, then run `then`."""
         if self._scanning:
             return
 
@@ -275,9 +289,13 @@ class ScanPage:
                     self.profile_row.set_selected(idx)
                     break
             scan_path_ui.on_profile_changed(self)
+            if then is not None:
+                then()
             return False
 
         def failed(_message: str) -> bool:
+            if then is not None:
+                then()
             return False
 
         run_in_thread(worker, done, failed)

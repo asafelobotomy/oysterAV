@@ -1,0 +1,14 @@
+# Dolphin (KIO) service menu: "Scan with oysterAV" on files and folders. Installed to
+# /usr/share/kio/servicemenus/. `oysterav PATH...` opens the Scan tab (in the window already
+# open, if there is one) and scans exactly those paths with the default scan type, after the
+# usual confirmation when a tool needs administrator rights.
+[Desktop Entry]
+Type=Service
+MimeType=all/all;
+X-KDE-Protocols=file
+Actions=scan
+
+[Desktop Action scan]
+Name=Scan with oysterAV
+Icon=oysterav
+Exec=oysterav %F
