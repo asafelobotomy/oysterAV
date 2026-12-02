@@ -87,5 +87,5 @@ modules:
       - install -Dm644 branding/hicolor/512x512/apps/oysterav.png ${FLATPAK_DEST}/share/icons/hicolor/512x512/apps/oysterav.png
     sources:
       - type: archive
-        url: https://github.com/asafelobotomy/oysterAV/archive/refs/tags/v0.7.0.tar.gz
+        url: https://github.com/asafelobotomy/oysterAV/archive/refs/tags/v0.7.1.tar.gz
         sha256: d537f033afd24294e9f8264584be3cc582236a188e0843eccf8cce10e210fccb

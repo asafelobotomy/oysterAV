@@ -64,6 +64,8 @@ ln -sfn ../lib/oysterav/oyst-helper "$STAGE/usr/bin/oyst-helper"
 echo "==> Desktop, icons, polkit, metainfo"
 install -Dm644 packaging/oysterav/io.github.asafelobotomy.OysterAV.desktop \
   "$STAGE/usr/share/applications/io.github.asafelobotomy.OysterAV.desktop"
+install -Dm644 packaging/oysterav/oysterav-scan.desktop \
+  "$STAGE/usr/share/kio/servicemenus/oysterav-scan.desktop"
 install -Dm644 packaging/oysterav/flatpak/io.github.asafelobotomy.OysterAV.metainfo.xml \
   "$STAGE/usr/share/metainfo/io.github.asafelobotomy.OysterAV.metainfo.xml"
 install -Dm644 packaging/polkit/io.github.asafelobotomy.policy \

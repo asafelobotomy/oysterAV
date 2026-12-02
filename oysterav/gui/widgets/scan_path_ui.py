@@ -25,6 +25,8 @@ class _ScanPathHost(Protocol):
     path_label: Gtk.Label
     clear_path_btn: Gtk.Button
     _custom_path: str | None
+    _custom_paths: list[str]
+    profile_row: Adw.ComboRow
     _window: Gtk.Window | None
     _pack_checks: dict[str, Gtk.CheckButton]
 
@@ -62,6 +64,7 @@ def on_path_preset_changed(page: _ScanPathHost, *_args: object) -> None:
         update_path_label(page)
     else:
         page._custom_path = None
+        page._custom_paths = []
         update_path_label(page)
     update_clear_path_visibility(page)
 
@@ -71,7 +74,8 @@ def resolved_paths(page: _ScanPathHost) -> list[str]:
         return [str(Path(p).expanduser()) for p in PROFILE_PATHS[ScanProfile.INTEGRITY]]
     idx = page.path_row.get_selected()
     if idx == 3 and page._custom_path:
-        return [str(Path(page._custom_path).expanduser())]
+        chosen = page._custom_paths or [page._custom_path]
+        return [str(Path(p).expanduser()) for p in chosen]
     if 0 <= idx < len(PATH_PRESETS):
         preset = PATH_PRESETS[idx][1]
         if preset:
@@ -115,6 +119,7 @@ def on_folder_selected(page: _ScanPathHost, dialog: Gtk.FileDialog, result: obje
     if folder is None:
         return
     page._custom_path = folder.get_path()
+    page._custom_paths = []
     page.path_row.set_selected(3)
     update_path_label(page)
 
@@ -127,11 +132,24 @@ def on_file_selected(page: _ScanPathHost, dialog: Gtk.FileDialog, result: object
     if file is None:
         return
     page._custom_path = file.get_path()
+    page._custom_paths = []
     page.path_row.set_selected(3)
     update_path_label(page)
 
 
 def on_clear_path(page: _ScanPathHost, *_args: object) -> None:
     page._custom_path = None
+    page._custom_paths = []
     page.path_row.set_selected(0)
+    update_path_label(page)
+
+
+def use_paths(page: _ScanPathHost, paths: list[str]) -> None:
+    """Point the next scan at `paths` (files or folders handed to `oysterav PATH...`). The rootkit
+    check scans the whole system, so it gives way to Quick here."""
+    page._custom_path = paths[0]
+    page._custom_paths = list(paths)
+    if page._is_integrity():
+        page.profile_row.set_selected(0)
+    page.path_row.set_selected(3)
     update_path_label(page)
