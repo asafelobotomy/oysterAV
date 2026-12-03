@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.10.0 - 2026-12-03
+
+### Documentation
+
+- *(changelog)* V0.9.0; pin release checksums
+
+
+### Other
+
+- 0.10.0 - tamper protection (root-owned vault, guard, locked settings, off switch) (#95)
+
 ## 0.9.0 - 2026-12-03
 
 ### Documentation

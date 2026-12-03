@@ -29,7 +29,12 @@ pkgbase = oysterav
 	optdepends = pacman-contrib: checks waiting updates against the package servers
 	optdepends = uq: security tile and Settings page in the uQ desktop
 	conflicts = uq<0.3.41
+<<<<<<< HEAD
 	source = oysterav-0.11.0.tar.gz::https://github.com/asafelobotomy/oysterAV/archive/refs/tags/v0.11.0.tar.gz
 	sha256sums = SKIP
+=======
+	source = oysterav-0.10.0.tar.gz::https://github.com/asafelobotomy/oysterAV/archive/refs/tags/v0.10.0.tar.gz
+	sha256sums = dcb8aea11de41c8a701234e2cb344f6db21084ff56b445e9d7537adfc162c441
+>>>>>>> origin/main
 
 pkgname = oysterav
