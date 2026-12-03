@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.11.0 - 2026-12-03
+
+### Documentation
+
+- *(changelog)* V0.10.0; pin release checksums
+
+
+### Other
+
+- 0.11.0 — firewall check-up, safe defaults, SSH limit, VPN leak checks (#94)
+
 ## 0.10.0 - 2026-12-03
 
 ### Documentation
