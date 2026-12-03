@@ -80,20 +80,37 @@ def test_clamonacc_remove_asks_before_removing(monkeypatch: pytest.MonkeyPatch) 
 
 
 def test_quarantine_restore_captures_id_before_worker(monkeypatch: pytest.MonkeyPatch) -> None:
-    pending: list[Any] = []
-    monkeypatch.setattr(quarantine, "run_in_thread", lambda w, s, e: pending.append(w))
+    pending: list[tuple[Any, Any, Any]] = []
+    monkeypatch.setattr(quarantine, "run_in_thread", lambda w, s, e: pending.append((w, s, e)))
     client = MagicMock()
+    asked: list[str] = []
+    said: list[str] = []
+
+    def confirm(heading: str, _body: str, _label: str, callback: Any) -> None:
+        asked.append(heading)
+        callback()
+
     page = SimpleNamespace(
         client=client,
         _selected_id=42,
         _selected_entry=lambda: {"original_path": "/tmp/x"},
-        _confirm=lambda _h, _b, _l, cb: cb(),
-        _after_action=lambda *_a, **_k: None,
+        _confirm=confirm,
+        _set_status=said.append,
+        _after_action=lambda message, **_k: said.append(message) or False,
     )
     quarantine.QuarantinePage._on_restore(page)  # type: ignore[arg-type]
     page._selected_id = None  # selection changes before the worker runs
-    pending[0]()
+    pending[0][0]()
     client.quarantine_restore.assert_called_once_with(42)
+    # Still detected: a second question, and only then the restore that stops the reports.
+    pending[0][2]("still detected as Eicar by today's signatures; not restored")
+    assert asked == ["Restore file?", "Still detected"]
+    pending[1][0]()
+    client.quarantine_restore.assert_called_with(42, stop_flagging=True)
+    # Any other failure is reported and asks nothing more.
+    pending[0][2]("vault file missing")
+    assert asked == ["Restore file?", "Still detected"]
+    assert said[-1] == "Restore failed: vault file missing"
 
 
 def _terminal_page() -> SimpleNamespace:
