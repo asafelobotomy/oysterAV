@@ -113,4 +113,4 @@ modules:
     sources:
       - type: archive
         url: https://github.com/asafelobotomy/oysterAV/archive/refs/tags/v0.11.0.tar.gz
-        sha256: fb7051e937e2c3413903c8ab86a23b1935cfb7405be532674d1242dd43e660a4
+        sha256: dcb8aea11de41c8a701234e2cb344f6db21084ff56b445e9d7537adfc162c441
