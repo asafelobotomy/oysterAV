@@ -90,6 +90,7 @@ while it is still detected. It comes back without permission to run.
 @click.argument("entry_id", type=int)
 @click.option("--to", "to_dir", default="", help="Restore into this folder instead")
 @click.option("--even-if-detected", is_flag=True, help="Restore although it is still detected")
+@click.option("--stop-flagging", is_flag=True, help="Restore and never report this file again")
 @click.option("--confirm", is_flag=True)
 @click.option("--dry-run", is_flag=True)
 @json_option
@@ -97,6 +98,7 @@ def restore_cmd(
     entry_id: int,
     to_dir: str,
     even_if_detected: bool,
+    stop_flagging: bool,
     confirm: bool,
     dry_run: bool,
     json_mode: bool,
@@ -137,7 +139,11 @@ def restore_cmd(
         return
     try:
         dest = QuarantineVault().restore(
-            entry_id, to_dir=to_dir or None, rescan=True, allow_detected=even_if_detected
+            entry_id,
+            to_dir=to_dir or None,
+            rescan=True,
+            allow_detected=even_if_detected,
+            stop_flagging=stop_flagging,
         )
     except StillDetectedError as exc:
         if json_mode:
@@ -152,7 +158,7 @@ def restore_cmd(
                 json_mode=True,
             )
         else:
-            click.echo(f"Error: {exc} (use --even-if-detected to restore anyway)", err=True)
+            click.echo(f"Error: {exc} (--stop-flagging restores it and stops reports)", err=True)
         raise SystemExit(int(ExitCode.ERROR)) from exc
     except _VAULT_ERRORS as exc:
         _fail(entry_id, exc, json_mode=json_mode)

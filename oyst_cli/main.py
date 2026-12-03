@@ -7,6 +7,7 @@ from pathlib import Path
 import click
 
 from oyst_cli.cli_group import OystGroup
+from oyst_cli.commands import quarantine_allow as _quarantine_allow  # noqa: F401
 from oyst_cli.commands.audit_cmd import audit_group
 from oyst_cli.commands.auth_cmd import auth_group
 from oyst_cli.commands.config_cmd import config_group

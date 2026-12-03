@@ -16,6 +16,7 @@ from oyst_core.config import data_dir, load_config
 from oyst_core.events import EventLog
 from oyst_core.packs.clamd_onaccess import discover_clamd_conf_paths
 from oyst_core.quarantine import QuarantineVault
+from oyst_core.quarantine_allow import is_allowed
 
 OYSTERAV_MARK = "oyst-virusevent"
 ENV_FILENAME = "CLAM_VIRUSEVENT_FILENAME"
@@ -210,6 +211,11 @@ def handle_virusevent(
         }
 
     path = Path(filename)
+    if is_allowed(filename):  # restored by the owner with "stop flagging this file"
+        SecurityAudit().log(
+            "quarantine.allowed.skip", filename, success=True, data={"threat": virus}
+        )
+        return {"ok": True, "allowed": True, "path": filename, "threat": virus}
     events = EventLog()
     events.log(
         "virusevent",

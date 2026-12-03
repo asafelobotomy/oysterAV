@@ -161,4 +161,5 @@ def test_restore_still_detected_stays_in_quarantine(monkeypatch: pytest.MonkeyPa
         "to_dir": "/tmp",
         "rescan": True,
         "allow_detected": True,
+        "stop_flagging": False,
     }

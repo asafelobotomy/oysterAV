@@ -225,7 +225,7 @@ class QuarantinePage:
         dialog.add_response("confirm", confirm_label)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
-        if confirm_label.lower() in ("delete", "restore anyway"):
+        if confirm_label.lower() in ("delete", "restore and stop flagging"):
             dialog.set_response_appearance("confirm", Adw.ResponseAppearance.DESTRUCTIVE)
         else:
             dialog.set_response_appearance("confirm", Adw.ResponseAppearance.SUGGESTED)
@@ -279,7 +279,7 @@ class QuarantinePage:
 
         def restore_anyway() -> None:
             run_in_thread(
-                lambda: self.client.quarantine_restore(entry_id, allow_detected=True),
+                lambda: self.client.quarantine_restore(entry_id, stop_flagging=True),
                 lambda dest: self._after_action(f"Restored to {dest}"),
                 lambda msg: self._after_action(f"Restore failed: {msg}", error=True),
             )
@@ -291,8 +291,9 @@ class QuarantinePage:
             self._confirm(
                 "Still detected",
                 f"{msg[:1].upper()}{msg[1:]}.\n\nRestoring it puts a file oysterAV "
-                "still thinks is harmful back on your disk.",
-                "Restore anyway",
+                "still thinks is harmful back on your disk, and no scan will "
+                "report this exact file again.",
+                "Restore and stop flagging",
                 restore_anyway,
             )
             return False

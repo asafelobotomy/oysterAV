@@ -19,6 +19,7 @@ from pathlib import Path
 from oyst_core.audit import SecurityAudit
 from oyst_core.config import load_config
 from oyst_core.models import QuarantineEntry
+from oyst_core.quarantine_allow import allow
 from oyst_core.quarantine_meta import (
     apply_restored_metadata,
     capture_metadata,
@@ -284,12 +285,15 @@ class QuarantineVault(VaultUpkeep):
         to_dir: str | None = None,
         rescan: bool = False,
         allow_detected: bool = False,
+        stop_flagging: bool = False,
     ) -> Path:
         """Put an entry back, to where it was found or into ``to_dir``.
 
         With ``rescan`` the file is first checked against today's signatures
         and refused (StillDetectedError) while it is still flagged, unless
-        ``allow_detected``. The restored file never has an execute bit.
+        ``allow_detected``. ``stop_flagging`` restores it whatever the check
+        says and remembers its SHA-256 so no scan reports it again. The
+        restored file never has an execute bit.
         """
         entry = self.get(entry_id)
         if not entry:
@@ -302,7 +306,7 @@ class QuarantineVault(VaultUpkeep):
                 raise ValueError("vault file hash mismatch — possible tampering")
         except SealError as exc:
             raise ValueError(f"vault file hash mismatch — possible tampering ({exc})") from exc
-        if rescan and not allow_detected:
+        if rescan and not (allow_detected or stop_flagging):
             verdict = rescan_chunks(self.vault_dir, self._plain_chunks(entry, vault))
             if verdict.get("threat"):
                 SecurityAudit().log(
@@ -356,7 +360,10 @@ class QuarantineVault(VaultUpkeep):
         vault.unlink()
         with self._connect() as conn:
             conn.execute("DELETE FROM entries WHERE id = ?", (entry_id,))
-        audit_data = {"dest": str(restored), "rescanned": rescan, "forced": allow_detected}
+        if stop_flagging:
+            allow(entry.sha256, restored.name, entry.threat_name)
+        forced = allow_detected or stop_flagging
+        audit_data = {"dest": str(restored), "rescanned": rescan, "forced": forced}
         SecurityAudit().log("quarantine.restore", str(entry_id), success=True, data=audit_data)
         return restored
 

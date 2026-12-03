@@ -36,6 +36,7 @@ def handle_quarantine_restore(params: dict[str, Any], _ctx: RpcContext) -> Any:
             to_dir=str(to_dir) if isinstance(to_dir, str) and to_dir else None,
             rescan=params.get("rescan") is not False,
             allow_detected=opt_bool(params, "allow_detected"),
+            stop_flagging=opt_bool(params, "stop_flagging"),
         )
     )
 

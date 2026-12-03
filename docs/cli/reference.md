@@ -218,6 +218,10 @@ first time the vault is opened. See [quarantine design](../security/quarantine.m
   detected it stays in quarantine (`"still_detected": true` in `--json`);
   `--even-if-detected` restores it anyway. A restored file never has permission
   to run. `--to DIR` restores into another folder you own.
+- `restore --stop-flagging` restores the file whatever the check says and
+  remembers its SHA-256, so no scan or real-time event reports that exact file
+  again (any change to it and it is reported as before). `quarantine allowed`
+  lists these files and `quarantine forget <sha256> --confirm` flags one again.
 - Entries are deleted for good after `quarantine.keep_days` (90; 0 keeps them)
   and the oldest go once the vault passes `quarantine.max_mb` (2048; 0 is no
   limit). The scheduled scan and every new quarantine apply this; `purge` does

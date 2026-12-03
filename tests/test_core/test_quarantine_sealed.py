@@ -274,3 +274,38 @@ def test_old_entries_expire_and_the_cap_drops_the_oldest(
     cfg.quarantine.keep_days = 0
     survivor = vault.get(ids[3])
     assert survivor is not None and survivor.expires_at is None
+
+
+@pytest.mark.security
+def test_stop_flagging_follows_the_exact_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from oyst_core import quarantine_allow as allow_mod
+    from oyst_core.models import Finding
+
+    vault, _cfg = _vault(tmp_path, monkeypatch)
+    monkeypatch.setattr(allow_mod, "_db_path", lambda: vault.db_path)
+    sample = tmp_path / "tool.exe"
+    sample.write_bytes(EICAR)
+    entry = vault.add(str(sample), "Eicar")
+    monkeypatch.setattr(
+        q_mod, "rescan_chunks", lambda *_a: {"checked": True, "threat": "Eicar", "note": ""}
+    )
+    dest = vault.restore(entry.id, rescan=True, stop_flagging=True)
+    assert [r["sha256"] for r in allow_mod.list_allowed()] == [entry.sha256]
+    moved = tmp_path / "renamed.bin"
+    dest.rename(moved)
+    other = tmp_path / "other.exe"
+    other.write_bytes(EICAR + b"!")
+    link = tmp_path / "link.exe"
+    link.symlink_to(moved)
+    found = [
+        Finding(pack="clamav", path=str(p), threat_name="Eicar") for p in (moved, other, link)
+    ] + [Finding(pack="rkhunter", path=str(moved), threat_name="x")]
+    kept = allow_mod.drop_allowed(found, frozenset({"clamav", "maldet"}))
+    # Same bytes under a new name are let through; a changed copy, a symlink
+    # and another kind of finding are still reported.
+    assert [Path(f.path).name for f in kept] == ["other.exe", "link.exe", "renamed.bin"]
+    assert allow_mod.forget(entry.sha256) and not allow_mod.is_allowed(str(moved))
+    with pytest.raises(ValueError):
+        allow_mod.allow("zz", "x")
