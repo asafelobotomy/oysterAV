@@ -140,3 +140,10 @@ class QuarantineEntry(BaseModel):
     sha256: str
     threat_name: str = ""
     quarantined_at: datetime
+    # Since 0.9.0. size: bytes of the original file; sealed: stored encrypted,
+    # so it cannot run; expires_at: when it is deleted for good (None: kept).
+    size: int | None = None
+    sealed: bool = True
+    expires_at: datetime | None = None
+    found_by: str = ""
+    engine: str = ""

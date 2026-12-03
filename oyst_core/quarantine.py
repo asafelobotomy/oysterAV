@@ -1,21 +1,41 @@
-"""Quarantine vault with SHA-256 verification."""
+"""Quarantine vault: sealed storage, SHA-256 verification, guarded restore.
+
+Files are sealed on the way in (see quarantine_seal): nothing in the vault can
+be run or matches the signature that found it.
+"""
 
 from __future__ import annotations
 
 import contextlib
 import hashlib
 import os
-import re
 import sqlite3
 import stat
 import uuid
-from datetime import datetime
+from collections.abc import Iterator
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from oyst_core.audit import SecurityAudit
 from oyst_core.config import load_config
 from oyst_core.models import QuarantineEntry
-from oyst_core.quarantine_meta import apply_restored_metadata, capture_metadata, read_metadata
+from oyst_core.quarantine_meta import (
+    apply_restored_metadata,
+    capture_metadata,
+    parse_metadata,
+    read_metadata,
+)
+from oyst_core.quarantine_rescan import rescan_chunks
+from oyst_core.quarantine_seal import SEALED_SUFFIX, SealError, new_key, seal_fd, unseal
+from oyst_core.quarantine_upkeep import VaultUpkeep, secure_wipe
+
+
+class StillDetectedError(ValueError):
+    """Restore refused: today's signatures still flag the file."""
+
+    def __init__(self, threat: str) -> None:
+        super().__init__(f"still detected as {threat} by today's signatures; not restored")
+        self.threat = threat
 
 
 def _write_all(fd: int, data: bytes) -> None:
@@ -51,7 +71,7 @@ def _fd_dir_path(dir_fd: int, fallback: Path) -> Path:
         return fallback
 
 
-class QuarantineVault:
+class QuarantineVault(VaultUpkeep):
     def __init__(self, vault_dir: Path | None = None) -> None:
         cfg = load_config()
         self.vault_dir = (vault_dir or cfg.vault_path()).expanduser().resolve()
@@ -66,10 +86,13 @@ class QuarantineVault:
         db_mode = self.db_path.stat().st_mode & 0o777
         if db_mode != 0o600:
             raise RuntimeError(f"vault.db must be mode 0600 (got {oct(db_mode)})")
+        self.seal_legacy_entries()
 
     def _connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
+        # A deleted entry's key must not linger in free database pages.
+        conn.execute("PRAGMA secure_delete = ON")
         return conn
 
     def _contained_vault_path(self, vault_path: str | Path) -> Path:
@@ -95,16 +118,17 @@ class QuarantineVault:
                 )
                 """
             )
+            columns = {str(r[1]) for r in conn.execute("PRAGMA table_info(entries)")}
+            if "seal_key" not in columns:
+                conn.execute("ALTER TABLE entries ADD COLUMN seal_key TEXT")
 
-    @staticmethod
-    def _sha256(path: Path) -> str:
-        h = hashlib.sha256()
-        with path.open("rb") as f:
-            for chunk in iter(lambda: f.read(65536), b""):
-                h.update(chunk)
-        return h.hexdigest()
-
-    def add(self, source: str, threat_name: str = "") -> QuarantineEntry:
+    def add(
+        self,
+        source: str,
+        threat_name: str = "",
+        *,
+        context: dict[str, str] | None = None,
+    ) -> QuarantineEntry:
         from oyst_core.quarantine_guards import quarantine_refuse_reason
 
         refuse = quarantine_refuse_reason(source)
@@ -149,22 +173,17 @@ class QuarantineVault:
                 raise ValueError("quarantine add requires a regular file")
             ts = datetime.now().strftime("%Y%m%d%H%M%S")
             # Original name lives in the DB only; long names would exceed NAME_MAX.
-            dest = self.vault_dir / f"{ts}_{uuid.uuid4().hex}.bin"
+            dest = self.vault_dir / f"{ts}_{uuid.uuid4().hex}{SEALED_SUFFIX}"
             out_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | nofollow
             out_fd = os.open(str(dest), out_flags, 0o600)
-            hasher = hashlib.sha256()
+            key = new_key()
             try:
                 os.fchmod(out_fd, 0o600)
-                while True:
-                    chunk = os.read(src_fd, 65536)
-                    if not chunk:
-                        break
-                    hasher.update(chunk)
-                    _write_all(out_fd, chunk)
+                # Looked up at call time so a test can hook the vault's writes.
+                sha = seal_fd(src_fd, out_fd, key, write=lambda fd, data: _write_all(fd, data))
                 os.fsync(out_fd)
             finally:
                 os.close(out_fd)
-            sha = hasher.hexdigest()
             vault_dir_fd = os.open(str(self.vault_dir), os.O_RDONLY)
             try:
                 os.fsync(vault_dir_fd)
@@ -179,9 +198,9 @@ class QuarantineVault:
                     """
                     INSERT INTO entries (
                         original_path, vault_path, sha256,
-                        threat_name, quarantined_at, metadata
+                        threat_name, quarantined_at, metadata, seal_key
                     )
-                    VALUES (?, ?, ?, ?, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         str(original),
@@ -189,7 +208,8 @@ class QuarantineVault:
                         sha,
                         threat_name,
                         datetime.now().isoformat(),
-                        capture_metadata(st),
+                        capture_metadata(st, fd=src_fd, context=context),
+                        key.hex(),
                     ),
                 )
                 entry_id = int(cur.lastrowid or 0)
@@ -213,56 +233,89 @@ class QuarantineVault:
                 if fd >= 0:
                     with contextlib.suppress(OSError):
                         os.close(fd)
-        return QuarantineEntry(
-            id=entry_id,
-            original_path=str(src),
-            vault_path=str(dest),
-            sha256=sha,
-            threat_name=threat_name,
-            quarantined_at=datetime.now(),
-        )
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            self.purge()
+        added = self.get(entry_id)
+        if added is None:
+            raise RuntimeError("quarantine entry vanished after add")
+        return added
 
-    def list_entries(self) -> list[QuarantineEntry]:
-        with self._connect() as conn:
-            rows = conn.execute("SELECT * FROM entries ORDER BY id DESC").fetchall()
-        return [
-            QuarantineEntry(
-                id=int(r["id"]),
-                original_path=str(r["original_path"]),
-                vault_path=str(r["vault_path"]),
-                sha256=str(r["sha256"]),
-                threat_name=str(r["threat_name"] or ""),
-                quarantined_at=datetime.fromisoformat(str(r["quarantined_at"])),
-            )
-            for r in rows
-        ]
-
-    def get(self, entry_id: int) -> QuarantineEntry | None:
-        with self._connect() as conn:
-            row = conn.execute("SELECT * FROM entries WHERE id = ?", (entry_id,)).fetchone()
-        if not row:
-            return None
+    def _row_entry(self, row: sqlite3.Row) -> QuarantineEntry:
+        meta = parse_metadata(row["metadata"])
+        when = datetime.fromisoformat(str(row["quarantined_at"]))
+        keep_days = load_config().quarantine.keep_days
+        size = meta.get("size")
         return QuarantineEntry(
             id=int(row["id"]),
             original_path=str(row["original_path"]),
             vault_path=str(row["vault_path"]),
             sha256=str(row["sha256"]),
             threat_name=str(row["threat_name"] or ""),
-            quarantined_at=datetime.fromisoformat(str(row["quarantined_at"])),
+            quarantined_at=when,
+            size=size if isinstance(size, int) and not isinstance(size, bool) else None,
+            sealed=bool(row["seal_key"]),
+            expires_at=when + timedelta(days=keep_days) if keep_days > 0 else None,
+            found_by=str(meta.get("found_by") or meta.get("pack") or ""),
+            engine=str(meta.get("engine") or ""),
         )
 
-    def restore(self, entry_id: int) -> Path:
+    def list_entries(self) -> list[QuarantineEntry]:
+        with self._connect() as conn:
+            rows = conn.execute("SELECT * FROM entries ORDER BY id DESC").fetchall()
+        return [self._row_entry(r) for r in rows]
+
+    def get(self, entry_id: int) -> QuarantineEntry | None:
+        with self._connect() as conn:
+            row = conn.execute("SELECT * FROM entries WHERE id = ?", (entry_id,)).fetchone()
+        return self._row_entry(row) if row else None
+
+    def _plain_chunks(self, entry: QuarantineEntry, vault: Path) -> Iterator[bytes]:
+        key = self._key(entry.id)
+        if key is not None:
+            yield from unseal(vault, key)
+            return
+        with vault.open("rb") as handle:  # entry from before 0.9.0 that could not be sealed
+            yield from iter(lambda: handle.read(65536), b"")
+
+    def restore(
+        self,
+        entry_id: int,
+        *,
+        to_dir: str | None = None,
+        rescan: bool = False,
+        allow_detected: bool = False,
+    ) -> Path:
+        """Put an entry back, to where it was found or into ``to_dir``.
+
+        With ``rescan`` the file is first checked against today's signatures
+        and refused (StillDetectedError) while it is still flagged, unless
+        ``allow_detected``. The restored file never has an execute bit.
+        """
         entry = self.get(entry_id)
         if not entry:
             raise KeyError(entry_id)
         vault = self._contained_vault_path(entry.vault_path)
         if not vault.exists():
             raise FileNotFoundError(entry.vault_path)
-        if self._sha256(vault) != entry.sha256:
-            raise ValueError("vault file hash mismatch — possible tampering")
+        try:
+            if self._stored_sha256(vault, self._key(entry_id)) != entry.sha256:
+                raise ValueError("vault file hash mismatch — possible tampering")
+        except SealError as exc:
+            raise ValueError(f"vault file hash mismatch — possible tampering ({exc})") from exc
+        if rescan and not allow_detected:
+            verdict = rescan_chunks(self.vault_dir, self._plain_chunks(entry, vault))
+            if verdict.get("threat"):
+                SecurityAudit().log(
+                    "quarantine.restore",
+                    str(entry_id),
+                    success=False,
+                    data={"reason": "still detected", "threat": str(verdict["threat"])},
+                )
+                raise StillDetectedError(str(verdict["threat"]))
         with self._connect() as conn:
             meta = read_metadata(conn, entry_id)
-        dest = Path(entry.original_path).expanduser()
+        original = Path(entry.original_path).expanduser()
+        dest = Path(to_dir).expanduser() / original.name if to_dir else original
         if not dest.is_absolute() or dest.name in ("", ".", ".."):
             raise ValueError(f"invalid restore destination: {dest}")
         # Nofollow walk of every ancestor; never mkdir from DB-sourced paths.
@@ -282,9 +335,12 @@ class QuarantineVault:
             except FileExistsError as exc:
                 raise ValueError(f"refuse overwrite of existing path: {dest}") from exc
             try:
-                with open(vault, "rb") as src_f:
-                    for chunk in iter(lambda: src_f.read(65536), b""):
-                        _write_all(dest_fd, chunk)
+                hasher = hashlib.sha256()
+                for chunk in self._plain_chunks(entry, vault):
+                    hasher.update(chunk)
+                    _write_all(dest_fd, chunk)
+                if hasher.hexdigest() != entry.sha256:
+                    raise ValueError("vault file changed during restore")
                 apply_restored_metadata(dest_fd, meta)
                 os.fsync(dest_fd)
             except BaseException:
@@ -300,100 +356,21 @@ class QuarantineVault:
         vault.unlink()
         with self._connect() as conn:
             conn.execute("DELETE FROM entries WHERE id = ?", (entry_id,))
-        audit_data = {"dest": str(restored)}
+        audit_data = {"dest": str(restored), "rescanned": rescan, "forced": allow_detected}
         SecurityAudit().log("quarantine.restore", str(entry_id), success=True, data=audit_data)
         return restored
 
-    def delete(self, entry_id: int) -> None:
+    def delete(self, entry_id: int, *, reason: str = "") -> None:
+        """Delete for good. Dropping the row drops the key: what is left is ciphertext."""
         entry = self.get(entry_id)
         if not entry:
             raise KeyError(entry_id)
         vault = self._contained_vault_path(entry.vault_path)
         if vault.exists():
             if load_config().quarantine.secure_wipe:
-                self._secure_wipe(vault)
+                secure_wipe(vault)
             vault.unlink(missing_ok=True)
         with self._connect() as conn:
             conn.execute("DELETE FROM entries WHERE id = ?", (entry_id,))
-        SecurityAudit().log("quarantine.delete", str(entry_id), success=True)
-
-    @staticmethod
-    def _secure_wipe(path: Path) -> None:
-        """Best-effort single-pass overwrite before unlink (not a formal sanitize)."""
-        try:
-            size = path.stat().st_size
-        except OSError:
-            return
-        try:
-            with path.open("r+b", buffering=0) as handle:
-                remaining = size
-                chunk = b"\0" * min(65536, max(size, 1))
-                while remaining > 0:
-                    written = handle.write(chunk if remaining >= len(chunk) else b"\0" * remaining)
-                    if written <= 0:
-                        break
-                    remaining -= written
-                handle.flush()
-                os.fsync(handle.fileno())
-        except OSError:
-            return
-
-    def verify(self) -> list[int]:
-        bad: list[int] = []
-        for entry in self.list_entries():
-            try:
-                vault = self._contained_vault_path(entry.vault_path)
-            except ValueError:
-                bad.append(entry.id)
-                continue
-            if not vault.exists():
-                bad.append(entry.id)
-                continue
-            if self._sha256(vault) != entry.sha256:
-                bad.append(entry.id)
-        return bad
-
-    _ORPHAN_NAME_RE = re.compile(r"^\d{14}_[0-9a-f]{8}_")
-
-    def list_orphans(self) -> list[str]:
-        """Vault files matching quarantine naming with no DB row."""
-        tracked = {str(Path(e.vault_path).resolve()) for e in self.list_entries()}
-        orphans: list[str] = []
-        for path in self.vault_dir.iterdir():
-            if not path.is_file() or path.name == "vault.db":
-                continue
-            if not self._ORPHAN_NAME_RE.match(path.name):
-                continue
-            try:
-                resolved = str(path.resolve())
-            except OSError:
-                continue
-            if resolved not in tracked:
-                orphans.append(resolved)
-        return sorted(orphans)
-
-    def reconcile_orphans(self, *, delete: bool = False) -> dict[str, object]:
-        orphans = self.list_orphans()
-        deleted: list[str] = []
-        if delete:
-            for path_str in orphans:
-                path = Path(path_str)
-                try:
-                    contained = self._contained_vault_path(path)
-                    if contained.is_file():
-                        contained.unlink()
-                        deleted.append(str(contained))
-                except (OSError, ValueError):
-                    continue
-            if deleted:
-                SecurityAudit().log(
-                    "quarantine.reconcile",
-                    "delete-orphans",
-                    success=True,
-                    data={"count": len(deleted)},
-                )
-        return {
-            "orphans": orphans,
-            "deleted": deleted,
-            "ok": True,
-        }
+        data = {"reason": reason} if reason else None
+        SecurityAudit().log("quarantine.delete", str(entry_id), success=True, data=data)

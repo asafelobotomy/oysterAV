@@ -114,6 +114,7 @@ fpm -t deb -f "${COMMON_ARGS[@]}" \
   --package "$OUT_DIR/oysterav_${VERSION}_${DEB_ARCH}.deb" \
   --depends "python3 (>= 3.12)" \
   --depends python3-click \
+  --depends python3-cryptography \
   --depends "python3-pydantic (>= 2)" \
   --depends python3-defusedxml \
   --depends python3-gi \
@@ -129,6 +130,7 @@ fpm -t rpm -f "${COMMON_ARGS[@]}" \
   --package "$OUT_DIR/oysterav-${VERSION}-1.${RPM_ARCH}.rpm" \
   --depends "python3 >= 3.12" \
   --depends python3-click \
+  --depends python3-cryptography \
   --depends "python3-pydantic >= 2" \
   --depends python3-defusedxml \
   --depends python3-gobject \

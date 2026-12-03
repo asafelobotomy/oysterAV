@@ -270,7 +270,7 @@ jobs:
           rpm -qp --info "$RPM"
           DEB_DEPS="$(dpkg-deb -f "$DEB" Depends)"
           RPM_REQS="$(rpm -qpR "$RPM")"
-          for dep in python3-click python3-pydantic python3-defusedxml; do
+          for dep in python3-click python3-cryptography python3-pydantic python3-defusedxml; do
             echo "$DEB_DEPS" | grep -F "$dep"
             echo "$RPM_REQS" | grep -F "$dep"
           done

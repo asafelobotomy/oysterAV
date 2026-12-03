@@ -109,7 +109,23 @@ SCHEMA: tuple[dict[str, Any], ...] = (
         "group": "Quarantine",
         "kind": "bool",
         "label": "Overwrite deleted files",
-        "help": "Best effort: an SSD may keep the old blocks.",
+        "help": "Rarely needed: stored files are encrypted and the key goes with them.",
+    },
+    {
+        "key": "quarantine.keep_days",
+        "group": "Quarantine",
+        "kind": "int",
+        "min": 0,
+        "label": "Days to keep quarantined files",
+        "help": "Older files are deleted for good. 0 keeps them until you delete them.",
+    },
+    {
+        "key": "quarantine.max_mb",
+        "group": "Quarantine",
+        "kind": "int",
+        "min": 0,
+        "label": "Largest vault size (MB)",
+        "help": "When it is full the oldest files go first. 0 means no limit.",
     },
     # --- Real-time protection
     {

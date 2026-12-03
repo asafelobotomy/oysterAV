@@ -282,7 +282,7 @@ def test_quarantine_add_parent_swap_never_deletes_victim(
     assert (victim / ".bashrc").read_bytes() == b"victim config"
     assert not (attacker / "d-old" / ".bashrc").exists()
     assert entry.original_path == str(attacker / "d-old" / ".bashrc")
-    assert Path(entry.vault_path).read_bytes() == b"X5O!P%@AP eicar-ish"
+    assert b"".join(vault._plain_chunks(entry, Path(entry.vault_path))) == b"X5O!P%@AP eicar-ish"
 
 
 def test_open_dir_nofollow_refuses_symlink_component(tmp_path: Path) -> None:
@@ -303,4 +303,4 @@ def test_quarantine_add_long_filename(tmp_path: Path, monkeypatch: pytest.Monkey
     entry = vault.add(str(sample), "Eicar")
     assert not sample.exists()
     assert entry.original_path == str(sample)
-    assert Path(entry.vault_path).read_bytes() == b"evil"
+    assert b"".join(vault._plain_chunks(entry, Path(entry.vault_path))) == b"evil"

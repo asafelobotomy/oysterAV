@@ -2,7 +2,7 @@
 # Community GitHub .rpm artifacts remain fpm-built; this .spec is the COPR path.
 
 Name:           oysterav
-Version:        0.8.0
+Version:        0.9.0
 Release:        1%{?dist}
 Summary:        Linux security orchestrator (oyst-cli + GTK4 GUI)
 License:        GPL-3.0-or-later
@@ -18,6 +18,7 @@ BuildRequires:  python3-wheel
 BuildRequires:  python3-hatchling
 Requires:       python3
 Requires:       python3-click
+Requires:       python3-cryptography
 Requires:       python3-pydantic
 Requires:       python3-defusedxml
 Requires:       python3-gobject

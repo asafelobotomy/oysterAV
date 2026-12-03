@@ -159,8 +159,20 @@ class OystClientApi(OystClientShieldApi):
     def quarantine_list(self) -> list[dict[str, Any]]:
         return self._as_list("quarantine.list")
 
-    def quarantine_restore(self, entry_id: int, *, dry_run: bool = False) -> str | dict[str, Any]:
-        result = self._call("quarantine.restore", {"id": entry_id, "dry_run": dry_run})
+    def quarantine_restore(
+        self,
+        entry_id: int,
+        *,
+        dry_run: bool = False,
+        to_dir: str = "",
+        allow_detected: bool = False,
+    ) -> str | dict[str, Any]:
+        params: dict[str, Any] = {"id": entry_id, "dry_run": dry_run}
+        if to_dir:
+            params["to_dir"] = to_dir
+        if allow_detected:
+            params["allow_detected"] = True
+        result = self._call("quarantine.restore", params)
         if dry_run:
             return dict(result) if isinstance(result, dict) else {"ok": True, "dry_run": True}
         return str(result)

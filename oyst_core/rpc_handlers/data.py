@@ -29,7 +29,15 @@ def handle_quarantine_restore(params: dict[str, Any], _ctx: RpcContext) -> Any:
     entry = _require_entry(vault, entry_id)
     if opt_bool(params, "dry_run"):
         return {"ok": True, "dry_run": True, "id": entry_id, "path": entry.original_path}
-    return str(vault.restore(entry_id))
+    to_dir = params.get("to_dir")
+    return str(
+        vault.restore(
+            entry_id,
+            to_dir=str(to_dir) if isinstance(to_dir, str) and to_dir else None,
+            rescan=params.get("rescan") is not False,
+            allow_detected=opt_bool(params, "allow_detected"),
+        )
+    )
 
 
 def handle_quarantine_delete(params: dict[str, Any], _ctx: RpcContext) -> Any:

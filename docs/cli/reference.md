@@ -202,9 +202,26 @@ oyst-cli quarantine reconcile --json
 oyst-cli quarantine reconcile --delete-orphans --confirm --json
 oyst-cli quarantine add <path> --confirm
 oyst-cli quarantine add <path> --dry-run --json
+oyst-cli quarantine restore <id> --to ~/Checked --confirm
+oyst-cli quarantine restore <id> --even-if-detected --confirm
+oyst-cli quarantine purge --json
 ```
 
 Restore/delete/add require `--confirm` (or `--dry-run` to preview them).
+
+Since 0.9.0 the vault keeps no file as it was found: each one is sealed
+(AES-256-GCM, a key per entry) so it cannot run, cannot be opened, and no longer
+matches the signature that found it. Entries from older versions are sealed the
+first time the vault is opened. See [quarantine design](../security/quarantine.md).
+
+- `restore` first checks the file against today's signatures. While it is still
+  detected it stays in quarantine (`"still_detected": true` in `--json`);
+  `--even-if-detected` restores it anyway. A restored file never has permission
+  to run. `--to DIR` restores into another folder you own.
+- Entries are deleted for good after `quarantine.keep_days` (90; 0 keeps them)
+  and the oldest go once the vault passes `quarantine.max_mb` (2048; 0 is no
+  limit). The scheduled scan and every new quarantine apply this; `purge` does
+  it on demand. `list` shows `expires_at` per entry.
 `verify` reports hash-invalid DB rows and vault orphans (files with no DB row);
 `reconcile --delete-orphans --confirm` removes those orphans.
 

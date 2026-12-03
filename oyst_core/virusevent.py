@@ -229,7 +229,11 @@ def handle_virusevent(
     quarantine_error: str | None = None
     if do_quarantine and path.is_file():
         try:
-            QuarantineVault().add(str(path), virus)
+            from oyst_core.quarantine_meta import found_context
+
+            QuarantineVault().add(
+                str(path), virus, context=found_context("clamonacc", "", "real-time protection")
+            )
             quarantined = True
         except (OSError, FileNotFoundError, RuntimeError, ValueError) as exc:
             quarantine_error = str(exc)

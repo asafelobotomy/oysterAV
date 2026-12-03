@@ -48,7 +48,7 @@ if find /usr/lib/oysterav/python -not -user root | grep -q .; then
   echo "non-root-owned files under the private prefix" >&2; exit 1
 fi
 echo "--- no bundled third-party deps"
-for mod in click pydantic defusedxml; do
+for mod in click cryptography pydantic defusedxml; do
   test ! -e "/usr/lib/oysterav/python/$mod" || { echo "bundled $mod" >&2; exit 1; }
 done
 echo "--- CLI"

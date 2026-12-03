@@ -238,3 +238,19 @@ def path_exists_for_copy(path: str) -> bool:
         return p.exists()
     except OSError:
         return False
+
+
+def stored_text(entry: dict[str, object]) -> str:
+    """How a quarantine entry is kept, in plain words."""
+    if entry.get("sealed") is False:
+        return "Unchanged copy from an older oysterAV (run Verify)"
+    found = str(entry.get("found_by") or "")
+    engine = str(entry.get("engine") or "")
+    by = f" Found by {found}{' (' + engine + ')' if engine else ''}." if found else ""
+    return f"Encrypted, so it cannot run or be opened.{by}"
+
+
+def expires_text(entry: dict[str, object]) -> str:
+    """When a quarantine entry is deleted for good."""
+    raw = str(entry.get("expires_at") or "")
+    return raw[:10] if raw else "Never (kept until you delete it)"

@@ -339,6 +339,12 @@ def run_scheduled_scan() -> dict[str, Any]:
         backend=effective_schedule_backend(schedule=sched),
         quarantine=quarantine,
     )
+    try:  # the timer is also what keeps the vault within its keep time and size
+        from oyst_core.quarantine import QuarantineVault
+
+        QuarantineVault().purge()
+    except (OSError, ValueError, RuntimeError):
+        pass
     return {
         "ok": int(code) in (0, 1),
         "exit_code": int(code),

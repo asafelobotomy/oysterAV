@@ -87,7 +87,9 @@ def test_virusevent_keeps_exact_filename(tmp_path: Path) -> None:
         vault_cls.return_value.add = MagicMock()
         result = handle_virusevent(env=env, quarantine=True)
     assert result["path"] == str(victim)
-    vault_cls.return_value.add.assert_called_once_with(str(victim), "Eicar")
+    (path, threat), options = vault_cls.return_value.add.call_args
+    assert (path, threat) == (str(victim), "Eicar")
+    assert options["context"]["found_by"] == "real-time protection"
 
 
 def test_virusevent_rejects_empty_filename() -> None:

@@ -93,7 +93,7 @@ SettingsTab {
                     }
                 }
                 UqLabel {
-                    text: row.modelData.path + " · " + row.modelData.when
+                    text: row.modelData.path + " · " + row.modelData.when + " · " + row.modelData.kept
                     opacity: 0.7
                     elide: Text.ElideMiddle
                     Layout.fillWidth: true
