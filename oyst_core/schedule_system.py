@@ -12,7 +12,7 @@ from typing import Any
 from oyst_core import system_paths
 from oyst_core.config import load_config
 from oyst_core.policy import load_policy
-from oyst_core.privileged.runner import run_command
+from oyst_core.privileged.runner import CommandResult, run_command
 from oyst_core.schedule_linger import get_linger_status
 from oyst_core.schedule_time import build_on_calendar, describe_schedule
 
@@ -70,3 +70,19 @@ def system_schedule() -> dict[str, Any] | None:
         "message": message,
         "enable_hint": "",
     }
+
+
+def _user_systemctl_message(res: CommandResult) -> str:
+    detail = (res.stderr or res.stdout or "systemctl --user failed").strip()
+    lowered = detail.lower()
+    if (
+        "dbus_session_bus_address" in lowered
+        or "xdg_runtime_dir" in lowered
+        or "user scope bus" in lowered
+    ):
+        return (
+            "Could not reach your user systemd session (missing session bus). "
+            "Sign in to a desktop session and retry, or run: "
+            "systemctl --user daemon-reload && systemctl --user enable --now oyst-scan.timer"
+        )
+    return detail

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import stat
 import tempfile
 import time
 import tomllib
@@ -18,24 +19,38 @@ from oyst_core.config_models import OysterConfig
 _log = logging.getLogger(__name__)
 
 
-def config_dir() -> Path:
-    path = Path.home() / ".config" / "oysterav"
-    path.mkdir(parents=True, exist_ok=True)
+def _private_dir(path: Path, kind: str) -> Path:
+    """``path``, made private; a per-user temp folder when the home is not writable.
+
+    Scanner accounts (clamd's ``clamav``) have ``/`` as their home, and the
+    real-time handler still has to run as them.
+    """
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        base = Path(tempfile.gettempdir()) / f"oysterav-{os.geteuid()}"
+        try:
+            os.mkdir(base, 0o700)
+        except FileExistsError:
+            pass
+        st = os.lstat(base)
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid() or st.st_mode & 0o077:
+            raise  # someone else's folder under that name: do not use it
+        (base / kind).mkdir(mode=0o700, exist_ok=True)
+        return base / kind
     try:
         path.chmod(0o700)
     except OSError:
         pass
     return path
+
+
+def config_dir() -> Path:
+    return _private_dir(Path.home() / ".config" / "oysterav", "config")
 
 
 def data_dir() -> Path:
-    path = Path.home() / ".local" / "share" / "oysterav"
-    path.mkdir(parents=True, exist_ok=True)
-    try:
-        path.chmod(0o700)
-    except OSError:
-        pass
-    return path
+    return _private_dir(Path.home() / ".local" / "share" / "oysterav", "data")
 
 
 def config_path() -> Path:

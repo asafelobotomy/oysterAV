@@ -65,7 +65,8 @@ def build_services_group(
 
     switches: dict[str, Adw.SwitchRow] = {}
     status_rows: dict[str, Adw.ActionRow] = {}
-    for name in SERVICE_NAMES:
+    # Tamper protection first: it is what keeps the rest on.
+    for name in sorted(SERVICE_NAMES, key=lambda n: n != "protection"):
         title = _SERVICE_TITLES.get(name, name)
         if name == "clamonacc":
             # Enable/disable lives under Real-time (single control plane).
@@ -97,7 +98,7 @@ def build_services_group(
             return "Needs the admin helper. Use Install above."
         if name == "protection":
             note = str((info.get("details") or {}).get("note") or "Off")
-            return f"{note}. Keeps the scanners on and the settings locked; asks for a password."
+            return f"{note}. Keeps the scanners on and the protection settings locked."
         running = bool(info.get("running"))
         enabled = bool(info.get("enabled"))
         base = "Running" if running else "Stopped"

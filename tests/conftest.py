@@ -65,4 +65,8 @@ def system_root(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Mo
     monkeypatch.setattr(system_paths, "TAMPER_LOG", state / "tamper.jsonl")
     monkeypatch.setattr(system_paths, "POLICY_FILE", root / "etc" / "policy.toml")
     monkeypatch.setattr(system_paths, "SYSTEMD_DIR", root / "systemd")
+    # A machine with oysterAV installed has the guard's units: tests must not see them.
+    from oyst_core import protection
+
+    monkeypatch.setattr(protection, "_UNIT_DIRS", ())
     return root

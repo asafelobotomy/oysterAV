@@ -138,7 +138,7 @@ def write_restored(
                 q._write_all(dest_fd, chunk)
             if hasher.hexdigest() != sha256:
                 raise ValueError("vault file changed during restore")
-            apply_restored_metadata(dest_fd, meta)
+            apply_restored_metadata(dest_fd, meta or {})
             os.fsync(dest_fd)
         except BaseException:
             with contextlib.suppress(OSError):

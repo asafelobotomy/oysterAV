@@ -72,8 +72,8 @@ def quarantine_refuse_reason(path: str) -> str | None:
 _ROOT_TAKE_PREFIXES = (
     "/home/",
     "/root/",
-    "/tmp/",
-    "/var/tmp/",
+    "/tmp/",  # nosec B108 - a path prefix check, not temp file use
+    "/var/tmp/",  # nosec B108
     "/srv/",
     "/opt/",
     "/mnt/",

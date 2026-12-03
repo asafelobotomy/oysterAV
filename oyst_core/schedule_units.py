@@ -14,7 +14,7 @@ from oyst_core.schedule_linger import (
     is_flatpak,
     resolve_oyst_cli_path,
 )
-from oyst_core.schedule_system import system_schedule
+from oyst_core.schedule_system import _user_systemctl_message, system_schedule
 from oyst_core.schedule_time import build_on_calendar as _build_on_calendar
 from oyst_core.schedule_time import describe_schedule
 from oyst_core.schedule_validate import validate_schedule_config
@@ -22,22 +22,6 @@ from oyst_core.schedule_validate import validate_schedule_config
 UNIT_SERVICE = "oyst-scan.service"
 UNIT_TIMER = "oyst-scan.timer"
 LEGACY_PROFILES = ("quick", "full", "integrity", "suite", "custom")
-
-
-def _user_systemctl_message(res: CommandResult) -> str:
-    detail = (res.stderr or res.stdout or "systemctl --user failed").strip()
-    lowered = detail.lower()
-    if (
-        "dbus_session_bus_address" in lowered
-        or "xdg_runtime_dir" in lowered
-        or "user scope bus" in lowered
-    ):
-        return (
-            "Could not reach your user systemd session (missing session bus). "
-            "Sign in to a desktop session and retry, or run: "
-            f"systemctl --user daemon-reload && systemctl --user enable --now {UNIT_TIMER}"
-        )
-    return detail
 
 
 def _run_user_systemctl(args: list[str]) -> CommandResult:

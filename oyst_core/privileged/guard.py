@@ -206,7 +206,7 @@ def enforce(policy: Policy, *, apply: bool = False) -> tuple[list[str], list[str
     realtime = policy.locked.get("clamonacc.enabled")
     if not policy.on:
         if apply and units["clamonacc"]:
-            _sc("disable", "--now", units["clamonacc"])
+            _stop(units["clamonacc"])
         return fixed, problems
     keep_running(units["freshclam"], fixed, problems, quiet=apply)
     if realtime is True:
@@ -217,8 +217,13 @@ def enforce(policy: Policy, *, apply: bool = False) -> tuple[list[str], list[str
         if not units["clamonacc"]:
             problems.append("real-time protection is on in the policy but is not set up")
     elif realtime is False and apply and units["clamonacc"]:
-        _sc("disable", "--now", units["clamonacc"])
+        _stop(units["clamonacc"])
     return fixed, problems
+
+
+def _stop(unit: str) -> None:
+    _sc("disable", "--now", unit)
+    _sc("reset-failed", unit)  # clamonacc's unit stops with SIGKILL, which reads as a failure
 
 
 def altered_files() -> list[str]:

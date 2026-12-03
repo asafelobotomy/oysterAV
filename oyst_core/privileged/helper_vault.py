@@ -90,6 +90,7 @@ def _add(store: SystemVaultStore, args: list[str]) -> dict[str, Any]:
         except (OSError, ValueError):
             store.delete(int(taken["id"]), reason="original could not be removed")
             raise
+        record("vault.realtime", f"Real-time protection quarantined {original} ({threat})")
     entry = store.get(int(taken["id"]))
     return {**taken, "entry": entry.model_dump(mode="json") if entry else None}
 
