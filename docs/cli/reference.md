@@ -174,6 +174,34 @@ Turning IPv6 filtering on reloads UFW and adds each saved rule again so it gets 
 twin. `ssh-limit` turns `allow 22/tcp` into `limit 22/tcp` before removing other
 unlimited SSH allows, so SSH is never closed in between.
 
+### Privacy fixes and the VPN kill switch
+
+```bash
+oyst-cli hardening set dns-quad9 --confirm --json     # or dns-mullvad, dns-cloudflare
+oyst-cli hardening set dns-network --confirm --json   # back to the network's DNS
+oyst-cli hardening set webrtc-on --confirm --json     # webrtc-off removes it
+oyst-cli hardening set vpn-protect --confirm --json   # vpn-unprotect puts defaults back
+oyst-cli hardening set killswitch-on --confirm --json # killswitch-off removes it
+```
+
+- Private DNS (`oyst_core/private_dns.py`): `/etc/systemd/resolved.conf.d/90-oysterav-dns.conf`
+  with the provider's servers, `DNSOverTLS=yes` (strict), `Domains=~.` and `LLMNR=no`.
+- Browser WebRTC policy (`oyst_core/webrtc_policy.py`): Firefox `policies.json` prefs
+  `media.peerconnection.ice.default_address_only` and `.no_host` (merged; undo removes only
+  these), and `oysterav-webrtc.json` (`WebRtcIPHandling: default_public_interface_only`) in
+  the Chromium, Chrome and Brave managed policy folders that exist.
+- VPN profiles (`oyst_core/vpn_protect.py`): each NetworkManager `vpn`/`wireguard` profile
+  gets `dns-priority -1` and, on NetworkManager 1.48.16 / 1.50.2 / 1.51.6 or later, route
+  table 75 with rule `priority 32000 from all table 75` (TunnelVision). Active VPNs reconnect.
+- Kill switch (`oyst_core/killswitch.py`): nftables table `inet oysterav_killswitch` lets out
+  only loopback, VPN interfaces, the VPN servers, DHCP, IPv6 neighbour discovery, DNS and the
+  local network. Servers come from `wg show`, NetworkManager profiles (host names resolved
+  when it is turned on) and host routes around a VPN, so connect the VPN before turning it
+  on. Files: `/etc/oysterav/killswitch.nft`, `oysterav-killswitch.service` (loads it before
+  the network at boot) and NetworkManager dispatcher `90-oysterav-killswitch` (runs
+  `oyst-helper net-fix killswitch-refresh` when a VPN comes up). `status leaks --json`
+  reports `killswitch`.
+
 ## Bootstrap roles
 
 | Goal | Command |
