@@ -1,0 +1,134 @@
+"""Files the owner restored and asked oysterAV to stop flagging.
+
+Kept by SHA-256 in the vault database, so it follows the exact file whatever
+it is called or wherever it is moved, and stops applying the moment the file
+changes by a byte. It works for every engine (clamscan, clamd, real-time
+protection, maldet) because the match happens on oysterAV's side, after the
+engine reports.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import sqlite3
+import stat
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from oyst_core.audit import SecurityAudit
+from oyst_core.config import load_config
+from oyst_core.models import Finding
+
+MAX_HASH_BYTES = 2 * 1024 * 1024 * 1024
+_SHA_LEN = 64
+
+
+def _db_path() -> Path:
+    return load_config().vault_path().expanduser() / "vault.db"
+
+
+def _connect() -> sqlite3.Connection | None:
+    path = _db_path()
+    if not path.is_file():
+        return None
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS allowed ("
+        " sha256 TEXT PRIMARY KEY, name TEXT NOT NULL, threat_name TEXT, added_at TEXT NOT NULL)"
+    )
+    return conn
+
+
+def _valid_sha(sha256: str) -> bool:
+    return len(sha256) == _SHA_LEN and all(c in "0123456789abcdef" for c in sha256)
+
+
+def allow(sha256: str, name: str, threat_name: str = "") -> None:
+    if not _valid_sha(sha256):
+        raise ValueError("not a SHA-256")
+    conn = _connect()
+    if conn is None:
+        raise RuntimeError("quarantine vault not initialised")
+    with conn:
+        conn.execute(
+            "INSERT OR REPLACE INTO allowed (sha256, name, threat_name, added_at)"
+            " VALUES (?, ?, ?, ?)",
+            (sha256, name[:255], threat_name[:200], datetime.now().isoformat()),
+        )
+    conn.close()
+    SecurityAudit().log("quarantine.allow", sha256, success=True, data={"name": name[:255]})
+
+
+def forget(sha256: str) -> bool:
+    conn = _connect()
+    if conn is None:
+        return False
+    with conn:
+        removed = conn.execute("DELETE FROM allowed WHERE sha256 = ?", (sha256,)).rowcount > 0
+    conn.close()
+    if removed:
+        SecurityAudit().log("quarantine.forget", sha256, success=True)
+    return removed
+
+
+def list_allowed() -> list[dict[str, Any]]:
+    conn = _connect()
+    if conn is None:
+        return []
+    try:
+        rows = conn.execute(
+            "SELECT sha256, name, threat_name, added_at FROM allowed ORDER BY added_at DESC"
+        ).fetchall()
+    finally:
+        conn.close()
+    return [
+        {"sha256": r[0], "name": r[1], "threat_name": r[2] or "", "added_at": r[3]} for r in rows
+    ]
+
+
+def _file_sha256(path: str) -> str | None:
+    """SHA-256 of a regular file, never through a symlink; None when it can't be read."""
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+    except OSError:
+        return None
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode) or st.st_size > MAX_HASH_BYTES:
+            return None
+        hasher = hashlib.sha256()
+        while chunk := os.read(fd, 1 << 20):
+            hasher.update(chunk)
+        return hasher.hexdigest()
+    except OSError:
+        return None
+    finally:
+        os.close(fd)
+
+
+def is_allowed(path: str, known: set[str] | None = None) -> bool:
+    hashes = known if known is not None else {row["sha256"] for row in list_allowed()}
+    if not hashes:
+        return False
+    return _file_sha256(path) in hashes
+
+
+def drop_allowed(findings: list[Finding], packs: frozenset[str]) -> list[Finding]:
+    """Findings without the files the owner said to stop flagging."""
+    hashes = {row["sha256"] for row in list_allowed()}
+    if not hashes:
+        return findings
+    kept: list[Finding] = []
+    for finding in findings:
+        if finding.pack in packs and finding.path and is_allowed(finding.path, hashes):
+            SecurityAudit().log(
+                "quarantine.allowed.skip",
+                finding.path,
+                success=True,
+                data={"threat": finding.threat_name, "pack": finding.pack},
+            )
+            continue
+        kept.append(finding)
+    return kept

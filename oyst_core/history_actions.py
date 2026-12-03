@@ -43,7 +43,11 @@ def quarantine_and_patch(
     pack: str = "",
     message: str = "",
 ) -> dict[str, Any]:
-    entry = QuarantineVault().add(path, threat_name)
+    from oyst_core.quarantine_meta import found_context
+
+    entry = QuarantineVault().add(
+        path, threat_name, context=found_context(pack, job_id or "", "scan" if job_id else "you")
+    )
     payload: dict[str, Any] = entry.model_dump(mode="json")
     payload["ok"] = True
     if job_id:

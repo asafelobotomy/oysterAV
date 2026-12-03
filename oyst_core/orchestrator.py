@@ -10,7 +10,7 @@ from typing import Any
 
 from oyst_core.config import load_config
 from oyst_core.events import EventLog
-from oyst_core.finding_status import scan_is_clean
+from oyst_core.finding_status import MALWARE_PACKS, scan_is_clean
 from oyst_core.models import (
     AUDIT_ONLY_PACKS,
     PROFILE_AUDIT_PACKS,
@@ -28,6 +28,7 @@ from oyst_core.orchestrator_helpers import OrchestratorHelpersMixin
 from oyst_core.orchestrator_scan_concert import run_privileged_scan_concert
 from oyst_core.privilege.plan import LOCAL_SCAN_PACKS, PRIVILEGED_SCAN_PACKS
 from oyst_core.privilege.recipes import split_scan_packs
+from oyst_core.quarantine_allow import drop_allowed
 from oyst_core.registry import get_registry
 
 
@@ -230,6 +231,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                     on_progress=on_progress,
                 )
 
+            result.findings = drop_allowed(result.findings, MALWARE_PACKS)
             if quarantine or load_config().quarantine.auto:
                 self._quarantine_findings(result)
 

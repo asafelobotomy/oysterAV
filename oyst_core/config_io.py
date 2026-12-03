@@ -168,6 +168,8 @@ def save_config(config: OysterConfig) -> None:
     lines.append("[quarantine]")
     lines.append(f"auto = {'true' if config.quarantine.auto else 'false'}")
     lines.append(f"secure_wipe = {'true' if config.quarantine.secure_wipe else 'false'}")
+    lines.append(f"keep_days = {int(config.quarantine.keep_days)}")
+    lines.append(f"max_mb = {int(config.quarantine.max_mb)}")
     if config.quarantine.vault_dir:
         lines.append(f"vault_dir = {_toml_str(config.quarantine.vault_dir)}")
     lines.append("")

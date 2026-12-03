@@ -17,7 +17,7 @@ class _Vault:
     def __init__(self, exc: Exception) -> None:
         self._exc = exc
 
-    def restore(self, _entry_id: int) -> Any:
+    def restore(self, _entry_id: int, **_options: Any) -> Any:
         raise self._exc
 
     def delete(self, _entry_id: int) -> None:
@@ -132,3 +132,34 @@ def test_cli_ufw_delete_passes_from_and_refuses_outbound(monkeypatch: pytest.Mon
     assert result.exit_code == ExitCode.ERROR
     assert json.loads(result.output)["ok"] is False
     assert calls == []
+
+
+def test_restore_still_detected_stays_in_quarantine(monkeypatch: pytest.MonkeyPatch) -> None:
+    from oyst_core.quarantine import StillDetectedError
+
+    calls: list[dict[str, Any]] = []
+
+    class _Flagged:
+        def restore(self, _entry_id: int, **options: Any) -> Any:
+            calls.append(options)
+            if not options.get("allow_detected"):
+                raise StillDetectedError("Eicar-Signature")
+            return "/home/u/f"
+
+    monkeypatch.setattr("oyst_cli.commands.quarantine.QuarantineVault", _Flagged)
+    refused = CliRunner().invoke(cli, ["quarantine", "restore", "3", "--confirm", "--json"])
+    assert refused.exit_code == int(ExitCode.ERROR)
+    doc = json.loads(refused.output)
+    assert doc["still_detected"] is True and doc["threat"] == "Eicar-Signature"
+    assert "stays in quarantine" in doc["error"]
+    forced = CliRunner().invoke(
+        cli,
+        ["quarantine", "restore", "3", "--to", "/tmp", "--even-if-detected", "--confirm", "--json"],
+    )
+    assert forced.exit_code == 0 and json.loads(forced.output)["dest"] == "/home/u/f"
+    assert calls[0]["rescan"] is True and calls[1] == {
+        "to_dir": "/tmp",
+        "rescan": True,
+        "allow_detected": True,
+        "stop_flagging": False,
+    }

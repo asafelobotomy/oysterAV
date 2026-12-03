@@ -10,6 +10,7 @@ license=('GPL-3.0-or-later')
 depends=(
   'python'
   'python-click'
+  'python-cryptography'
   'python-pydantic'
   'python-defusedxml'
   'python-gobject'

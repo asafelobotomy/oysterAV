@@ -50,6 +50,13 @@ function baseName(path) {
     return parts[parts.length - 1] || String(path);
 }
 
+/// "Encrypted · deleted for good on 2027-03-03": how an entry is kept and for how long.
+function keptText(e) {
+    var how = e.sealed === false ? "Unchanged copy from an older oysterAV" : "Encrypted, cannot run";
+    var until = /^\d{4}-\d{2}-\d{2}/.test(String(e.expires_at || "")) ? String(e.expires_at).slice(0, 10) : "";
+    return how + (until ? " · deleted for good on " + until : " · kept until you delete it");
+}
+
 function parseQuarantine(result) {
     var env = envelope(result);
     if (!env.ok || !Array.isArray(env.output))
@@ -60,7 +67,8 @@ function parseQuarantine(result) {
             name: clip(baseName(e.original_path || "")),
             path: clip(e.original_path || ""),
             threat: clip(e.threat_name || "unknown threat"),
-            when: stamp(e.quarantined_at)
+            when: stamp(e.quarantined_at),
+            kept: keptText(e)
         };
     }).filter(function (r) { return r.id !== "0"; });
     return { ok: true, problem: "", rows: rows };

@@ -11,7 +11,7 @@ from oyst_cli.options import json_option
 from oyst_cli.output import emit
 from oyst_core.models import ExitCode
 from oyst_core.plan import change, plan_doc, refused
-from oyst_core.quarantine import QuarantineVault
+from oyst_core.quarantine import QuarantineVault, StillDetectedError
 
 
 def _vault_size(entry: object) -> int | None:
@@ -81,13 +81,28 @@ def show_cmd(entry_id: int, json_mode: bool) -> None:
 Examples:
   oyst-cli quarantine restore 1 --dry-run --json
   oyst-cli quarantine restore 1 --confirm --json
+  oyst-cli quarantine restore 1 --to ~/Checked --confirm
+
+The file is checked against today's signatures first and stays in quarantine
+while it is still detected. It comes back without permission to run.
 """,
 )
 @click.argument("entry_id", type=int)
+@click.option("--to", "to_dir", default="", help="Restore into this folder instead")
+@click.option("--even-if-detected", is_flag=True, help="Restore although it is still detected")
+@click.option("--stop-flagging", is_flag=True, help="Restore and never report this file again")
 @click.option("--confirm", is_flag=True)
 @click.option("--dry-run", is_flag=True)
 @json_option
-def restore_cmd(entry_id: int, confirm: bool, dry_run: bool, json_mode: bool) -> None:
+def restore_cmd(
+    entry_id: int,
+    to_dir: str,
+    even_if_detected: bool,
+    stop_flagging: bool,
+    confirm: bool,
+    dry_run: bool,
+    json_mode: bool,
+) -> None:
     require_confirm(
         confirm,
         dry_run=dry_run,
@@ -99,17 +114,18 @@ def restore_cmd(entry_id: int, confirm: bool, dry_run: bool, json_mode: bool) ->
             _fail(entry_id, f"entry {entry_id} not found", json_mode=json_mode)
             return
         name, where = _where(entry)
+        dest_text = str(Path(to_dir).expanduser() / name) if to_dir else entry.original_path
         payload = {
             "ok": True,
             "dry_run": True,
             "entry_id": entry_id,
-            "dest": entry.original_path,
+            "dest": dest_text,
             **plan_doc(
                 f"Restore {name}",
                 [
                     change(
                         name,
-                        group="Back to where it was found",
+                        group="Into another folder" if to_dir else "Back to where it was found",
                         detail=where,
                         size=_vault_size(entry),
                     )
@@ -119,10 +135,31 @@ def restore_cmd(entry_id: int, confirm: bool, dry_run: bool, json_mode: bool) ->
         if json_mode:
             emit(payload, json_mode=True)
         else:
-            click.echo(f"Would restore entry {entry_id} to {entry.original_path}")
+            click.echo(f"Would restore entry {entry_id} to {dest_text}")
         return
     try:
-        dest = QuarantineVault().restore(entry_id)
+        dest = QuarantineVault().restore(
+            entry_id,
+            to_dir=to_dir or None,
+            rescan=True,
+            allow_detected=even_if_detected,
+            stop_flagging=stop_flagging,
+        )
+    except StillDetectedError as exc:
+        if json_mode:
+            emit(
+                {
+                    "ok": False,
+                    "entry_id": entry_id,
+                    "still_detected": True,
+                    "threat": exc.threat,
+                    "error": f"Still detected as {exc.threat}. It stays in quarantine.",
+                },
+                json_mode=True,
+            )
+        else:
+            click.echo(f"Error: {exc} (--stop-flagging restores it and stops reports)", err=True)
+        raise SystemExit(int(ExitCode.ERROR)) from exc
     except _VAULT_ERRORS as exc:
         _fail(entry_id, exc, json_mode=json_mode)
         return
@@ -245,6 +282,18 @@ def add_cmd(
     else:
         click.echo(
             f"Quarantined id={payload.get('id')} sha256={str(payload.get('sha256', ''))[:16]}..."
+        )
+
+
+@quarantine_group.command("purge")
+@json_option
+def purge_cmd(json_mode: bool) -> None:
+    """Delete entries past the keep time or over the size limit."""
+    payload = QuarantineVault().purge()
+    emit(payload, json_mode=json_mode)
+    if not json_mode:
+        click.echo(
+            f"Expired: {len(payload['expired'])}  Over the limit: {len(payload['over_cap'])}"
         )
 
 

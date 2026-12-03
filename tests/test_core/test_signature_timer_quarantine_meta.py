@@ -136,7 +136,7 @@ def _vault(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> QuarantineVault:
 
 @pytest.mark.parametrize(
     ("original", "restored"),
-    [(0o755, 0o755), (0o4755, 0o755), (0o666, 0o644), (0o444, 0o644), (0o600, 0o600)],
+    [(0o755, 0o644), (0o4755, 0o644), (0o666, 0o644), (0o444, 0o644), (0o600, 0o600)],
 )
 def test_restore_keeps_masked_original_mode(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, original: int, restored: int

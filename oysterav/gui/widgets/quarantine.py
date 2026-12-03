@@ -13,6 +13,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
 from oyst_core.client import OystClient
+from oysterav.gui.finding_present import expires_text, stored_text
 from oysterav.gui.rpc_actions import request_quarantine_add
 from oysterav.gui.widgets.common import (
     clear_list_box,
@@ -99,7 +100,9 @@ class QuarantinePage:
             ("threat", "Threat"),
             ("hash", "SHA-256"),
             ("vault", "Vault path"),
+            ("stored", "How it is kept"),
             ("time", "Quarantined"),
+            ("expires", "Deleted for good"),
         ):
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             heading = make_section_heading(title)
@@ -196,6 +199,8 @@ class QuarantinePage:
         self._detail_labels["hash"].set_text(f"{sha[:16]}…{sha[-8:]}" if len(sha) > 24 else sha)
         self._detail_labels["vault"].set_text(str(entry.get("vault_path", "")))
         self._detail_labels["time"].set_text(format_relative_time(entry.get("quarantined_at")))
+        self._detail_labels["stored"].set_text(stored_text(entry))
+        self._detail_labels["expires"].set_text(expires_text(entry))
         self.restore_btn.set_sensitive(True)
         self.delete_btn.set_sensitive(True)
 
@@ -220,7 +225,7 @@ class QuarantinePage:
         dialog.add_response("confirm", confirm_label)
         dialog.set_default_response("cancel")
         dialog.set_close_response("cancel")
-        if confirm_label.lower() == "delete":
+        if confirm_label.lower() in ("delete", "restore and stop flagging"):
             dialog.set_response_appearance("confirm", Adw.ResponseAppearance.DESTRUCTIVE)
         else:
             dialog.set_response_appearance("confirm", Adw.ResponseAppearance.SUGGESTED)
@@ -272,16 +277,39 @@ class QuarantinePage:
         path = str(entry.get("original_path", ""))
         entry_id = self._selected_id
 
-        def do_restore() -> None:
+        def restore_anyway() -> None:
             run_in_thread(
-                lambda: self.client.quarantine_restore(entry_id),
+                lambda: self.client.quarantine_restore(entry_id, stop_flagging=True),
                 lambda dest: self._after_action(f"Restored to {dest}"),
                 lambda msg: self._after_action(f"Restore failed: {msg}", error=True),
             )
 
+        def failed(msg: str) -> bool:
+            if "still detected" not in msg.lower():
+                return self._after_action(f"Restore failed: {msg}", error=True)
+            self._set_status("Still detected. The file stays in quarantine.")
+            self._confirm(
+                "Still detected",
+                f"{msg[:1].upper()}{msg[1:]}.\n\nRestoring it puts a file oysterAV "
+                "still thinks is harmful back on your disk, and no scan will "
+                "report this exact file again.",
+                "Restore and stop flagging",
+                restore_anyway,
+            )
+            return False
+
+        def do_restore() -> None:
+            self._set_status("Checking the file with today's signatures…")
+            run_in_thread(
+                lambda: self.client.quarantine_restore(entry_id),
+                lambda dest: self._after_action(f"Restored to {dest}"),
+                failed,
+            )
+
         self._confirm(
             "Restore file?",
-            f"Put {path} back where it was? Only do this if you are sure it is safe.",
+            f"Put {path} back where it was? It is checked with today's signatures first, "
+            "and comes back without permission to run.",
             "Restore",
             do_restore,
         )

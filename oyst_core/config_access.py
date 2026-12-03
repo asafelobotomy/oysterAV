@@ -122,6 +122,14 @@ def set_config_value(key: str, value: str, *, dry_run: bool = False) -> str | No
         cfg.quarantine.auto = _parse_bool(value)
     elif key == "quarantine.secure_wipe":
         cfg.quarantine.secure_wipe = _parse_bool(value)
+    elif key in ("quarantine.keep_days", "quarantine.max_mb"):
+        try:
+            number = int(value)
+        except ValueError as exc:
+            raise KeyError(f"{key} must be a whole number") from exc
+        if number < 0:
+            raise KeyError(f"{key} must be 0 or more")
+        setattr(cfg.quarantine, key.split(".", 1)[1], number)
     elif key == "scan.profile":
         cfg.scan.profile = value
     elif key == "scan.backend":

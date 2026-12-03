@@ -15,6 +15,7 @@ from oyst_core.models import Finding, FindingSeverity, ScanResult
 from oyst_core.packs.clamd_onaccess import probe_onaccess_prevention
 from oyst_core.quarantine import QuarantineVault
 from oyst_core.quarantine_guards import quarantine_refuse_reason
+from oyst_core.quarantine_meta import found_context
 
 if TYPE_CHECKING:
     from oyst_core.events import EventLog
@@ -168,7 +169,11 @@ class OrchestratorHelpersMixin:
                     )
                     continue
                 try:
-                    vault.add(finding.path, finding.threat_name)
+                    vault.add(
+                        finding.path,
+                        finding.threat_name,
+                        context=found_context(finding.pack, result.job_id, "scan"),
+                    )
                     finding.quarantined = True
                 except (OSError, FileNotFoundError, ValueError, RuntimeError):
                     pass

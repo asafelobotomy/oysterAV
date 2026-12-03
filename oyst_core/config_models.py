@@ -47,6 +47,10 @@ class QuarantineConfig(BaseModel):
     vault_dir: str = ""
     # Best-effort overwrite before unlink; SSDs may retain blocks until reclaim.
     secure_wipe: bool = False
+    # Entries older than this are deleted for good (0: keep until deleted by hand).
+    keep_days: int = Field(default=90, ge=0, le=3650)
+    # Oldest entries go once the vault is larger than this (0: no limit).
+    max_mb: int = Field(default=2048, ge=0, le=1048576)
 
 
 class ClamonaccConfig(BaseModel):

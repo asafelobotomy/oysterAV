@@ -244,7 +244,8 @@ test("parseHistory", () => {
 
 test("parseQuarantine and parseVerify", () => {
   const q = plain(logic.parseQuarantine(ok(fixture("quarantine.json"))));
-  assert.deepEqual(q.rows, [{ id: "1", name: "bad.exe", path: "/home/user/Downloads/bad.exe", threat: "Win.Test.EICAR_HDB-1", when: "2026-11-16 09:30" }]);
+  assert.deepEqual(q.rows, [{ id: "1", name: "bad.exe", path: "/home/user/Downloads/bad.exe", threat: "Win.Test.EICAR_HDB-1", when: "2026-11-16 09:30", kept: "Encrypted, cannot run · deleted for good on 2027-02-14" }]);
+  assert.equal(logic.parseQuarantine(ok([{ id: 2, original_path: "/x", sealed: false }])).rows[0].kept, "Unchanged copy from an older oysterAV · kept until you delete it");
   assert.equal(logic.parseQuarantine(ok([{ id: 0, original_path: "/x" }])).rows.length, 0, "an entry without a usable id can't be named, so it isn't offered");
   assert.equal(logic.parseQuarantine({ error: "boom" }).ok, false);
   const v = plain(logic.parseVerify(ok(fixture("quarantine-verify.json"))));
