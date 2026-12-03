@@ -124,6 +124,7 @@ def found_context(pack: str = "", job_id: str = "", found_by: str = "") -> dict[
     """What found a file, for its quarantine record: pack, scan job, engine version."""
     name = pack or "clamav"
     context = {"pack": name, "job_id": job_id, "found_by": found_by or name}
-    if name in ("clamav", "clamonacc"):
+    # A file you picked by hand was not found by an engine.
+    if name in ("clamav", "clamonacc") and context["found_by"] != "you":
         context["engine"] = _clamav_engine()
     return context
