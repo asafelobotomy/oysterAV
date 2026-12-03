@@ -20,6 +20,7 @@ from oysterav.gui.rpc_actions import (
     request_services_set,
 )
 from oysterav.gui.rpc_actions_shield import (
+    request_firewall_checkup,
     request_fail2ban_banned,
     request_fail2ban_jail_disable,
     request_fail2ban_jail_enable,
@@ -34,7 +35,7 @@ from oysterav.gui.widgets.common import (
     run_in_thread,
     show_command_dialog,
 )
-from oysterav.gui.widgets import shield_fail2ban_ui, shield_firewall_ui
+from oysterav.gui.widgets import shield_checkup_ui, shield_fail2ban_ui, shield_firewall_ui
 
 
 class ShieldPage:
@@ -58,6 +59,9 @@ class ShieldPage:
         self._rules_empty_row: Adw.ActionRow | None = None
         self._fw_action_btns: dict[str, Gtk.Button] = {}
         self._choose_fw_btn: Gtk.Button | None = None
+        self._checkup_rows: list[Adw.ActionRow] = []
+        self._checkup_buttons: dict[str, Gtk.Button] = {}
+        self._blocked_row: Adw.ActionRow
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         root.set_margin_top(12)
@@ -74,6 +78,8 @@ class ShieldPage:
         )
         self._posture.add(self.fw_managed_row)
         root.append(self._posture)
+        self._checkup_group = shield_checkup_ui.build_checkup_group(self)
+        root.append(self._checkup_group)
 
         (
             self._rules_box,
@@ -153,6 +159,7 @@ class ShieldPage:
                 "rules": request_firewall_rules(self.client),
                 "f2b": request_fail2ban_status(self.client),
                 "services": self.client.services_status(),
+                "checkup": request_firewall_checkup(self.client),
             }
 
         def done(data: dict[str, Any]) -> bool:
@@ -188,6 +195,8 @@ class ShieldPage:
                 fallback_text=str(rules.get("rules") or ""),
                 backend=active,
             )
+            checkup = data.get("checkup")
+            shield_checkup_ui.update_checkup(self, checkup if isinstance(checkup, dict) else {})
             editable = active in {"ufw", "firewalld"} and not conflict
             self._rules_box.set_sensitive(editable)
 

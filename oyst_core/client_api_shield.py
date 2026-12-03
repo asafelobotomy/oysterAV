@@ -60,6 +60,12 @@ class OystClientShieldApi:
     def firewall_recommend(self) -> dict[str, Any]:
         return self._as_dict("firewall.recommend")
 
+    def firewall_checkup(self) -> dict[str, Any]:
+        return self._as_dict("firewall.checkup")
+
+    def firewall_net_fix(self, fix: str, *, dry_run: bool = False) -> dict[str, Any]:
+        return self._as_dict("firewall.net_fix", {"fix": fix, "dry_run": dry_run})
+
     def firewall_rules(self, *, verbose: bool = True) -> dict[str, Any]:
         return self._as_dict("firewall.rules", {"verbose": verbose})
 

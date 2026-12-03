@@ -191,6 +191,11 @@ def test_firewall_fixture_matches_overview(tmp_path: Path, monkeypatch: pytest.M
     (tmp_path / "ufw").write_text(DEFAULTS)
     monkeypatch.setattr(fv, "_UFW_RULES", (tmp_path / "user.rules", tmp_path / "user6.rules"))
     monkeypatch.setattr(fv, "_UFW_DEFAULTS", tmp_path / "ufw")
+    (tmp_path / "etc/default").mkdir(parents=True)
+    (tmp_path / "etc/ufw").mkdir(parents=True)
+    (tmp_path / "etc/default/ufw").write_text(DEFAULTS)
+    (tmp_path / "etc/ufw/ufw.conf").write_text("ENABLED=yes\nLOGLEVEL=low\n")
+    monkeypatch.setattr(fv, "CHECK_ROOT", tmp_path)
     monkeypatch.setattr(
         fv.FirewallPack,
         "detect",

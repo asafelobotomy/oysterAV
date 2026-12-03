@@ -105,7 +105,7 @@ def power(state: str, *, dry_run: bool = False) -> dict[str, Any]:
     """Turn the firewall on (UFW or firewalld, whichever is set up) or off."""
     from oyst_core.packs.firewall_ensure import ensure_firewall_enabled, set_managed_enabled
 
-    view = firewall_overview()
+    view = firewall_overview(checks=False)
     name = NAMES.get(view["backend"], "the firewall")
     want_on = state == "on"
     if view["conflict"]:
@@ -152,7 +152,7 @@ def use(backend: str, *, dry_run: bool = False) -> dict[str, Any]:
     """Make UFW or firewalld the firewall (stops the other one)."""
     from oyst_core.packs.firewall_select import select_managed_backend
 
-    view = firewall_overview()
+    view = firewall_overview(checks=False)
     if backend not in NAMES:
         problem = "Choose UFW or firewalld."
     elif view["on"] and view["active"] == backend and not view["conflict"]:
@@ -186,7 +186,7 @@ def policy(direction: str, choice: str, *, dry_run: bool = False) -> dict[str, A
     """Set UFW's default for incoming, outgoing or routed connections."""
     from oyst_core.packs.firewall_ops import FirewallOps
 
-    view = firewall_overview()
+    view = firewall_overview(checks=False)
     now = view["defaults"].get(direction, "")
     problem = _ufw_ready(view)
     if not problem and now == choice:
@@ -225,7 +225,7 @@ def rule_add(
     action: str, port: str, proto: str, source: str, *, dry_run: bool = False
 ) -> dict[str, Any]:
     """Add one UFW rule for incoming connections."""
-    view = firewall_overview()
+    view = firewall_overview(checks=False)
     try:
         rule = _rule(action, port, proto, source)
     except ValueError as exc:
@@ -274,7 +274,7 @@ def rule_remove(
     action: str, port: str, proto: str, source: str, *, dry_run: bool = False
 ) -> dict[str, Any]:
     """Remove one UFW rule (both its IPv4 and IPv6 halves)."""
-    view = firewall_overview()
+    view = firewall_overview(checks=False)
     try:
         rule = _rule(action, port, proto, source)
     except ValueError as exc:
@@ -298,7 +298,7 @@ def rule_remove(
 
 def rule_change(old: list[str], new: list[str], *, dry_run: bool = False) -> dict[str, Any]:
     """Replace one UFW rule with another: the new one is added first, then the old one removed."""
-    view = firewall_overview()
+    view = firewall_overview(checks=False)
     try:
         before = _rule(*old)
         after = _rule(*new)
@@ -335,7 +335,7 @@ def zone_open(
     """firewalld: open or close a port (``8080/tcp``) or a service (``ssh``) in one zone."""
     from oyst_core.packs.firewall_ops import FirewallOps
 
-    view = firewall_overview()
+    view = firewall_overview(checks=False)
     try:
         zone_name = validate_zone(zone)
         item = validate_port_spec(value) if kind == "port" else validate_service_name(value)

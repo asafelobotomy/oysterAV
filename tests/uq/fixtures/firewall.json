@@ -67,5 +67,68 @@
   ],
   "rules_readable": true,
   "zones": [],
-  "version": "0.36.2"
+  "version": "0.36.2",
+  "checks": [
+    {
+      "id": "fw:ipv6",
+      "group": "Firewall",
+      "title": "IPv6 filtered",
+      "state": "ok",
+      "detail": "UFW applies its rules to IPv6 too.",
+      "fix": "",
+      "action": ""
+    },
+    {
+      "id": "fw:incoming",
+      "group": "Firewall",
+      "title": "Incoming blocked",
+      "state": "ok",
+      "detail": "Connections nobody asked for are refused unless a rule allows them.",
+      "fix": "",
+      "action": ""
+    },
+    {
+      "id": "fw:routed",
+      "group": "Firewall",
+      "title": "Forwarding blocked",
+      "state": "ok",
+      "detail": "This computer passes no traffic between networks unless a rule allows it.",
+      "fix": "",
+      "action": ""
+    },
+    {
+      "id": "fw:logging",
+      "group": "Firewall",
+      "title": "Blocked connections logged",
+      "state": "ok",
+      "detail": "Blocked attempts go to the system log (level low).",
+      "fix": "",
+      "action": ""
+    },
+    {
+      "id": "fw:open",
+      "group": "Firewall",
+      "title": "Open to everyone",
+      "state": "info",
+      "detail": "Anyone who can reach this computer can connect to 22/tcp, 1714:1764/udp, 80/tcp.",
+      "fix": "Change a rule's source to your home network (for example 192.168.1.0/24) if only it needs them.",
+      "action": ""
+    },
+    {
+      "id": "leak:vpn",
+      "group": "VPN leaks",
+      "title": "VPN",
+      "state": "info",
+      "detail": "No VPN carries your traffic right now. These checks run while one does.",
+      "fix": "",
+      "action": ""
+    }
+  ],
+  "blocked": {
+    "readable": false,
+    "count": 0,
+    "top_ports": [],
+    "top_sources": [],
+    "recent": []
+  }
 }

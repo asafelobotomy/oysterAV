@@ -68,6 +68,8 @@ RPC_TO_CLI: dict[str, list[str]] = {
     "firewall.set_enabled": ["firewall", "ensure-enable", "--help"],
     "firewall.select": ["firewall", "select", "--help"],
     "firewall.recommend": ["firewall", "recommend", "--help"],
+    "firewall.checkup": ["firewall", "overview", "--json"],
+    "firewall.net_fix": ["hardening", "set", "--help"],
     "firewall.rules": ["firewall", "rules", "--help"],
     "firewall.export": ["firewall", "export", "--help"],
     "firewall.ufw_rule": ["firewall", "ufw", "allow", "--help"],

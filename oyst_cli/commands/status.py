@@ -109,6 +109,36 @@ def status_hardening_cmd(json_mode: bool) -> None:
             click.echo(f"      fix: {check['fix']}")
 
 
+@status_group.command(
+    "leaks",
+    epilog="""
+Examples:
+  oyst-cli status leaks --json
+""",
+)
+@json_option
+def status_leaks_cmd(json_mode: bool) -> None:
+    """VPN leak checks (IPv6, DNS, rogue-router routes) while a VPN carries the traffic."""
+    from dataclasses import asdict
+
+    from oyst_core.net_leaks import leak_checks
+    from oyst_core.packs.firewall_view import capture
+
+    checks = [asdict(c) for c in leak_checks(capture)]
+    vpn = next((c for c in checks if c["id"] == "leak:vpn"), None)
+    data = {
+        "ok": True,
+        "vpn": bool(vpn and vpn["state"] == "ok"),
+        "leaks": sum(1 for c in checks if c["state"] == "warn"),
+        "checks": checks,
+    }
+    if json_mode:
+        emit(data, json_mode=True)
+        return
+    for check in checks:
+        click.echo(f"  [{check['state']}] {check['title']}: {check['detail']}")
+
+
 @click.group("history", invoke_without_command=True)
 @click.option("--limit", default=20, type=int)
 @json_option

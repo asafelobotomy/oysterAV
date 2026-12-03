@@ -114,8 +114,50 @@ function parseFirewall(result) {
         rulesReadable: o.rules_readable !== false,
         rules: Array.isArray(o.rules) ? o.rules.slice(0, Logic.MAX_ROWS).filter(Logic.isObject).map(fwRule) : [],
         zones: Array.isArray(o.zones) ? o.zones.slice(0, 64).filter(Logic.isObject).map(fwZone) : [],
+        checks: Array.isArray(o.checks) ? o.checks.slice(0, 40).filter(Logic.isObject).map(fwCheck) : [],
+        blocked: fwBlocked(o.blocked),
         statusText: status
     };
+}
+
+var FW_CHECK_STATES = { ok: "Good", warn: "Weak", info: "Note", unknown: "Can't tell" };
+/// The buttons a check may offer: `hardening set ACTION` (the page's harden-set command).
+var FW_FIXES = { "fw-defaults": "Use safe defaults", "ssh-limit": "Limit SSH" };
+
+/// One check-up row; `fix` is the advice, `action` a button only for the fixes the page knows.
+function fwCheck(c) {
+    var state = FW_CHECK_STATES[c.state] ? c.state : "unknown";
+    var action = FW_FIXES[c.action] ? c.action : "";
+    return {
+        id: _word(c.id, 40),
+        group: Logic.clip(c.group || ""),
+        title: Logic.clip(c.title || ""),
+        state: state,
+        text: FW_CHECK_STATES[state],
+        detail: Logic.clip(c.detail || ""),
+        fix: Logic.clip(c.fix || ""),
+        action: action,
+        actionLabel: action ? FW_FIXES[action] : ""
+    };
+}
+
+/// The distinct fixes the check-up offers, in a stable order (one button each).
+function fwFixes(checks) {
+    return Object.keys(FW_FIXES).filter(function (id) {
+        return checks.some(function (c) { return c.action === id; });
+    });
+}
+
+/// Last day's blocked connections: one line of text, and the busiest ports.
+function fwBlocked(b) {
+    if (!Logic.isObject(b) || b.readable === false)
+        return { readable: false, count: 0, text: "Can't read the system log as you. Members of the wheel group can.", ports: "" };
+    var count = Number(b.count) || 0;
+    var ports = (Array.isArray(b.top_ports) ? b.top_ports : []).filter(Logic.isObject).slice(0, 5).map(function (p) {
+        return _word(p.port, 20) + " (" + (Number(p.count) || 0) + ")";
+    }).join(", ");
+    var text = count === 0 ? "Nothing blocked in the last 24 hours." : Logic.plural(count, "connection", "connections") + " blocked in the last 24 hours.";
+    return { readable: true, count: count, text: text, ports: ports };
 }
 
 /// A blank rule form, or one filled from `rule` (to change it).

@@ -132,13 +132,47 @@ oyst-cli hardening set revert --confirm --json   # remove it (old values return 
 
 `status hardening` reads only `/proc/sys`, `/sys` and `/run`: app confinement
 (AppArmor or SELinux enforcing), Secure Boot, kernel lockdown, CPU flaw
-mitigations, auditd, USBGuard, and 16 kernel settings from the KSPP / distro
+mitigations, auditd, USBGuard, and 24 kernel settings from the KSPP / distro
 hardening guides that don't break a desktop (`oyst_core/hardening.py`). Each check
 is `ok`, `warn`, `info` or `unknown` (unreadable here) with a `detail` and a `fix`.
 `hardening set` goes through `oyst-helper sysctl-harden` (polkit action
 `io.github.asafelobotomy.helper.sysctl-harden`): the helper computes the file
 itself, so the caller can't choose keys or values, and a setting already stricter
 than oysterAV's keeps its value. Revert removes only a file oysterAV wrote.
+A setting the kernel combines with its `default` twin (redirects, `rp_filter`) is
+written for both, so new network interfaces get the safe value too.
+
+## Firewall check-up and VPN leaks
+
+```bash
+oyst-cli status leaks --json                          # VPN leak checks only (uQ's VPN popup)
+oyst-cli hardening set fw-defaults --dry-run --json   # plan for "Use safe defaults"
+oyst-cli hardening set fw-defaults --confirm --json
+oyst-cli hardening set ssh-limit --confirm --json     # UFW: allow 22 -> limit 22/tcp
+```
+
+`firewall overview --json` carries `checks` (the Firewall tab's check-up) and `blocked`
+(the last 24 hours of `[UFW BLOCK]` / firewalld `filter_*_REJECT|DROP` kernel log lines:
+count, busiest ports and sources; `readable: false` when the user can't read the journal).
+
+Firewall checks (`oyst_core/net_fw_checks.py`): UFW filters IPv6 (`IPV6=yes`), incoming
+and forwarded connections blocked by default, blocked connections logged, rules open to
+anyone, SSH open without a rate limit while an SSH server runs, firewalld's default zone
+not `ACCEPT` and not opening a range of 1000+ ports (Fedora Workstation opens
+1025-65535), and Docker's published ports skipping the firewall.
+
+VPN leak checks (`oyst_core/net_leaks.py`, only while a VPN carries the default route):
+IPv6 routed around the tunnel (`ip route get` of a public IPv6 address), DNS servers
+reached outside the tunnel (`resolvectl status`, default-route links), and TunnelVision
+(CVE-2024-3661): whether a VPN routing table is consulted before `main`, as
+NetworkManager's fix does; wg-quick's `suppress_prefixlength 0` doesn't count.
+
+`fw-defaults` and `ssh-limit` go through `oyst-helper net-fix` (polkit action
+`io.github.asafelobotomy.helper.net-fix`): the caller names only the fix, and the helper
+reads the firewall again as root to work out the steps (`oyst_core/net_fix_steps.py`).
+Turning IPv6 filtering on reloads UFW and adds each saved rule again so it gets its IPv6
+twin. `ssh-limit` turns `allow 22/tcp` into `limit 22/tcp` before removing other
+unlimited SSH allows, so SSH is never closed in between.
 
 ## Bootstrap roles
 

@@ -115,6 +115,36 @@ PageHarness {
             compare(root.named("fw-remove-" + eth), null, "a rule the page can't name exactly has no Remove");
         }
 
+        function test_checkup_lists_checks_and_fixes_in_one_prompt() {
+            root.fakeCtx.commands.firewall = overview({
+                checks: [
+                    { id: "fw:ipv6", group: "Firewall", title: "IPv6 filtered", state: "warn", detail: "UFW ignores IPv6.", fix: "Use safe defaults turns IPv6 filtering on.", action: "fw-defaults" },
+                    { id: "fw:ssh", group: "Firewall", title: "SSH password guessing slowed", state: "warn", detail: "No limit.", fix: "", action: "ssh-limit" },
+                    { id: "leak:dns", group: "VPN leaks", title: "DNS", state: "warn", detail: "Lookups also go to 192.168.1.1 (wlan0) outside the VPN.", fix: "", action: "vpn-protect" }
+                ],
+                blocked: { readable: true, count: 3, top_ports: [{ port: "22/tcp", count: 2 }] }
+            });
+            openFirewall();
+            tryVerify(() => root.named("fw-check-fw:ipv6") !== null);
+            compare(root.named("fw-check-fw:ipv6").text, "Weak");
+            verify(root.shown("VPN leaks") !== null);
+            verify(root.shown("3 connections blocked in the last 24 hours. Most tried: 22/tcp (2).") !== null);
+            verify(root.named("fw-fix-fw-defaults").visible);
+            verify(root.named("fw-fix-ssh-limit").visible);
+            root.press(root.named("fw-fix-fw-defaults"));
+            tryVerify(() => root.runs("harden-set").length === 1);
+            compare(root.runs("harden-set")[0][2], ["fw-defaults"]);
+            tryVerify(() => root.shown("The firewall now uses the safe defaults.") !== null);
+        }
+
+        function test_checkup_without_fixes_shows_no_buttons() {
+            openFirewall();
+            tryVerify(() => root.named("fw-check-fw:ipv6") !== null);
+            compare(root.named("fw-check-fw:ipv6").text, "Good");
+            compare(root.named("fw-fix-fw-defaults"), null);
+            compare(root.named("fw-fix-ssh-limit"), null);
+        }
+
         function test_firewalld_zones() {
             root.fakeCtx.commands.firewall = overview({
                 backend: "firewalld",

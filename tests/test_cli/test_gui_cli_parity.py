@@ -81,6 +81,8 @@ GUI_CLIENT_TO_CLI: dict[str, list[str]] = {
     "firewall_set_enabled": ["firewall", "ensure-enable", "--help"],
     "firewall_select": ["firewall", "select", "--help"],
     "firewall_recommend": ["firewall", "recommend", "--help"],
+    "firewall_checkup": ["firewall", "overview", "--json"],
+    "firewall_net_fix": ["hardening", "set", "--help"],
     "firewall_rules": ["firewall", "rules", "--help"],
     "firewall_export": ["firewall", "export", "--help"],
     "firewall_ufw_rule": ["firewall", "ufw", "allow", "--help"],

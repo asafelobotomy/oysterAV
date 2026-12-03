@@ -28,6 +28,7 @@ from oyst_core.privileged.helper_firewall import (
 )
 from oyst_core.privileged.helper_firewall_batch import run_ufw_batch
 from oyst_core.privileged.helper_install_script import seal_and_run_install_tarball
+from oyst_core.privileged.helper_netfix import run_net_fix
 from oyst_core.privileged.helper_services import (
     _apply_maldet_monitor_mode,
     _build_maldet_config_argv,
@@ -127,7 +128,7 @@ def run_helper_argv(argv: Sequence[str]) -> int:
             "usage: oyst-helper run|install-script|firewall|fail2ban|"
             "systemctl|systemctl-up|maldet-config|rkhunter-whitelist|"
             "clamd-cocontrol|setup-harden|setup-concert|scan-concert|update-concert|"
-            "sysctl-harden|vault|vault-admin|policy-set|protection",
+            "sysctl-harden|net-fix|vault|vault-admin|policy-set|protection",
             file=sys.stderr,
         )
         return 2
@@ -142,6 +143,8 @@ def run_helper_argv(argv: Sequence[str]) -> int:
         return run_update_concert_alias(argv[1:])
     if subcommand == "sysctl-harden":
         return run_sysctl_harden(argv[1:])
+    if subcommand == "net-fix":
+        return run_net_fix(argv[1:])
     if subcommand == "guard":
         if os.geteuid() != 0 or os.environ.get("PKEXEC_UID"):
             print("guard runs from oysterav-guard.service", file=sys.stderr)
