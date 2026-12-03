@@ -84,6 +84,27 @@ def handle_firewall_recommend(_params: dict[str, Any], _ctx: RpcContext) -> Any:
     }
 
 
+def handle_firewall_checkup(_params: dict[str, Any], _ctx: RpcContext) -> Any:
+    """The check-up rows and the last day's blocked connections (``firewall overview``)."""
+    from oyst_core.packs.firewall_view import firewall_overview
+
+    view = firewall_overview()
+    return {"ok": True, "checks": view.get("checks", []), "blocked": view.get("blocked", {})}
+
+
+def handle_firewall_net_fix(params: dict[str, Any], _ctx: RpcContext) -> Any:
+    """``hardening set fw-defaults|ssh-limit``: a plan with ``dry_run``, else one password."""
+    from oyst_core.net_fix import net_fix_plan, run_net_fix
+    from oyst_core.net_fix_steps import FIXES
+
+    fix = (opt_str(params, "fix") or "").strip()
+    if fix not in FIXES:
+        raise RpcValidationError("fix must be " + "|".join(FIXES))
+    if opt_bool(params, "dry_run"):
+        return {"ok": True, "dry_run": True, **net_fix_plan(fix)}
+    return run_net_fix(fix)
+
+
 def handle_firewall_rules(params: dict[str, Any], _ctx: RpcContext) -> Any:
     from oyst_core.packs.firewall import FirewallPack
     from oyst_core.packs.firewall_ops import FirewallOps

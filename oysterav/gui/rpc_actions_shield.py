@@ -7,6 +7,8 @@ from typing import Any, Protocol
 
 class SupportsShieldClient(Protocol):
     def firewall_status(self) -> dict[str, Any]: ...
+    def firewall_checkup(self) -> dict[str, Any]: ...
+    def firewall_net_fix(self, fix: str, *, dry_run: bool = False) -> dict[str, Any]: ...
     def firewall_ensure_enable(
         self,
         *,
@@ -130,6 +132,16 @@ def request_firewall_select(
 
 def request_firewall_recommend(client: SupportsShieldClient) -> dict[str, Any]:
     return client.firewall_recommend()
+
+
+def request_firewall_checkup(client: SupportsShieldClient) -> dict[str, Any]:
+    return client.firewall_checkup()
+
+
+def request_firewall_net_fix(
+    client: SupportsShieldClient, fix: str, *, dry_run: bool = False
+) -> dict[str, Any]:
+    return client.firewall_net_fix(fix, dry_run=dry_run)
 
 
 def request_firewall_rules(client: SupportsShieldClient) -> dict[str, Any]:

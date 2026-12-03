@@ -204,7 +204,7 @@ def batches(monkeypatch: pytest.MonkeyPatch) -> list[tuple[list[dict[str, Any]],
 
 
 def _use(monkeypatch: pytest.MonkeyPatch, **over: Any) -> None:
-    monkeypatch.setattr(fp, "firewall_overview", lambda: _view(**over))
+    monkeypatch.setattr(fp, "firewall_overview", lambda checks=True: _view(**over))
 
 
 def test_rule_add_plan_and_run(monkeypatch: pytest.MonkeyPatch, batches: list[Any]) -> None:

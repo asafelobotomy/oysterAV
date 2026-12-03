@@ -110,7 +110,7 @@ PageHarness {
         function test_system_shows_the_hardening_checks_with_fixes() {
             root.tab("System");
             tryVerify(() => root.named("hardening-summary") !== null && root.named("hardening-summary").visible);
-            compare(root.named("hardening-summary").text, "15 of 22 checks pass, 3 need attention.");
+            compare(root.named("hardening-summary").text, "23 of 30 checks pass, 3 need attention.");
             verify(root.shown("App confinement (AppArmor or SELinux)") !== null);
             verify(root.shown("Kernel pointers hidden") !== null);
             verify(root.showing("Fix: kernel.kptr_restrict = 1") !== null);

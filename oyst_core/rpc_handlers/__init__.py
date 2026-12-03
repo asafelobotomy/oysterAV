@@ -83,6 +83,8 @@ HANDLERS: dict[str, Handler] = {
     "firewall.set_enabled": shield_fw.handle_firewall_set_enabled,
     "firewall.select": shield_fw.handle_firewall_select,
     "firewall.recommend": shield_fw.handle_firewall_recommend,
+    "firewall.checkup": shield_fw.handle_firewall_checkup,
+    "firewall.net_fix": shield_fw.handle_firewall_net_fix,
     "firewall.rules": shield_fw.handle_firewall_rules,
     "firewall.export": shield_fw.handle_firewall_export,
     "firewall.ufw_rule": shield_fw.handle_firewall_ufw_rule,

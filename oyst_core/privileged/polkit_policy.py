@@ -127,6 +127,16 @@ def build_polkit_policy() -> str:
             allow_active="auth_admin",
         ),
         _action_xml(
+            action_id="io.github.asafelobotomy.helper.net-fix",
+            description="Apply oysterAV's firewall check-up fixes",
+            message=(
+                "Authentication is required to change the firewall's default "
+                "rules (oysterAV firewall check-up)"
+            ),
+            argv1="net-fix",
+            allow_active="auth_admin",
+        ),
+        _action_xml(
             action_id="io.github.asafelobotomy.helper.setup-concert",
             description="Run oysterAV first-run setup concert",
             message=(

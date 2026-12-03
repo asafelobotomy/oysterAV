@@ -34,7 +34,10 @@ def dropin_values(root: Path = Path("/")) -> dict[str, int]:
         other = _read(_sysctl_path(root, rule.also)) if rule.also else None
         if other is not None and other.isdigit():
             current = max(current, int(other))  # what the kernel actually uses
-        out[rule.key] = max(current, rule.want) if rule.at_least else min(current, rule.want)
+        value = max(current, rule.want) if rule.at_least else min(current, rule.want)
+        out[rule.key] = value
+        if rule.also and other is not None and other.lstrip("-").isdigit():
+            out[rule.also] = value
     return out
 
 
@@ -44,21 +47,31 @@ def dropin_text(root: Path = Path("/")) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _weak(key: str, now: int, root: Path) -> bool:
-    rule = next(r for r in SYSCTL_RULES if r.key == key)
+def _effective(rule: Any, root: Path) -> int | None:
+    """What the kernel uses: the larger of the key and its ``default`` twin."""
+    raw = _read(_sysctl_path(root, rule.key))
+    if raw is None or not raw.lstrip("-").isdigit():
+        return None
+    value = int(raw)
     other = _read(_sysctl_path(root, rule.also)) if rule.also else None
-    if other is not None and other.isdigit():
-        now = max(now, int(other))
-    return now < rule.want if rule.at_least else now > rule.want
+    if other is not None and other.lstrip("-").isdigit():
+        value = max(value, int(other))
+    return value
 
 
 def changed_keys(root: Path = Path("/")) -> list[tuple[str, int, int]]:
-    """(key, now, after) for the settings applying would change."""
+    """(key, now, after) for the settings applying would change (only weak rules count)."""
+    values = dropin_values(root)
     out: list[tuple[str, int, int]] = []
-    for key, value in dropin_values(root).items():
-        raw = _read(_sysctl_path(root, key)) or "0"
-        if int(raw) != value and _weak(key, int(raw), root):
-            out.append((key, int(raw), value))
+    for rule in SYSCTL_RULES:
+        now = _effective(rule, root)
+        if now is None or (now >= rule.want if rule.at_least else now <= rule.want):
+            continue
+        for key in (rule.key, rule.also):
+            raw = _read(_sysctl_path(root, key)) if key else None
+            if key in values and raw is not None and raw.lstrip("-").isdigit():
+                if int(raw) != values[key]:
+                    out.append((key, int(raw), values[key]))
     return out
 
 

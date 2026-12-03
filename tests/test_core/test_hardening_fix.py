@@ -82,3 +82,17 @@ def test_cli_dry_run_and_helper_routing(monkeypatch: pytest.MonkeyPatch) -> None
     monkeypatch.setattr(oyst_helper, "run_sysctl_harden", lambda argv: seen.append(list(argv)) or 0)
     assert oyst_helper.run_helper_argv(["sysctl-harden", "apply"]) == 0
     assert seen == [["apply"]]
+
+
+def test_default_twin_is_written_and_listed(tmp_path: Path) -> None:
+    """send_redirects is OR'd with its default twin, so both go in the file and the plan."""
+    _sysctl(tmp_path, "net.ipv4.conf.all.send_redirects", 1)
+    _sysctl(tmp_path, "net.ipv4.conf.default.send_redirects", 1)
+    values = hf.dropin_values(tmp_path)
+    assert values["net.ipv4.conf.all.send_redirects"] == 0
+    assert values["net.ipv4.conf.default.send_redirects"] == 0
+    labels = [c["label"] for c in hf.harden_plan("apply", tmp_path)["changes"]]
+    assert labels == [
+        "net.ipv4.conf.all.send_redirects: 1 → 0",
+        "net.ipv4.conf.default.send_redirects: 1 → 0",
+    ]

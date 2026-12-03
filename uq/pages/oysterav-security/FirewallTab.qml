@@ -177,6 +177,11 @@ SettingsTab {
         }
     }
 
+    FirewallCheckup {
+        owner: tab
+        Layout.fillWidth: true
+    }
+
     SettingsCard {
         title: "Default rules"
         iconName: "view-filter"

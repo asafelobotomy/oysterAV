@@ -1,8 +1,8 @@
 {
   "ok": true,
-  "score": "15/22",
+  "score": "23/30",
   "counts": {
-    "ok": 15,
+    "ok": 23,
     "warn": 3,
     "info": 4,
     "unknown": 0
@@ -182,6 +182,70 @@
       "title": "IPv6 redirects ignored",
       "state": "ok",
       "detail": "net.ipv6.conf.all.accept_redirects = 0. Same as above, for IPv6.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:net.ipv4.conf.all.secure_redirects",
+      "group": "Kernel settings",
+      "title": "Gateway redirects ignored",
+      "state": "ok",
+      "detail": "net.ipv4.conf.all.secure_redirects = 0. Even the router can't quietly reroute this computer's traffic.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:net.ipv4.conf.all.send_redirects",
+      "group": "Kernel settings",
+      "title": "No redirects sent",
+      "state": "ok",
+      "detail": "net.ipv4.conf.all.send_redirects = 0. A desktop isn't a router, so it never tells others to reroute.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:net.ipv4.conf.all.accept_source_route",
+      "group": "Kernel settings",
+      "title": "Source-routed packets dropped",
+      "state": "ok",
+      "detail": "net.ipv4.conf.all.accept_source_route = 0. A sender can't pick the path its packets take through this computer.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:net.ipv6.conf.all.accept_source_route",
+      "group": "Kernel settings",
+      "title": "IPv6 source routing dropped",
+      "state": "ok",
+      "detail": "net.ipv6.conf.all.accept_source_route = 0. Same as above, for IPv6.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:net.ipv4.icmp_echo_ignore_broadcasts",
+      "group": "Kernel settings",
+      "title": "Broadcast pings ignored",
+      "state": "ok",
+      "detail": "net.ipv4.icmp_echo_ignore_broadcasts = 1. This computer can't be used to flood others (smurf attack).",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:net.ipv4.conf.all.log_martians",
+      "group": "Kernel settings",
+      "title": "Impossible packets logged",
+      "state": "ok",
+      "detail": "net.ipv4.conf.all.log_martians = 1. Packets with impossible addresses go to the kernel log, a sign of spoofing.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:net.ipv4.tcp_rfc1337",
+      "group": "Kernel settings",
+      "title": "TIME-WAIT attacks blocked",
+      "state": "ok",
+      "detail": "net.ipv4.tcp_rfc1337 = 1. Stray packets can't tear down connections that are closing.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:net.ipv6.conf.default.use_tempaddr",
+      "group": "Kernel settings",
+      "title": "IPv6 privacy addresses",
+      "state": "ok",
+      "detail": "net.ipv6.conf.default.use_tempaddr = 2. Connections out use a changing IPv6 address, so sites can't follow this device by its hardware address.",
       "fix": ""
     }
   ],

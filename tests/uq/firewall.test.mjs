@@ -101,3 +101,34 @@ test("firewall: every change asks first, shows a plan, and takes the same values
   assert.deepEqual(plain(read.watch.files), ["/etc/ufw/user.rules", "/etc/ufw/user6.rules", "/etc/ufw/ufw.conf", "/etc/default/ufw"]);
   assert.equal(read.confirm, undefined);
 });
+
+test("firewall check-up: rows, fix buttons and the blocked line", () => {
+  const f = fw.parseFirewall(ok(fixture("firewall.json")));
+  assert.deepEqual(plain(f.checks.map((c) => [c.id, c.state, c.text])), [
+    ["fw:ipv6", "ok", "Good"],
+    ["fw:incoming", "ok", "Good"],
+    ["fw:routed", "ok", "Good"],
+    ["fw:logging", "ok", "Good"],
+    ["fw:open", "info", "Note"],
+    ["leak:vpn", "info", "Note"],
+  ]);
+  assert.deepEqual(plain(fw.fwFixes(f.checks)), []);
+  assert.equal(f.blocked.readable, false);
+  const weak = fixture("firewall.json");
+  weak.checks = [
+    { id: "fw:ssh", group: "Firewall", title: "SSH", state: "warn", action: "ssh-limit" },
+    { id: "leak:dns", group: "VPN leaks", title: "DNS", state: "warn", action: "vpn-protect" },
+    { id: "fw:ipv6", group: "Firewall", title: "IPv6", state: "bogus", action: "rm -rf /" },
+    { id: "fw:incoming", group: "Firewall", title: "In", state: "warn", action: "fw-defaults" },
+  ];
+  weak.blocked = { readable: true, count: 3, top_ports: [{ port: "22/tcp", count: 2 }] };
+  const w = fw.parseFirewall(ok(weak));
+  assert.deepEqual(plain(w.checks.map((c) => c.action)), ["ssh-limit", "", "", "fw-defaults"]);
+  assert.equal(w.checks[2].state, "unknown");
+  // Buttons only for fixes the page's harden-set command accepts, in a fixed order.
+  assert.deepEqual(plain(fw.fwFixes(w.checks)), ["fw-defaults", "ssh-limit"]);
+  const pattern = new RegExp(command("harden-set").args[0].pattern);
+  for (const id of fw.fwFixes(w.checks)) assert.ok(pattern.test(id));
+  assert.equal(w.blocked.text, "3 connections blocked in the last 24 hours.");
+  assert.equal(w.blocked.ports, "22/tcp (2)");
+});

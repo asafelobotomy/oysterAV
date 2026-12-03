@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import os
 import re
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +23,8 @@ _DEFAULT_KEYS = {
     "outgoing": "DEFAULT_OUTPUT_POLICY",
     "routed": "DEFAULT_FORWARD_POLICY",
 }
+# Where the check-up reads UFW's files and /run (tests point it at a fake tree).
+CHECK_ROOT = Path("/")
 _SSH_UNITS = ("sshd.service", "ssh.service", "sshd.socket", "ssh.socket")
 _ZONE_HEAD_RE = re.compile(
     r"^(?P<name>[A-Za-z0-9][A-Za-z0-9._-]{0,63})(?:\s+\((?P<tags>[^)]*)\))?$"
@@ -160,7 +163,21 @@ def _firewalld_zones() -> list[dict[str, Any]]:
     return zones
 
 
-def firewall_overview() -> dict[str, Any]:
+def capture(argv: list[str]) -> str | None:
+    """stdout of a read-only command, or None when it can't run or can't see what it needs."""
+    try:
+        res = run_command(argv, timeout=15)
+    except (ValueError, OSError):
+        return None
+    if "not seeing messages" in (res.stderr or ""):
+        return None  # journalctl without journal access
+    # journalctl --grep exits 1 when nothing matched; that's an answer, not a failure.
+    if res.returncode == 0 or (argv[0] == "journalctl" and not res.stdout.strip()):
+        return res.stdout
+    return None
+
+
+def firewall_overview(*, checks: bool = True) -> dict[str, Any]:
     """The firewall as uQ Settings shows it. Never asks for a password."""
     from oyst_core.packs.firewall_select import recommended_managed_backend
 
@@ -200,7 +217,15 @@ def firewall_overview() -> dict[str, Any]:
         out["rules_readable"] = readable
     elif backend == "firewalld" and which("firewall-cmd") and active == "firewalld":
         out["zones"] = _firewalld_zones()
+    if checks:
+        from oyst_core.net_fw_checks import firewall_checks
+        from oyst_core.net_leaks import leak_checks
+        from oyst_core.packs.firewall_blocked import blocked_summary
+
+        rows = [*firewall_checks(out, CHECK_ROOT), *leak_checks(capture, CHECK_ROOT)]
+        out["checks"] = [asdict(c) for c in rows]
+        out["blocked"] = blocked_summary(capture)
     return out
 
 
-__all__ = ["firewall_overview", "parse_zones", "ssh_in_use", "ufw_defaults"]
+__all__ = ["capture", "firewall_overview", "parse_zones", "ssh_in_use", "ufw_defaults"]
