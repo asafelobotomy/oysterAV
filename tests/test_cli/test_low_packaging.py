@@ -1,9 +1,8 @@
-"""Low-severity packaging audit fixes: version sync, metainfo, Flathub pins, helpers."""
+"""Low-severity packaging audit fixes: version sync, metainfo, helpers."""
 
 from __future__ import annotations
 
 import importlib.util
-import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -35,31 +34,14 @@ def test_metainfo_date_kept_when_version_unchanged() -> None:
     assert bumped == '<release version="0.2.3" date="2030-01-01"/>'
 
 
-def test_rpm_deb_flathub_replacers() -> None:
-    assert sv._replace_rpm("1.2.3", "Name: x\nVersion:        0.2.2\n").endswith(
-        "Version:        1.2.3\n"
-    )
-    deb = "oysterav (0.2.2-1) UNRELEASED; urgency=medium\n"
-    assert sv._replace_deb_changelog("0.2.2", deb) == deb
-    assert sv._replace_deb_changelog("1.0.0", deb).startswith("oysterav (1.0.0-1) UNRELEASED")
-    hub = (
-        "        url: https://github.com/asafelobotomy/oysterAV/archive/refs/tags/v0.2.2.tar.gz\n"
-        "        sha256: " + "a" * 64 + "\n"
-    )
-    out = sv._replace_flathub("0.3.0", hub, "b" * 64)
-    assert "tags/v0.3.0.tar.gz" in out and "b" * 64 in out
-    assert "a" * 64 in sv._replace_flathub("0.3.0", hub, "SKIP")
-
-
 def test_sync_version_check_passes_and_covers_distro_files(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     found = sv.current_versions()
     for key in (
+        "packaging/arch/PKGBUILD",
         "packaging/arch/.SRCINFO",
-        "packaging/rpm/oysterav.spec",
-        "packaging/debian/changelog",
-        "packaging/oysterav/flatpak/flathub/io.github.asafelobotomy.OysterAV.yml tag",
+        "packaging/oysterav/io.github.asafelobotomy.OysterAV.metainfo.xml",
     ):
         assert key in found
     # Not strict: a release bump carries sha256sums=SKIP until its tag exists
@@ -101,7 +83,7 @@ def test_head_is_tag_uses_git(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_metainfo_has_no_invalid_oars_ids() -> None:
-    meta = PKG / "oysterav" / "flatpak" / "io.github.asafelobotomy.OysterAV.metainfo.xml"
+    meta = PKG / "oysterav" / "io.github.asafelobotomy.OysterAV.metainfo.xml"
     text = meta.read_text(encoding="utf-8")
     assert "network-internet" not in text and "system-access" not in text
     tool = shutil.which("appstreamcli")
@@ -112,74 +94,11 @@ def test_metainfo_has_no_invalid_oars_ids() -> None:
         assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
-def test_flathub_pydantic_core_matches_uv_lock() -> None:
-    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
-    block = lock.split('name = "pydantic-core"\n', 1)[1].split("[[package]]", 1)[0]
-    locked = re.search(r'version = "([^"]+)"', block)
-    assert locked
-    manifest = (
-        PKG / "oysterav" / "flatpak" / "flathub" / "io.github.asafelobotomy.OysterAV.yml"
-    ).read_text(encoding="utf-8")
-    pins = re.findall(
-        r"url: (\S+pydantic_core-([\d.]+)-\S+\.whl)\n\s*sha256: ([0-9a-f]{64})", manifest
-    )
-    assert len(pins) == 2
-    for url, version, sha in pins:
-        assert version == locked.group(1)
-        assert f'"{url}", hash = "sha256:{sha}"' in block
-
-
 def test_helper_shebangs_are_isolated() -> None:
     for path in (
         PKG / "arch" / "PKGBUILD.in",
         PKG / "arch" / "PKGBUILD",
-        PKG / "rpm" / "oysterav.spec",
-        PKG / "debian" / "oyst-helper.in",
     ):
         text = path.read_text(encoding="utf-8")
         assert "#!/usr/bin/python3 -I" in text, path
         assert "#!/usr/bin/env python3" not in text, path
-
-
-def test_debian_scaffold_consistency() -> None:
-    deb = PKG / "debian"
-    assert not (deb / "compat").exists()
-    assert (deb / "source" / "format").read_text(encoding="utf-8").strip() == "3.0 (quilt)"
-    assert "oyst-helper.in" not in (deb / "oysterav.install").read_text(encoding="utf-8")
-    rules = (deb / "rules").read_text(encoding="utf-8")
-    assert "debian/oysterav/usr/lib/oysterav/oyst-helper" in rules
-    assert "not treat this scaffold as upload-ready" in (deb / "README.md").read_text(
-        encoding="utf-8"
-    )
-
-
-def test_fpm_after_remove_mirrors_polkit_refresh() -> None:
-    script = PKG / "fpm" / "after-remove.sh"
-    assert script.stat().st_mode & 0o111
-    assert "systemctl reload polkit" in script.read_text(encoding="utf-8")
-
-
-def test_flathub_wheels_match_uv_lock() -> None:
-    """Every Flathub wheel for a locked package must be the exact locked artifact.
-
-    Catches Dependabot lock bumps (click, pydantic, ...) that leave the offline
-    Flathub pip install pinned to stale wheels. Build-only wheels absent from
-    uv.lock (hatchling, trove-classifiers) are skipped.
-    """
-    lock = (ROOT / "uv.lock").read_text(encoding="utf-8")
-    locked_names = set(re.findall(r'(?m)^name = "([^"]+)"$', lock))
-    manifest = (
-        PKG / "oysterav" / "flatpak" / "flathub" / "io.github.asafelobotomy.OysterAV.yml"
-    ).read_text(encoding="utf-8")
-    pins = re.findall(
-        r"url: (\S+/([^/\s]+?)-[^/\s-]+-[^/\s]+\.whl)\n\s*sha256: ([0-9a-f]{64})", manifest
-    )
-    assert pins
-    checked = 0
-    for url, dist, sha in pins:
-        name = dist.lower().replace("_", "-")
-        if name not in locked_names:
-            continue
-        checked += 1
-        assert f'"{url}", hash = "sha256:{sha}"' in lock, f"{url} not in uv.lock"
-    assert checked >= 5

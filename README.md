@@ -15,7 +15,6 @@
   <a href="https://github.com/asafelobotomy/oysterAV"><img alt="GitHub" src="https://img.shields.io/badge/github-asafelobotomy%2FoysterAV-blue?logo=github"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/license-GPL--3.0--or--later-green"></a>
   <img alt="Python" src="https://img.shields.io/badge/python-%E2%89%A5%203.12-3776AB?logo=python&logoColor=white">
-  <a href="https://pypi.org/project/oysterav/"><img alt="PyPI" src="https://img.shields.io/pypi/v/oysterav.svg"></a>
 </p>
 
 <p align="center">
@@ -136,22 +135,12 @@ sudo dnf install clamav clamav-update rkhunter chkrootkit lynis
 
 On-access prevention with the host: [operator guide](docs/user-guide/clamonacc-prevention.md).
 
-## Install from GitHub Releases
+## Install
 
-Prefer a **system package** so the privileged helper is root-owned under `/usr`
-([getting started](docs/user-guide/getting-started.md)). **Current install path:**
-assets on each [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
-
-| Channel | Status | Install |
-|---------|--------|---------|
-| **Debian/Ubuntu (.deb)** | Available | Download `oysterav_*_all.deb`, then `sudo apt install ./oysterav_*_all.deb` (Debian 13+, Ubuntu 25.04+; needs pydantic 2) |
-| **Fedora/RHEL (.rpm)** | Available | Download `oysterav-*-1.noarch.rpm`, then `sudo dnf install ./oysterav-*.rpm` |
-| **Flatpak (GitHub bundle)** | Available | `flatpak install --user ./oysterAV-*-x86_64.flatpak` — **also install a host `.deb`/`.rpm`** for Polkit helper elevation |
-| **Wheel / uv (dev)** | Available | Download the `.whl` or clone and `uv sync --extra all` |
-| **AUR** (Arch / CachyOS) | Available | `yay -S oysterav` or `paru -S oysterav` |
-| **Fedora COPR** | Deferred | Spec prepared; skipped for now |
-| **Flathub** | Not pursuing | Blocked by Flathub generative AI policy; use GitHub Flatpak bundle above |
-| **PyPI (CLI)** | Available | `pipx install oysterav` — CLI discoverability only; not recommended for the privileged helper |
+oysterAV is packaged for Arch Linux (and CachyOS) on the AUR, the only install route:
+`yay -S oysterav` or `paru -S oysterav`. The package installs the privileged helper
+root-owned under `/usr` ([getting started](docs/user-guide/getting-started.md)). On uQ,
+Bindle installs it for you. For development, clone and run `uv sync --extra all`.
 
 After install, verify freshness against GitHub Releases:
 
@@ -177,7 +166,6 @@ uv run oyst-cli serve --foreground   # RPC for the GUI
 - [Pack commands](docs/cli/pack-commands.md)
 - [Release / packaging](docs/packaging/release.md)
 - [Distro submit tracks](docs/packaging/distro-submit.md)
-- [Flatpak](packaging/oysterav/flatpak/README.md)
 - [GUI screenshots](docs/assets/screenshots/README.md)
 
 ## License
