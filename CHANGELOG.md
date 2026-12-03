@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.12.1 - 2026-12-03
+
+### Documentation
+
+- *(changelog)* V0.12.0; pin release checksums
+
+
+### Other
+
+- 0.12.1 — AUR only (no Flatpak, .deb, .rpm or PyPI) (#97)
+
 ## 0.12.0 - 2026-12-03
 
 ### Documentation
