@@ -450,8 +450,6 @@ oyst-cli helper-status --json
 Installs `oyst-helper` and fine-grained polkit actions (`io.github.asafelobotomy.helper.*` via
 `pkexec` argv1), including policy **v12** `update-concert` (and earlier `scan-concert`).
 Re-run after upgrades when `helper-status` reports an outdated policy.
-From Flatpak GUI, elevation uses `flatpak-spawn --host pkexec` against the host
-`oyst-cli` — see `packaging/oysterav/flatpak/README.md`.
 
 ## Services
 

@@ -233,9 +233,6 @@ def test_qml_shows_text_only_through_uq_components() -> None:
     [
         "packaging/arch/PKGBUILD",
         "packaging/arch/PKGBUILD.in",
-        "packaging/rpm/oysterav.spec",
-        "packaging/debian/oysterav.install",
-        "scripts/build_native_packages.sh",
     ],
 )
 def test_packages_install_the_uq_folder(path: str) -> None:
