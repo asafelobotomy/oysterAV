@@ -220,9 +220,15 @@ def firewall_overview(*, checks: bool = True) -> dict[str, Any]:
     if checks:
         from oyst_core.net_fw_checks import firewall_checks
         from oyst_core.net_leaks import leak_checks
+        from oyst_core.net_privacy import privacy_checks, vpn_checks
         from oyst_core.packs.firewall_blocked import blocked_summary
 
-        rows = [*firewall_checks(out, CHECK_ROOT), *leak_checks(capture, CHECK_ROOT)]
+        rows = [
+            *firewall_checks(out, CHECK_ROOT),
+            *privacy_checks(capture, CHECK_ROOT),
+            *leak_checks(capture, CHECK_ROOT),
+            *vpn_checks(capture, CHECK_ROOT),
+        ]
         out["checks"] = [asdict(c) for c in rows]
         out["blocked"] = blocked_summary(capture)
     return out

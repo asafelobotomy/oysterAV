@@ -1,4 +1,5 @@
-"""The Firewall check-up's buttons: ``hardening set fw-defaults`` and ``hardening set ssh-limit``.
+"""The Firewall check-up's buttons: ``hardening set fw-defaults``, ``ssh-limit`` and the privacy
+fixes (``oyst_core.net_privacy``).
 
 The plan is worked out here from what the user can read (UFW's files, the overview's rules,
 ``firewall-cmd`` reads); the root helper (``oyst-helper net-fix``) works the same steps out again
@@ -17,11 +18,17 @@ from oyst_core.net_fix_steps import (
     ufw_default_steps,
     ufw_ssh_steps,
 )
+from oyst_core.net_privacy import DONE as PRIVACY_DONE
+from oyst_core.net_privacy import FIXES as PRIVACY_FIXES
+from oyst_core.net_privacy import privacy_plan
 from oyst_core.plan import change, plan_doc, refused
+
+ALL_FIXES = FIXES + PRIVACY_FIXES
 
 _DONE = {
     "fw-defaults": "The firewall now uses the safe defaults.",
     "ssh-limit": "SSH is now rate-limited.",
+    **PRIVACY_DONE,
 }
 
 
@@ -70,6 +77,8 @@ def planned_steps(fix: str, view: dict[str, Any], root: Path = Path("/")) -> lis
 
 
 def net_fix_plan(fix: str, view: dict[str, Any] | None = None) -> dict[str, Any]:
+    if fix in PRIVACY_FIXES:
+        return privacy_plan(fix)
     if fix not in FIXES:
         return refused(f"Unknown fix {fix!r}.")
     if view is None:
@@ -95,7 +104,7 @@ def run_net_fix(fix: str) -> dict[str, Any]:
     from oyst_core.packs.firewall import invalidate_firewall_detect_cache
     from oyst_core.privileged.helper import run_privileged_helper
 
-    if fix not in FIXES:
+    if fix not in ALL_FIXES:
         return {"ok": False, "error": "unknown fix"}
     res = run_privileged_helper("net-fix", [fix], timeout=300)
     ok = res.returncode == 0
@@ -106,4 +115,4 @@ def run_net_fix(fix: str) -> dict[str, Any]:
     return {"ok": True, "message": _DONE[fix], "steps": res.stdout.strip().splitlines()}
 
 
-__all__ = ["net_fix_plan", "planned_steps", "run_net_fix"]
+__all__ = ["ALL_FIXES", "net_fix_plan", "planned_steps", "run_net_fix"]

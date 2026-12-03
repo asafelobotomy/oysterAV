@@ -144,6 +144,7 @@ def analyse(
     rules: Any,
     routes: Any,
     vpn: Callable[[str], bool],
+    killswitch: bool = False,
 ) -> list[NetCheck]:
     if not vpn(v4_dev):
         return [
@@ -160,6 +161,12 @@ def analyse(
         out.append(NetCheck("leak:ipv6", GROUP, "IPv6", "ok", "IPv6 has no way out but the VPN."))
     elif vpn(v6_dev):
         out.append(NetCheck("leak:ipv6", GROUP, "IPv6", "ok", f"IPv6 goes through {v6_dev} too."))
+    elif killswitch:
+        out.append(
+            NetCheck(
+                "leak:ipv6", GROUP, "IPv6", "ok", "The kill switch stops IPv6 going around it."
+            )
+        )
     else:
         out.append(
             NetCheck(
@@ -169,9 +176,9 @@ def analyse(
                 "warn",
                 f"IPv6 goes around the VPN through {v6_dev}: sites that offer IPv6 see your real "
                 "address.",
-                "Turn IPv6 off for your network connection while the VPN is on, or use a VPN that "
-                "carries IPv6.",
-                action="vpn-protect",
+                "The kill switch blocks it. Or turn IPv6 off for your network connection, or use "
+                "a VPN that carries IPv6.",
+                action="killswitch-on",
             )
         )
     outside = [s for s in servers if server_devs.get(s) and not vpn(server_devs[s])]
@@ -189,15 +196,26 @@ def analyse(
                 "Lookups also go to "
                 + ", ".join(f"{s} ({server_devs[s]})" for s in outside[:4])
                 + " outside the VPN: your network can see every site you visit.",
-                "Make the VPN the only place lookups go: in its NetworkManager settings, give it "
-                "DNS priority -1.",
+                "Protect my VPNs makes the VPN the only place lookups go (NetworkManager VPNs: "
+                "DNS priority -1).",
                 action="vpn-protect",
             )
         )
     else:
         out.append(NetCheck("leak:dns", GROUP, "DNS", "ok", "Every lookup goes through the VPN."))
     first = tunnel_first(rules, routes, vpn)
-    if first is None:
+    if killswitch and not first:
+        out.append(
+            NetCheck(
+                "leak:tunnelvision",
+                GROUP,
+                "Rogue-router routes",
+                "ok",
+                "A rogue router's routes can't pull traffic out of the VPN: the kill switch "
+                "blocks it.",
+            )
+        )
+    elif first is None:
         out.append(
             NetCheck("leak:tunnelvision", GROUP, "Rogue-router routes", "unknown", "Can't read.")
         )
@@ -215,8 +233,8 @@ def analyse(
                 "(TunnelVision, CVE-2024-3661), unless your VPN app blocks that itself.",
                 ""
                 if first
-                else "Use a VPN app with a kill switch, or give the VPN its own routing "
-                "table (NetworkManager 1.48.16 or later).",
+                else "Protect my VPNs gives NetworkManager VPNs their own routing table "
+                "(NetworkManager 1.48.16 or later). The kill switch blocks it for any VPN.",
                 action="" if first else "vpn-protect",
             )
         )
@@ -229,6 +247,8 @@ def leak_checks(run: Runner, root: Path = Path("/")) -> list[NetCheck]:
 
     def vpn(dev: str) -> bool:
         return is_vpn_iface(dev, sys_net)
+
+    from oyst_core.killswitch import is_on
 
     v4_dev = route_dev(run(["ip", "-j", "route", "get", PROBE_V4]))
     if not vpn(v4_dev):
@@ -258,6 +278,7 @@ def leak_checks(run: Runner, root: Path = Path("/")) -> list[NetCheck]:
         rules=rules,
         routes=routes,
         vpn=vpn,
+        killswitch=is_on(root),
     )
 
 

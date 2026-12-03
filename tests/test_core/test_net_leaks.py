@@ -92,7 +92,7 @@ def test_leaks_found_with_wg_quick_and_router_dns() -> None:
     states = {r.id: (r.state, r.action) for r in rows}
     assert states == {
         "leak:vpn": ("ok", ""),
-        "leak:ipv6": ("warn", "vpn-protect"),
+        "leak:ipv6": ("warn", "killswitch-on"),
         "leak:dns": ("warn", "vpn-protect"),
         "leak:tunnelvision": ("warn", "vpn-protect"),
     }

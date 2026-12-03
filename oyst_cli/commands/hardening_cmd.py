@@ -1,8 +1,9 @@
 """``oyst-cli hardening set ACTION``: the Security page's Harden button and the firewall check-up.
 
-``apply``/``revert`` write or remove the sysctl drop-in; ``fw-defaults`` and ``ssh-limit`` are the
-Firewall tab's check-up fixes (``oyst_core.net_fix``). One command keeps the uQ page within its
-command budget.
+``apply``/``revert`` write or remove the sysctl drop-in; the rest are the Firewall tab's
+check-up fixes (``oyst_core.net_fix``): ``fw-defaults``, ``ssh-limit``, ``dns-PROVIDER``,
+``dns-network``, ``webrtc-on|off``, ``vpn-protect|unprotect`` and ``killswitch-on|off``. One
+command keeps the uQ page within its command budget.
 """
 
 from __future__ import annotations
@@ -11,8 +12,9 @@ import click
 
 from oyst_cli.confirm import require_confirm
 from oyst_cli.output import emit
+from oyst_core.net_privacy import FIXES as PRIVACY_FIXES
 
-ACTIONS = ["apply", "revert", "fw-defaults", "ssh-limit"]
+ACTIONS = ["apply", "revert", "fw-defaults", "ssh-limit", *PRIVACY_FIXES]
 
 
 @click.group("hardening")

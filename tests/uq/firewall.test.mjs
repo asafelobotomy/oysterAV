@@ -110,9 +110,12 @@ test("firewall check-up: rows, fix buttons and the blocked line", () => {
     ["fw:routed", "ok", "Good"],
     ["fw:logging", "ok", "Good"],
     ["fw:open", "info", "Note"],
+    ["dns:private", "info", "Note"],
+    ["webrtc", "info", "Note"],
     ["leak:vpn", "info", "Note"],
+    ["killswitch", "info", "Note"],
   ]);
-  assert.deepEqual(plain(fw.fwFixes(f.checks)), []);
+  assert.deepEqual(plain(fw.fwFixes(f.checks)), ["dns-quad9", "webrtc-on", "killswitch-on"]);
   assert.equal(f.blocked.readable, false);
   const weak = fixture("firewall.json");
   weak.checks = [
@@ -123,12 +126,34 @@ test("firewall check-up: rows, fix buttons and the blocked line", () => {
   ];
   weak.blocked = { readable: true, count: 3, top_ports: [{ port: "22/tcp", count: 2 }] };
   const w = fw.parseFirewall(ok(weak));
-  assert.deepEqual(plain(w.checks.map((c) => c.action)), ["ssh-limit", "", "", "fw-defaults"]);
+  assert.deepEqual(plain(w.checks.map((c) => c.action)), ["ssh-limit", "vpn-protect", "", "fw-defaults"]);
   assert.equal(w.checks[2].state, "unknown");
   // Buttons only for fixes the page's harden-set command accepts, in a fixed order.
-  assert.deepEqual(plain(fw.fwFixes(w.checks)), ["fw-defaults", "ssh-limit"]);
+  assert.deepEqual(plain(fw.fwFixes(w.checks)), ["fw-defaults", "ssh-limit", "vpn-protect"]);
   const pattern = new RegExp(command("harden-set").args[0].pattern);
   for (const id of fw.fwFixes(w.checks)) assert.ok(pattern.test(id));
   assert.equal(w.blocked.text, "3 connections blocked in the last 24 hours.");
   assert.equal(w.blocked.ports, "22/tcp (2)");
+});
+
+test("privacy fixes: one button per fix, a DNS chooser, and outcome lines", () => {
+  const data = fixture("firewall.json");
+  data.checks = [
+    { id: "dns:private", group: "Privacy", title: "Private DNS", state: "info", action: "dns-quad9" },
+    { id: "webrtc", group: "Privacy", title: "Browser IP leaks", state: "ok", action: "webrtc-off" },
+    { id: "leak:dns", group: "VPN leaks", title: "DNS", state: "warn", action: "vpn-protect" },
+    { id: "leak:tunnelvision", group: "VPN leaks", title: "Routes", state: "warn", action: "vpn-protect" },
+    { id: "killswitch", group: "VPN leaks", title: "Kill switch", state: "info", action: "killswitch-on" },
+  ];
+  const f = fw.parseFirewall(ok(data));
+  assert.deepEqual(plain(f.checks.map((c) => c.button)), [true, true, false, true, true]);
+  assert.deepEqual(plain(f.checks.map((c) => c.chooser)), [true, false, false, false, false]);
+  assert.equal(f.checks[4].actionLabel, "Turn the kill switch on");
+  const pattern = new RegExp(command("harden-set").args[0].pattern);
+  for (const id of Object.keys(fw.FW_FIXES)) assert.ok(pattern.test(id), id);
+  for (const p of fw.DNS_PROVIDERS) assert.ok(pattern.test("dns-" + p.id), p.id);
+  assert.ok(!pattern.test("killswitch-refresh"));
+  assert.equal(fw.fwDone("dns-mullvad"), "Lookups now go only to Mullvad, encrypted.");
+  assert.equal(fw.fwDone("killswitch-off"), "The kill switch is off.");
+  assert.equal(fw.fwDone("nope"), "");
 });

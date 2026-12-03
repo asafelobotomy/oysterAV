@@ -242,7 +242,7 @@ id = "preview-harden"
 argv = ["/usr/bin/oyst-cli", "hardening", "set", "--dry-run", "--json"]
 output = "json"
 timeout_ms = 20000
-args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit)$' }]
+args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off))$' }]
 
 [[command]]
 id = "preview-service"
@@ -423,13 +423,15 @@ preview = "preview-service"
 # The System tab's Harden button: oysterAV's one sysctl file (/etc/sysctl.d/90-oysterav-hardening.conf),
 # written or removed by its polkit helper. The helper picks the keys and values; never looser than now.
 # The Firewall tab's check-up fixes share it: fw-defaults (IPv6 filtered, incoming and forwarding blocked,
-# low logging; firewalld: no wide-open default zone) and ssh-limit. The helper reads the firewall itself.
+# low logging; firewalld: no wide-open default zone), ssh-limit, dns-PROVIDER|dns-network (private DNS),
+# webrtc-on|off (browser policy), vpn-protect|unprotect (NetworkManager VPN profiles) and killswitch-on|off.
+# The helper works each one out again as root from the system itself.
 [[command]]
 id = "harden-set"
 argv = ["/usr/bin/oyst-cli", "hardening", "set", "--confirm", "--json"]
 output = "json"
 timeout_ms = 120000
-args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit)$' }]
+args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off))$' }]
 confirm = "Change these security settings? oysterAV will ask for your password."
 preview = "preview-harden"
 

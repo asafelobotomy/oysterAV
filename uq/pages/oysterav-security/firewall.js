@@ -114,7 +114,7 @@ function parseFirewall(result) {
         rulesReadable: o.rules_readable !== false,
         rules: Array.isArray(o.rules) ? o.rules.slice(0, Logic.MAX_ROWS).filter(Logic.isObject).map(fwRule) : [],
         zones: Array.isArray(o.zones) ? o.zones.slice(0, 64).filter(Logic.isObject).map(fwZone) : [],
-        checks: Array.isArray(o.checks) ? o.checks.slice(0, 40).filter(Logic.isObject).map(fwCheck) : [],
+        checks: fwButtons(Array.isArray(o.checks) ? o.checks.slice(0, 40).filter(Logic.isObject).map(fwCheck) : []),
         blocked: fwBlocked(o.blocked),
         statusText: status
     };
@@ -122,7 +122,57 @@ function parseFirewall(result) {
 
 var FW_CHECK_STATES = { ok: "Good", warn: "Weak", info: "Note", unknown: "Can't tell" };
 /// The buttons a check may offer: `hardening set ACTION` (the page's harden-set command).
-var FW_FIXES = { "fw-defaults": "Use safe defaults", "ssh-limit": "Limit SSH" };
+var FW_FIXES = {
+    "fw-defaults": "Use safe defaults",
+    "ssh-limit": "Limit SSH",
+    "dns-quad9": "Use private DNS",
+    "dns-mullvad": "Use private DNS",
+    "dns-cloudflare": "Use private DNS",
+    "dns-network": "Use the network's DNS",
+    "webrtc-on": "Stop browser IP leaks",
+    "webrtc-off": "Remove the browser policy",
+    "vpn-protect": "Protect my VPNs",
+    "vpn-unprotect": "Undo VPN protection",
+    "killswitch-on": "Turn the kill switch on",
+    "killswitch-off": "Turn the kill switch off"
+};
+/// What each fix says once it worked (the page's outcome line).
+var FW_DONE = {
+    "fw-defaults": "The firewall now uses the safe defaults.",
+    "ssh-limit": "SSH is now rate-limited.",
+    "dns-network": "Lookups go to your network's DNS again.",
+    "webrtc-on": "Browsers now keep your addresses to themselves. Restart them to apply it.",
+    "webrtc-off": "The browser policy is removed. Restart browsers to apply it.",
+    "vpn-protect": "Your VPNs now keep DNS inside, and their routes are checked first.",
+    "vpn-unprotect": "Your VPNs are back to NetworkManager's defaults.",
+    "killswitch-on": "The kill switch is on: only VPN traffic leaves this computer.",
+    "killswitch-off": "The kill switch is off."
+};
+/// Private DNS providers the chooser offers (`hardening set dns-ID`).
+var DNS_PROVIDERS = [
+    { id: "quad9", label: "Quad9" },
+    { id: "mullvad", label: "Mullvad" },
+    { id: "cloudflare", label: "Cloudflare" }
+];
+
+function fwDone(action) {
+    if (FW_DONE[action])
+        return FW_DONE[action];
+    var p = DNS_PROVIDERS.filter(function (d) { return "dns-" + d.id === action; })[0];
+    return p ? "Lookups now go only to " + p.label + ", encrypted." : "";
+}
+
+/// Each fix gets one button, on the last row that offers it (the leak rows come before the kill
+/// switch and VPN profile rows that the fix is about); `chooser` marks the DNS row.
+function fwButtons(checks) {
+    var last = {};
+    checks.forEach(function (c, i) { last[c.action] = i; });
+    return checks.map(function (c, i) {
+        c.button = c.action !== "" && last[c.action] === i;
+        c.chooser = c.button && c.action.indexOf("dns-") === 0 && c.action !== "dns-network";
+        return c;
+    });
+}
 
 /// One check-up row; `fix` is the advice, `action` a button only for the fixes the page knows.
 function fwCheck(c) {

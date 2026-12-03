@@ -115,6 +115,24 @@
       "action": ""
     },
     {
+      "id": "dns:private",
+      "group": "Privacy",
+      "title": "Private DNS",
+      "state": "info",
+      "detail": "Lookups go to your network's DNS unencrypted, so the network sees every site you visit.",
+      "fix": "Pick a private DNS provider. Networks that block encrypted DNS (some Wi-Fi sign-in pages) then can't look names up until you switch back.",
+      "action": "dns-quad9"
+    },
+    {
+      "id": "webrtc",
+      "group": "Privacy",
+      "title": "Browser IP leaks",
+      "state": "info",
+      "detail": "Through WebRTC, any web page can learn your local address, and your real one around a VPN (Firefox).",
+      "fix": "Stop browser IP leaks sets a policy for every profile. Calls keep working.",
+      "action": "webrtc-on"
+    },
+    {
       "id": "leak:vpn",
       "group": "VPN leaks",
       "title": "VPN",
@@ -122,6 +140,15 @@
       "detail": "No VPN carries your traffic right now. These checks run while one does.",
       "fix": "",
       "action": ""
+    },
+    {
+      "id": "killswitch",
+      "group": "VPN leaks",
+      "title": "Kill switch",
+      "state": "info",
+      "detail": "Off: if the VPN drops, apps carry on over your normal connection.",
+      "fix": "Turn the kill switch on to block everything but the VPN. Turn it off before using a network that needs a sign-in page without the VPN.",
+      "action": "killswitch-on"
     }
   ],
   "blocked": {
