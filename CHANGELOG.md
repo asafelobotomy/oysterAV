@@ -2,6 +2,19 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.12.0 - 2026-12-03
+
+### Documentation
+
+- *(changelog)* V0.11.0; pin release checksums
+
+
+### Other
+
+- Dependency hygiene: shared workflows, Dependabot (#93)
+
+- 0.12.0 — private DNS, browser IP-leak policy, VPN protection, kill switch (#96)
+
 ## 0.11.0 - 2026-12-03
 
 ### Documentation

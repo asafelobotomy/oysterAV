@@ -32,7 +32,7 @@ optdepends=(
   'uq: security tile and Settings page in the uQ desktop'
 )
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('edf87cc0af6c773b41707d94c60cd59023248bda3105a5f59b1ebf592f6b7f03')
 
 conflicts+=('uq<0.3.41')  # uq-compat: from uQ's compat/family.toml
 
