@@ -1,6 +1,8 @@
 # Quarantine design (0.9.0)
 
-What the vault promises, and what it does not.
+What the vault promises, and what it does not. Since 0.10.0 a packaged install
+keeps the vault under root, out of reach of your own account: see
+[tamper-protection.md](tamper-protection.md).
 
 ## What is stored
 

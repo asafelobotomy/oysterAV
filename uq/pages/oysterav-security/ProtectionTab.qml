@@ -91,6 +91,18 @@ SettingsTab {
                     wrapMode: Text.Wrap
                     Layout.fillWidth: true
                 }
+                Repeater {
+                    model: row.modelData.events
+
+                    UqLabel {
+                        required property string modelData
+
+                        text: modelData
+                        opacity: 0.7
+                        wrapMode: Text.Wrap
+                        Layout.fillWidth: true
+                    }
+                }
                 Outcome {
                     host: tab.host
                     noteKey: row.key

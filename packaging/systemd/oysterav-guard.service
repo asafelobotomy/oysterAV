@@ -1,0 +1,15 @@
+[Unit]
+Description=oysterAV guard: keeps protection on and records tampering
+Documentation=https://github.com/asafelobotomy/oysterAV/blob/main/docs/security/tamper-protection.md
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/oysterav/oyst-helper guard
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictRealtime=yes
+LockPersonality=yes

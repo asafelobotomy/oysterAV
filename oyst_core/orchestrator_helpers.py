@@ -16,6 +16,7 @@ from oyst_core.packs.clamd_onaccess import probe_onaccess_prevention
 from oyst_core.quarantine import QuarantineVault
 from oyst_core.quarantine_guards import quarantine_refuse_reason
 from oyst_core.quarantine_meta import found_context
+from oyst_core.vaults import open_vault
 
 if TYPE_CHECKING:
     from oyst_core.events import EventLog
@@ -153,7 +154,7 @@ class OrchestratorHelpersMixin:
         ]
 
     def _quarantine_findings(self, result: ScanResult) -> None:
-        vault = QuarantineVault()
+        vault = open_vault(QuarantineVault)
         audit = SecurityAudit()
         for finding in result.findings:
             if finding.pack not in MALWARE_PACKS:

@@ -35,7 +35,7 @@ SettingsTab {
     SettingsCard {
         title: "Quarantined files"
         iconName: "security-medium"
-        help: "Infected files the scanners moved out of the way. Restore puts one back where it was found; delete removes it for good."
+        help: "Infected files the scanners moved out of the way. Restore puts one back where it was found; delete removes it for good. Both ask for an administrator's password when the files are in the system vault."
         wide: true
         Layout.fillWidth: true
         actions: [

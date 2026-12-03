@@ -12,6 +12,7 @@ from oyst_core.packs.rkhunter_resolve import (
     resolve_findings_batch,
 )
 from oyst_core.quarantine import QuarantineVault
+from oyst_core.vaults import open_vault
 
 
 def patch_scan_finding(
@@ -45,7 +46,7 @@ def quarantine_and_patch(
 ) -> dict[str, Any]:
     from oyst_core.quarantine_meta import found_context
 
-    entry = QuarantineVault().add(
+    entry = open_vault(QuarantineVault).add(
         path, threat_name, context=found_context(pack, job_id or "", "scan" if job_id else "you")
     )
     payload: dict[str, Any] = entry.model_dump(mode="json")

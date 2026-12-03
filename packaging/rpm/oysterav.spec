@@ -2,7 +2,7 @@
 # Community GitHub .rpm artifacts remain fpm-built; this .spec is the COPR path.
 
 Name:           oysterav
-Version:        0.9.0
+Version:        0.10.0
 Release:        1%{?dist}
 Summary:        Linux security orchestrator (oyst-cli + GTK4 GUI)
 License:        GPL-3.0-or-later
@@ -50,6 +50,9 @@ from oyst_core.privileged.oyst_helper import main
 main()
 EOF
 chmod 755 %{buildroot}/usr/lib/oysterav/oyst-helper
+/usr/lib/systemd/system/oysterav-guard.service
+/usr/lib/systemd/system/oysterav-guard.timer
+/usr/lib/tmpfiles.d/oysterav.conf
 install -d %{buildroot}%{_bindir}
 ln -sf ../lib/oysterav/oyst-helper %{buildroot}%{_bindir}/oyst-helper
 
@@ -61,6 +64,9 @@ install -Dm644 packaging/oysterav/flatpak/io.github.asafelobotomy.OysterAV.metai
   %{buildroot}%{_metainfodir}/io.github.asafelobotomy.OysterAV.metainfo.xml
 install -Dm644 packaging/polkit/io.github.asafelobotomy.policy \
   %{buildroot}%{_datadir}/polkit-1/actions/io.github.asafelobotomy.policy
+install -Dm644 -t %{buildroot}/usr/lib/systemd/system \
+  packaging/systemd/oysterav-guard.service packaging/systemd/oysterav-guard.timer
+install -Dm644 packaging/systemd/oysterav.tmpfiles %{buildroot}/usr/lib/tmpfiles.d/oysterav.conf
 # uQ integration (inert without uQ): uq/README.md lists what each file adds.
 install -Dm644 -t %{buildroot}%{_datadir}/uq/shell/widgets/oysterav uq/widgets/oysterav/*
 install -Dm644 -t %{buildroot}%{_datadir}/uq/settings/pages/oysterav-security \

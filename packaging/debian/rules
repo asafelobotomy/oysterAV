@@ -15,3 +15,4 @@ override_dh_auto_install:
 # dh_install cannot rename files, so install the helper under its final name.
 execute_after_dh_install:
 	install -Dm755 debian/oyst-helper.in debian/oysterav/usr/lib/oysterav/oyst-helper
+	install -Dm644 packaging/systemd/oysterav.tmpfiles debian/oysterav/usr/lib/tmpfiles.d/oysterav.conf
