@@ -86,13 +86,13 @@ def load_config() -> OysterConfig:
 
     path = cfg_facade.config_path()
     if not path.exists():
-        cfg = OysterConfig()
-        save_config(cfg)
-        return cfg
+        _write_config(OysterConfig())
+        return _with_policy(OysterConfig().model_dump())
     try:
         with path.open("rb") as f:
             raw = tomllib.load(f)
-        return OysterConfig.model_validate(_migrate_raw_config(raw))
+        OysterConfig.model_validate(_migrate_raw_config(raw))  # the user's file must be sound
+        return _with_policy(raw)
     except (tomllib.TOMLDecodeError, UnicodeDecodeError, ValidationError) as exc:
         return _recover_corrupt_config(path, exc)
 
@@ -105,7 +105,40 @@ def _recover_corrupt_config(path: Path, exc: Exception) -> OysterConfig:
         _log.error("config.toml is corrupt (%s); moved to %s, using defaults", exc, backup)
     except OSError as move_exc:
         _log.error("config.toml is corrupt (%s); backup failed: %s", exc, move_exc)
-    return OysterConfig()
+    return _with_policy(OysterConfig().model_dump())
+
+
+def _with_policy(raw: dict[str, Any]) -> OysterConfig:
+    """The config with the administrator's locked settings written over it."""
+    from oyst_core.policy import load_policy, overlay
+
+    policy = load_policy()
+    if not policy.locked:
+        return OysterConfig.model_validate(raw)
+    plain = OysterConfig.model_validate(raw).model_dump()
+    try:
+        return OysterConfig.model_validate(overlay(plain, policy))
+    except ValidationError:
+        return OysterConfig.model_validate(raw)
+
+
+def _push_locked_changes(config: OysterConfig) -> None:
+    """A changed locked setting goes to the policy (asks for an administrator)."""
+    from oyst_core.policy import load_policy
+
+    locked = load_policy().locked
+    if not locked:
+        return
+    flat = config.model_dump()
+    changed = {
+        key: flat[key.split(".")[0]][key.split(".")[1]]
+        for key, value in locked.items()
+        if flat[key.split(".")[0]][key.split(".")[1]] != value
+    }
+    if changed:
+        from oyst_core.protection import set_locked
+
+        set_locked(changed)
 
 
 _TOML_SHORT_ESCAPES = {
@@ -160,6 +193,12 @@ def _toml_str_list(values: list[str]) -> str:
 
 
 def save_config(config: OysterConfig) -> None:
+    """Store the config. Raises PermissionError when a locked setting was not approved."""
+    _push_locked_changes(config)
+    _write_config(config)
+
+
+def _write_config(config: OysterConfig) -> None:
     # Resolve via façade so monkeypatches on oyst_core.config.config_path apply.
     from oyst_core import config as cfg_facade
 

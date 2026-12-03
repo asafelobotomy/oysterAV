@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Literal
 
 from oyst_core.audit import SecurityAudit
+from oyst_core.config import set_config_value
 from oyst_core.privileged.runner import run_command
 from oyst_core.privileged.systemctl_route import run_systemctl_helper
 
@@ -15,6 +16,7 @@ ServiceName = Literal[
     "fail2ban",
     "maldet-monitor",
     "schedule-linger",
+    "protection",
 ]
 
 SERVICE_NAMES: tuple[ServiceName, ...] = (
@@ -24,6 +26,7 @@ SERVICE_NAMES: tuple[ServiceName, ...] = (
     "fail2ban",
     "maldet-monitor",
     "schedule-linger",
+    "protection",
 )
 
 
@@ -162,8 +165,31 @@ def services_status() -> dict[str, object]:
             "enabled": bool(linger.get("linger")),
             "details": linger,
         },
+        "protection": _protection_row(),
     }
     return {"services": services, "names": list(SERVICE_NAMES)}
+
+
+def _protection_row() -> dict[str, object]:
+    from oyst_core.protection import protection_status
+
+    status = protection_status(events=0)
+    on = status["state"] == "on"
+    if not status["available"]:
+        note = "Not installed"
+    elif on:
+        note = "On" if status["ok"] else f"On, but {status['problems'][0]}"
+    elif status["state"] == "off" and status["changed_by"]:
+        note = f"Off (turned off by {status['changed_by']})"
+    else:
+        note = "Off"
+    return {
+        "name": "protection",
+        "kind": "policy",
+        "running": on,
+        "enabled": on,
+        "details": {**status, "installed": bool(status["available"]), "note": note},
+    }
 
 
 def _freshclam_timer_status() -> dict[str, object]:
@@ -217,6 +243,15 @@ def set_service(
     on = state == "on"
     audit = SecurityAudit()
 
+    if name == "protection":
+        from oyst_core.protection import set_protection
+
+        result = set_protection(on, "" if on else "turned off from the Security settings")
+        ok = bool(result.get("ok"))
+        audit.log("services.set", name, success=ok, data={"state": state})
+        msg = str(result.get("error") or f"Protection is {state}")
+        return {"ok": ok, "name": name, "state": state, "boot": boot, "message": msg}
+
     if name == "clamd":
         from oyst_core.packs.clamav import ClamAVPack
 
@@ -234,9 +269,23 @@ def set_service(
 
     if name == "clamonacc":
         from oyst_core.packs.clamonacc import ClamonaccPack
+        from oyst_core.policy import is_locked
 
         clamonacc = ClamonaccPack()
-        ok, msg = clamonacc.enable() if on else clamonacc.disable()
+        try:
+            if not is_locked("clamonacc.enabled"):
+                ok, msg = clamonacc.enable() if on else clamonacc.disable()
+            elif on:
+                # Set it up first: a locked "on" that cannot start would only nag.
+                ok, msg = clamonacc.start()
+                if ok:
+                    set_config_value("clamonacc.enabled", "true")
+            else:
+                # One password: the helper records the change and stops the service.
+                set_config_value("clamonacc.enabled", "false")
+                ok, msg = True, "Real-time protection is off"
+        except PermissionError as exc:
+            ok, msg = False, str(exc)
         audit.log("services.set", name, success=ok, data={"state": state})
         return {"ok": ok, "name": name, "state": state, "boot": boot, "message": msg}
 

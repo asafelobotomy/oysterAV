@@ -14,6 +14,7 @@ from oyst_core.schedule_linger import (
     is_flatpak,
     resolve_oyst_cli_path,
 )
+from oyst_core.schedule_system import system_schedule
 from oyst_core.schedule_time import build_on_calendar as _build_on_calendar
 from oyst_core.schedule_time import describe_schedule
 from oyst_core.schedule_validate import validate_schedule_config
@@ -75,6 +76,10 @@ def _remove_legacy_units() -> list[str]:
 
 def apply_schedule(*, smoke_test: bool = False) -> dict[str, object]:
     """Write oyst-scan units from ScheduleConfig and enable/disable per config."""
+    locked = system_schedule()
+    if locked is not None:  # the policy's system timer replaces the user one
+        _run_user_systemctl(["disable", "--now", UNIT_TIMER])
+        return locked
     try:
         sched = validate_schedule_config()
     except ValueError as exc:
@@ -280,6 +285,9 @@ def _next_elapse() -> str:
 
 def get_schedule_status() -> dict[str, object]:
     """Merged schedule config + systemd timer state."""
+    locked = system_schedule()
+    if locked is not None:
+        return locked
     cfg = load_config().schedule
     try:
         on_calendar = build_on_calendar(cfg)
@@ -341,8 +349,9 @@ def run_scheduled_scan() -> dict[str, Any]:
     )
     try:  # the timer is also what keeps the vault within its keep time and size
         from oyst_core.quarantine import QuarantineVault
+        from oyst_core.vaults import open_vault
 
-        QuarantineVault().purge()
+        open_vault(QuarantineVault).purge()
     except (OSError, ValueError, RuntimeError):
         pass
     return {

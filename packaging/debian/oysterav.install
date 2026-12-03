@@ -5,6 +5,8 @@ packaging/oysterav/io.github.asafelobotomy.OysterAV.desktop usr/share/applicatio
 packaging/oysterav/oysterav-scan.desktop usr/share/kio/servicemenus/
 packaging/oysterav/flatpak/io.github.asafelobotomy.OysterAV.metainfo.xml usr/share/metainfo/
 packaging/polkit/io.github.asafelobotomy.policy usr/share/polkit-1/actions/
+packaging/systemd/oysterav-guard.service usr/lib/systemd/system/
+packaging/systemd/oysterav-guard.timer usr/lib/systemd/system/
 # uQ integration (inert without uQ): uq/README.md lists what each file adds.
 uq/widgets/oysterav/* usr/share/uq/shell/widgets/oysterav/
 uq/pages/oysterav-security/* usr/share/uq/settings/pages/oysterav-security/

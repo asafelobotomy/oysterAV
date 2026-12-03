@@ -61,6 +61,11 @@ EOF
   install -Dm644 packaging/polkit/io.github.asafelobotomy.policy \
     "$pkgdir/usr/share/polkit-1/actions/io.github.asafelobotomy.policy"
 
+  # Tamper protection: the guard's units and the root-owned state folders.
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/system" \
+    packaging/systemd/oysterav-guard.service packaging/systemd/oysterav-guard.timer
+  install -Dm644 packaging/systemd/oysterav.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/oysterav.conf"
+
   # uQ integration (inert without uQ): uq/README.md lists what each file adds.
   install -Dm644 -t "$pkgdir/usr/share/uq/shell/widgets/oysterav" uq/widgets/oysterav/*
   install -Dm644 -t "$pkgdir/usr/share/uq/settings/pages/oysterav-security" \

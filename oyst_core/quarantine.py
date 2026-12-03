@@ -7,10 +7,8 @@ be run or matches the signature that found it.
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import os
 import sqlite3
-import stat
 import uuid
 from collections.abc import Iterator
 from datetime import datetime, timedelta
@@ -20,8 +18,8 @@ from oyst_core.audit import SecurityAudit
 from oyst_core.config import load_config
 from oyst_core.models import QuarantineEntry
 from oyst_core.quarantine_allow import allow
+from oyst_core.quarantine_io import opened_source, restore_destination, write_restored
 from oyst_core.quarantine_meta import (
-    apply_restored_metadata,
     capture_metadata,
     parse_metadata,
     read_metadata,
@@ -130,58 +128,68 @@ class QuarantineVault(VaultUpkeep):
         *,
         context: dict[str, str] | None = None,
     ) -> QuarantineEntry:
-        from oyst_core.quarantine_guards import quarantine_refuse_reason
+        # The parent directory fd and the inode check before unlinking mean a
+        # parent swapped for a symlink mid-copy can never make us delete a
+        # different file than the one sealed into the vault (TOCTOU).
+        try:
+            return self._add(source, threat_name, context)
+        except PermissionError as exc:
+            raise ValueError(f"cannot open quarantine source: {exc}") from exc
 
-        refuse = quarantine_refuse_reason(source)
-        if refuse:
-            SecurityAudit().log(
-                "quarantine.refuse",
-                source,
-                success=False,
-                data={"reason": refuse, "threat": threat_name},
-            )
-            raise ValueError(refuse)
-        src = Path(source).expanduser()
-        if src.is_symlink():
-            raise ValueError("refuse to quarantine through symlink")
-        try:
-            resolved = src.resolve(strict=True)
-        except FileNotFoundError as exc:
-            raise FileNotFoundError(source) from exc
-        except OSError as exc:
-            raise ValueError(f"cannot resolve quarantine source: {exc}") from exc
-        # Work relative to a parent directory fd and verify the inode before
-        # unlinking, so a parent swapped for a symlink mid-copy can never make us
-        # delete a different file than the one copied into the vault (TOCTOU).
-        nofollow = getattr(os, "O_NOFOLLOW", 0)
-        try:
-            parent_fd = _open_dir_nofollow(resolved.parent)
-        except OSError as exc:
-            raise ValueError(f"cannot open quarantine source directory: {exc}") from exc
-        name = resolved.name
+    def _add(
+        self, source: str, threat_name: str, context: dict[str, str] | None
+    ) -> QuarantineEntry:
         dest: Path | None = None
-        entry_id = 0
-        src_fd = -1
-        try:
+        with opened_source(source, threat_name) as src:
             try:
-                src_fd = os.open(name, os.O_RDONLY | nofollow, dir_fd=parent_fd)
-            except FileNotFoundError as exc:
-                raise FileNotFoundError(source) from exc
-            except OSError as exc:
-                raise ValueError(f"cannot open quarantine source: {exc}") from exc
-            st = os.fstat(src_fd)
-            if not stat.S_ISREG(st.st_mode):
-                raise ValueError("quarantine add requires a regular file")
-            ts = datetime.now().strftime("%Y%m%d%H%M%S")
-            # Original name lives in the DB only; long names would exceed NAME_MAX.
-            dest = self.vault_dir / f"{ts}_{uuid.uuid4().hex}{SEALED_SUFFIX}"
-            out_flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | nofollow
-            out_fd = os.open(str(dest), out_flags, 0o600)
-            key = new_key()
+                dest, sha, key = self._seal_in(src.fd)
+                entry_id = self._insert(
+                    str(src.path),
+                    dest,
+                    sha,
+                    threat_name,
+                    capture_metadata(src.st, fd=src.fd, context=context),
+                    key,
+                )
+                try:
+                    src.unlink_if_unchanged()
+                except (OSError, ValueError):
+                    with self._connect() as conn:
+                        conn.execute("DELETE FROM entries WHERE id = ?", (entry_id,))
+                        conn.commit()
+                    raise
+            except Exception:
+                if dest is not None and dest.exists():
+                    dest.unlink(missing_ok=True)
+                raise
+        with contextlib.suppress(OSError, ValueError, KeyError):
+            self.purge()
+        added = self.get(entry_id)
+        if added is None:
+            raise RuntimeError("quarantine entry vanished after add")
+        return added
+
+    def _seal_in(self, src_fd: int, *, limit: int = 0) -> tuple[Path, str, bytes]:
+        """Seal everything readable from ``src_fd`` into a new vault file."""
+        ts = datetime.now().strftime("%Y%m%d%H%M%S")
+        # Original name lives in the DB only; long names would exceed NAME_MAX.
+        dest = self.vault_dir / f"{ts}_{uuid.uuid4().hex}{SEALED_SUFFIX}"
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
+        out_fd = os.open(str(dest), flags, 0o600)
+        key = new_key()
+        written = 0
+
+        def put(fd: int, data: bytes) -> None:
+            nonlocal written
+            written += len(data)
+            if limit and written > limit:
+                raise ValueError("file is larger than the quarantine vault allows")
+            _write_all(fd, data)  # looked up at call time so a test can hook it
+
+        try:
             try:
                 os.fchmod(out_fd, 0o600)
-                # Looked up at call time so a test can hook the vault's writes.
-                sha = seal_fd(src_fd, out_fd, key, write=lambda fd, data: _write_all(fd, data))
+                sha = seal_fd(src_fd, out_fd, key, write=put)
                 os.fsync(out_fd)
             finally:
                 os.close(out_fd)
@@ -190,56 +198,46 @@ class QuarantineVault(VaultUpkeep):
                 os.fsync(vault_dir_fd)
             finally:
                 os.close(vault_dir_fd)
-            current = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
-            if (current.st_dev, current.st_ino) != (st.st_dev, st.st_ino):
-                raise ValueError("quarantine source changed during copy; refusing to unlink")
-            original = _fd_dir_path(parent_fd, resolved.parent) / name
-            with self._connect() as conn:
-                cur = conn.execute(
-                    """
-                    INSERT INTO entries (
-                        original_path, vault_path, sha256,
-                        threat_name, quarantined_at, metadata, seal_key
-                    )
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        str(original),
-                        str(dest),
-                        sha,
-                        threat_name,
-                        datetime.now().isoformat(),
-                        capture_metadata(st, fd=src_fd, context=context),
-                        key.hex(),
-                    ),
-                )
-                entry_id = int(cur.lastrowid or 0)
-                if entry_id == 0:
-                    raise RuntimeError("failed to insert quarantine entry")
-                conn.commit()
-            try:
-                os.unlink(name, dir_fd=parent_fd)
-            except OSError:
-                with self._connect() as conn:
-                    conn.execute("DELETE FROM entries WHERE id = ?", (entry_id,))
-                    conn.commit()
-                raise
-            src = original
-        except Exception:
-            if dest is not None and dest.exists():
-                dest.unlink(missing_ok=True)
+        except BaseException:
+            dest.unlink(missing_ok=True)
             raise
-        finally:
-            for fd in (src_fd, parent_fd):
-                if fd >= 0:
-                    with contextlib.suppress(OSError):
-                        os.close(fd)
-        with contextlib.suppress(OSError, ValueError, KeyError):
-            self.purge()
-        added = self.get(entry_id)
-        if added is None:
-            raise RuntimeError("quarantine entry vanished after add")
-        return added
+        return dest, sha, key
+
+    def _insert(
+        self,
+        original: str,
+        dest: Path,
+        sha: str,
+        threat_name: str,
+        metadata: str,
+        key: bytes,
+        *,
+        when: datetime | None = None,
+    ) -> int:
+        with self._connect() as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO entries (
+                    original_path, vault_path, sha256,
+                    threat_name, quarantined_at, metadata, seal_key
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    original,
+                    str(dest),
+                    sha,
+                    threat_name,
+                    (when or datetime.now()).isoformat(),
+                    metadata,
+                    key.hex(),
+                ),
+            )
+            entry_id = int(cur.lastrowid or 0)
+            if entry_id == 0:
+                raise RuntimeError("failed to insert quarantine entry")
+            conn.commit()
+        return entry_id
 
     def _row_entry(self, row: sqlite3.Row) -> QuarantineEntry:
         meta = parse_metadata(row["metadata"])
@@ -318,45 +316,9 @@ class QuarantineVault(VaultUpkeep):
                 raise StillDetectedError(str(verdict["threat"]))
         with self._connect() as conn:
             meta = read_metadata(conn, entry_id)
-        original = Path(entry.original_path).expanduser()
-        dest = Path(to_dir).expanduser() / original.name if to_dir else original
-        if not dest.is_absolute() or dest.name in ("", ".", ".."):
-            raise ValueError(f"invalid restore destination: {dest}")
+        dest = restore_destination(entry.original_path, to_dir)
         # Nofollow walk of every ancestor; never mkdir from DB-sourced paths.
-        try:
-            parent_fd = _open_dir_nofollow(dest.parent)
-        except FileNotFoundError as exc:
-            raise ValueError(f"restore parent directory missing: {dest.parent}") from exc
-        except OSError as exc:
-            raise ValueError(f"refuse restore through symlink or bad parent: {exc}") from exc
-        name = dest.name
-        try:
-            if os.fstat(parent_fd).st_uid != os.getuid():
-                raise ValueError("restore parent directory not owned by current user")
-            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-            try:
-                dest_fd = os.open(name, flags, 0o600, dir_fd=parent_fd)
-            except FileExistsError as exc:
-                raise ValueError(f"refuse overwrite of existing path: {dest}") from exc
-            try:
-                hasher = hashlib.sha256()
-                for chunk in self._plain_chunks(entry, vault):
-                    hasher.update(chunk)
-                    _write_all(dest_fd, chunk)
-                if hasher.hexdigest() != entry.sha256:
-                    raise ValueError("vault file changed during restore")
-                apply_restored_metadata(dest_fd, meta)
-                os.fsync(dest_fd)
-            except BaseException:
-                with contextlib.suppress(OSError):
-                    os.unlink(name, dir_fd=parent_fd)
-                raise
-            finally:
-                os.close(dest_fd)
-            os.fsync(parent_fd)
-            restored = _fd_dir_path(parent_fd, dest.parent) / name
-        finally:
-            os.close(parent_fd)
+        restored = write_restored(dest, self._plain_chunks(entry, vault), entry.sha256, meta)
         vault.unlink()
         with self._connect() as conn:
             conn.execute("DELETE FROM entries WHERE id = ?", (entry_id,))

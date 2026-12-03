@@ -71,6 +71,10 @@ install -Dm644 packaging/oysterav/flatpak/io.github.asafelobotomy.OysterAV.metai
 install -Dm644 packaging/polkit/io.github.asafelobotomy.policy \
   "$STAGE/usr/share/polkit-1/actions/io.github.asafelobotomy.policy"
 
+install -Dm644 -t "$STAGE/usr/lib/systemd/system" \
+  packaging/systemd/oysterav-guard.service packaging/systemd/oysterav-guard.timer
+install -Dm644 packaging/systemd/oysterav.tmpfiles "$STAGE/usr/lib/tmpfiles.d/oysterav.conf"
+
 echo "==> uQ integration (inert without uQ; see uq/README.md)"
 install -Dm644 -t "$STAGE/usr/share/uq/shell/widgets/oysterav" uq/widgets/oysterav/*
 install -Dm644 -t "$STAGE/usr/share/uq/settings/pages/oysterav-security" \

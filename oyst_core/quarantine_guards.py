@@ -64,3 +64,35 @@ def quarantine_refuse_reason(path: str) -> str | None:
     if is_maldet_self_signature_path(text):
         return f"refusing to quarantine maldet signature pack path: {text}"
     return None
+
+
+# Where the root helper may take a file from on a user's say-so. Everything
+# else (/etc, /usr, /boot, /var/lib ...) belongs to the system: an infected
+# package file is fixed by reinstalling the package, never by removing it here.
+_ROOT_TAKE_PREFIXES = (
+    "/home/",
+    "/root/",
+    "/tmp/",
+    "/var/tmp/",
+    "/srv/",
+    "/opt/",
+    "/mnt/",
+    "/media/",
+    "/run/media/",
+    "/usr/local/",
+    "/var/www/",
+)
+
+
+def root_take_refuse_reason(path: str) -> str | None:
+    """Why root must not quarantine ``path`` for a user, or None when it may."""
+    import os
+
+    if not path.startswith("/") or os.path.realpath(path) != path:
+        return "give the file's real absolute path (no links)"
+    if not any(path.startswith(prefix) for prefix in _ROOT_TAKE_PREFIXES):
+        return (
+            f"{path} is a system file: oysterAV will not remove it. "
+            "If a package's file is infected, reinstall the package."
+        )
+    return quarantine_refuse_reason(path)

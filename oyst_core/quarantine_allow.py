@@ -1,6 +1,8 @@
 """Files the owner restored and asked oysterAV to stop flagging.
 
-Kept by SHA-256 in the vault database, so it follows the exact file whatever
+Kept by SHA-256 (in the vault database, or in root's /var/lib/oysterav/allowed.json
+when the system vault is in use, where only an administrator can add to it), so
+it follows the exact file whatever
 it is called or wherever it is moved, and stops applying the moment the file
 changes by a byte. It works for every engine (clamscan, clamd, real-time
 protection, maldet) because the match happens on oysterAV's side, after the
@@ -61,7 +63,17 @@ def allow(sha256: str, name: str, threat_name: str = "") -> None:
     SecurityAudit().log("quarantine.allow", sha256, success=True, data={"name": name[:255]})
 
 
+def _system() -> bool:
+    from oyst_core.sysvault import system_vault_active
+
+    return system_vault_active()
+
+
 def forget(sha256: str) -> bool:
+    if _system():  # the system list is root's: this asks for an administrator
+        from oyst_core.sysvault import call_helper
+
+        return bool(call_helper("vault-admin", ["forget", sha256]).get("ok"))
     conn = _connect()
     if conn is None:
         return False
@@ -74,6 +86,10 @@ def forget(sha256: str) -> bool:
 
 
 def list_allowed() -> list[dict[str, Any]]:
+    if _system():
+        from oyst_core.privileged.vault_store import read_allowed
+
+        return read_allowed()
     conn = _connect()
     if conn is None:
         return []
