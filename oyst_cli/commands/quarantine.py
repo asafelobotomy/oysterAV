@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import NoReturn
 
 import click
 
@@ -55,6 +56,16 @@ def _fail(entry_id: int, exc: BaseException | str, *, json_mode: bool) -> None:
     raise SystemExit(int(ExitCode.ERROR))
 
 
+def _vault_unreachable(exc: BaseException, *, json_mode: bool) -> NoReturn:
+    """A read that could not reach the vault: one clean line, never a traceback."""
+    message = str(exc) or type(exc).__name__
+    if json_mode:
+        emit({"ok": False, "error": message}, json_mode=True)
+    else:
+        click.echo(f"Error: {message}", err=True)
+    raise SystemExit(int(ExitCode.ERROR))
+
+
 @click.group("quarantine")
 def quarantine_group() -> None:
     """Manage quarantined files."""
@@ -63,7 +74,10 @@ def quarantine_group() -> None:
 @quarantine_group.command("list")
 @json_option
 def list_cmd(json_mode: bool) -> None:
-    entries = open_vault(QuarantineVault).list_entries()
+    try:
+        entries = open_vault(QuarantineVault).list_entries()
+    except _VAULT_ERRORS as exc:
+        _vault_unreachable(exc, json_mode=json_mode)
     emit([e.model_dump(mode="json") for e in entries], json_mode=json_mode)
 
 
@@ -71,7 +85,10 @@ def list_cmd(json_mode: bool) -> None:
 @click.argument("entry_id", type=int)
 @json_option
 def show_cmd(entry_id: int, json_mode: bool) -> None:
-    entry = open_vault(QuarantineVault).get(entry_id)
+    try:
+        entry = open_vault(QuarantineVault).get(entry_id)
+    except _VAULT_ERRORS as exc:
+        _vault_unreachable(exc, json_mode=json_mode)
     if not entry:
         raise click.ClickException(f"entry {entry_id} not found")
     emit(entry.model_dump(mode="json"), json_mode=json_mode)
@@ -111,7 +128,11 @@ def restore_cmd(
         message="--confirm required to restore a quarantined file",
     )
     if dry_run:
-        entry = open_vault(QuarantineVault).get(entry_id)
+        try:
+            entry = open_vault(QuarantineVault).get(entry_id)
+        except _VAULT_ERRORS as exc:
+            _fail(entry_id, exc, json_mode=json_mode)
+            return
         if not entry:
             _fail(entry_id, f"entry {entry_id} not found", json_mode=json_mode)
             return
@@ -184,7 +205,11 @@ def delete_cmd(entry_id: int, confirm: bool, dry_run: bool, json_mode: bool) -> 
         message="--confirm required to delete a quarantined file",
     )
     if dry_run:
-        entry = open_vault(QuarantineVault).get(entry_id)
+        try:
+            entry = open_vault(QuarantineVault).get(entry_id)
+        except _VAULT_ERRORS as exc:
+            _fail(entry_id, exc, json_mode=json_mode)
+            return
         if not entry:
             _fail(entry_id, f"entry {entry_id} not found", json_mode=json_mode)
             return
@@ -294,7 +319,10 @@ def add_cmd(
 @json_option
 def purge_cmd(json_mode: bool) -> None:
     """Delete entries past the keep time or over the size limit."""
-    payload = open_vault(QuarantineVault).purge()
+    try:
+        payload = open_vault(QuarantineVault).purge()
+    except _VAULT_ERRORS as exc:
+        _vault_unreachable(exc, json_mode=json_mode)
     emit(payload, json_mode=json_mode)
     if not json_mode:
         click.echo(
@@ -305,9 +333,12 @@ def purge_cmd(json_mode: bool) -> None:
 @quarantine_group.command("verify")
 @json_option
 def verify_cmd(json_mode: bool) -> None:
-    vault = open_vault(QuarantineVault)
-    bad = vault.verify()
-    orphans = vault.list_orphans()
+    try:
+        vault = open_vault(QuarantineVault)
+        bad = vault.verify()
+        orphans = vault.list_orphans()
+    except _VAULT_ERRORS as exc:
+        _vault_unreachable(exc, json_mode=json_mode)
     emit(
         {
             "invalid_entries": bad,
