@@ -121,6 +121,7 @@ def status_leaks_cmd(json_mode: bool) -> None:
     """VPN leak checks (IPv6, DNS, rogue-router routes) while a VPN carries the traffic."""
     from dataclasses import asdict
 
+    from oyst_core.killswitch import is_on
     from oyst_core.net_leaks import leak_checks
     from oyst_core.packs.firewall_view import capture
 
@@ -129,6 +130,7 @@ def status_leaks_cmd(json_mode: bool) -> None:
     data = {
         "ok": True,
         "vpn": bool(vpn and vpn["state"] == "ok"),
+        "killswitch": is_on(),
         "leaks": sum(1 for c in checks if c["state"] == "warn"),
         "checks": checks,
     }

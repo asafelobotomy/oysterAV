@@ -195,6 +195,9 @@ def test_firewall_fixture_matches_overview(tmp_path: Path, monkeypatch: pytest.M
     (tmp_path / "etc/ufw").mkdir(parents=True)
     (tmp_path / "etc/default/ufw").write_text(DEFAULTS)
     (tmp_path / "etc/ufw/ufw.conf").write_text("ENABLED=yes\nLOGLEVEL=low\n")
+    (tmp_path / "etc/resolv.conf").write_text("nameserver 127.0.0.53\n")  # systemd-resolved
+    (tmp_path / "usr/bin").mkdir(parents=True)
+    (tmp_path / "usr/bin/firefox").write_text("")
     monkeypatch.setattr(fv, "CHECK_ROOT", tmp_path)
     monkeypatch.setattr(
         fv.FirewallPack,

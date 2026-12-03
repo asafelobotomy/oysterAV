@@ -94,8 +94,8 @@ def handle_firewall_checkup(_params: dict[str, Any], _ctx: RpcContext) -> Any:
 
 def handle_firewall_net_fix(params: dict[str, Any], _ctx: RpcContext) -> Any:
     """``hardening set fw-defaults|ssh-limit``: a plan with ``dry_run``, else one password."""
+    from oyst_core.net_fix import ALL_FIXES as FIXES
     from oyst_core.net_fix import net_fix_plan, run_net_fix
-    from oyst_core.net_fix_steps import FIXES
 
     fix = (opt_str(params, "fix") or "").strip()
     if fix not in FIXES:

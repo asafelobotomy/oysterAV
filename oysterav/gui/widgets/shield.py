@@ -60,7 +60,6 @@ class ShieldPage:
         self._fw_action_btns: dict[str, Gtk.Button] = {}
         self._choose_fw_btn: Gtk.Button | None = None
         self._checkup_rows: list[Adw.ActionRow] = []
-        self._checkup_buttons: dict[str, Gtk.Button] = {}
         self._blocked_row: Adw.ActionRow
 
         root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)

@@ -69,10 +69,22 @@ def steps_for(fix: str) -> list[Step]:
 
 
 def run_net_fix(argv: Sequence[str]) -> int:
-    if len(argv) != 1 or argv[0] not in FIXES:
-        print("usage: oyst-helper net-fix " + "|".join(FIXES), file=sys.stderr)
+    from oyst_core.privileged.helper_privacy import FIXES as PRIVACY_FIXES
+    from oyst_core.privileged.helper_privacy import run_privacy_fix
+
+    if len(argv) != 1 or argv[0] not in (*FIXES, *PRIVACY_FIXES):
+        print("usage: oyst-helper net-fix " + "|".join((*FIXES, *PRIVACY_FIXES)), file=sys.stderr)
         return 2
     failed = 0
+    if argv[0] in PRIVACY_FIXES:
+        try:
+            privacy_results = run_privacy_fix(argv[0], _run)
+        except (OSError, ValueError) as exc:
+            privacy_results = [(argv[0], 2, str(exc))]
+        for label, rc, out in privacy_results:
+            print(f"{'ok' if rc == 0 else 'FAILED'}: {label}" + (f" ({out[:200]})" if rc else ""))
+            failed += rc != 0
+        return 2 if failed else 0
     for label, step in steps_for(argv[0]):
         if step == ["edit-ipv6"]:
             try:

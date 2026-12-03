@@ -137,6 +137,29 @@ PageHarness {
             tryVerify(() => root.shown("The firewall now uses the safe defaults.") !== null);
         }
 
+        function test_privacy_fixes_dns_chooser_and_kill_switch() {
+            root.fakeCtx.commands.firewall = overview({
+                checks: [
+                    { id: "dns:private", group: "Privacy", title: "Private DNS", state: "info", detail: "Lookups go to your network's DNS unencrypted.", fix: "Pick a private DNS provider.", action: "dns-quad9" },
+                    { id: "leak:ipv6", group: "VPN leaks", title: "IPv6", state: "warn", detail: "IPv6 goes around the VPN.", fix: "", action: "killswitch-on" },
+                    { id: "killswitch", group: "VPN leaks", title: "Kill switch", state: "info", detail: "Off.", fix: "", action: "killswitch-on" }
+                ],
+                blocked: { readable: true, count: 0, top_ports: [] }
+            });
+            openFirewall();
+            tryVerify(() => root.named("fw-dns-provider") !== null);
+            compare(root.allNamed("fw-fix-killswitch-on").filter(b => b.visible).length, 1, "one button per fix");
+            const pick = root.named("fw-dns-provider");
+            pick.currentIndex = 1;
+            root.press(root.named("fw-fix-dns-quad9"));
+            tryVerify(() => root.runs("harden-set").length === 1);
+            compare(root.runs("harden-set")[0][2], ["dns-mullvad"]);
+            tryVerify(() => root.shown("Lookups now go only to Mullvad, encrypted.") !== null);
+            root.press(root.named("fw-fix-killswitch-on"));
+            tryVerify(() => root.runs("harden-set").length === 2);
+            compare(root.runs("harden-set")[1][2], ["killswitch-on"]);
+        }
+
         function test_checkup_without_fixes_shows_no_buttons() {
             openFirewall();
             tryVerify(() => root.named("fw-check-fw:ipv6") !== null);
