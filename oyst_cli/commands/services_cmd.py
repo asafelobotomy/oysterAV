@@ -42,11 +42,18 @@ def services_set_cmd(
         table = services_status().get("services")
         current = table.get(name) if isinstance(table, dict) else None
         running = bool(current.get("running")) if isinstance(current, dict) else False
+        detail = "Asks for your password through oysterAV's helper"
+        if name == "protection":
+            detail = (
+                "Asks for an administrator's password. Recorded with your name in the tamper log."
+                if state == "off"
+                else "Starts the guard and locks today's protection settings. Asks for a password."
+            )
         steps = [
             change(
                 f"Turn {name} {state}",
                 group="Services",
-                detail="Asks for your password through oysterAV's helper",
+                detail=detail,
                 reversible=True,
             )
         ]

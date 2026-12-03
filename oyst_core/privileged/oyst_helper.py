@@ -128,7 +128,7 @@ def run_helper_argv(argv: Sequence[str]) -> int:
             "usage: oyst-helper run|install-script|firewall|fail2ban|"
             "systemctl|systemctl-up|maldet-config|rkhunter-whitelist|"
             "clamd-cocontrol|setup-harden|setup-concert|scan-concert|update-concert|"
-            "sysctl-harden|net-fix",
+            "sysctl-harden|net-fix|vault|vault-admin|policy-set|protection",
             file=sys.stderr,
         )
         return 2
@@ -145,6 +145,25 @@ def run_helper_argv(argv: Sequence[str]) -> int:
         return run_sysctl_harden(argv[1:])
     if subcommand == "net-fix":
         return run_net_fix(argv[1:])
+    if subcommand == "guard":
+        if os.geteuid() != 0 or os.environ.get("PKEXEC_UID"):
+            print("guard runs from oysterav-guard.service", file=sys.stderr)
+            return 2
+        from oyst_core.privileged import guard
+
+        guard.main()
+        return 0
+    if subcommand in ("vault", "vault-admin"):
+        from oyst_core.privileged import helper_vault
+
+        run = helper_vault.run_vault if subcommand == "vault" else helper_vault.run_vault_admin
+        return run(argv[1:])
+    if subcommand in ("policy-set", "protection"):
+        from oyst_core.privileged import helper_policy
+
+        if subcommand == "policy-set":
+            return helper_policy.run_policy_set(argv[1:])
+        return helper_policy.run_protection(argv[1:])
     if subcommand == "run":
         try:
             cmd = resolve_trusted_argv(_validate_run_argv(argv[1:]))

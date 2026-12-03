@@ -1,0 +1,47 @@
+"""Append-only record of what the guard put right and who changed protection."""
+
+from __future__ import annotations
+
+import contextlib
+import json
+import os
+from typing import Any
+
+from oyst_core import system_paths
+from oyst_core.policy import now_iso
+
+MAX_LINES = 500
+
+
+def caller_uid() -> int:
+    """Who asked: the user behind pkexec, else whoever is running this."""
+    raw = os.environ.get("PKEXEC_UID", "")
+    return int(raw) if raw.isdigit() else os.getuid()
+
+
+def caller_name() -> str:
+    import pwd
+
+    uid = caller_uid()
+    try:
+        return pwd.getpwuid(uid).pw_name
+    except KeyError:
+        return str(uid)
+
+
+def record(kind: str, message: str, **data: Any) -> dict[str, Any]:
+    """Add one line; the file is world-readable so the desktop can show it."""
+    event: dict[str, Any] = {"at": now_iso(), "kind": kind, "message": message[:300]}
+    if data:
+        event["data"] = data
+    path = system_paths.TAMPER_LOG
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines: list[str] = []
+    with contextlib.suppress(OSError):
+        if not path.is_symlink():
+            lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    lines.append(json.dumps(event, ensure_ascii=True, sort_keys=True))
+    from oyst_core.privileged.safe_write import write_text_nofollow
+
+    write_text_nofollow(path, "\n".join(lines[-MAX_LINES:]) + "\n", mode=0o644)
+    return event

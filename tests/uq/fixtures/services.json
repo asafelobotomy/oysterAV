@@ -130,6 +130,29 @@
         "available": true,
         "enable_hint": "loginctl enable-linger root"
       }
+    },
+    "protection": {
+      "name": "protection",
+      "kind": "policy",
+      "running": true,
+      "enabled": true,
+      "details": {
+        "available": true,
+        "installed": true,
+        "state": "on",
+        "ok": true,
+        "note": "On",
+        "locked": [
+          "clamonacc.enabled"
+        ],
+        "events": [
+          {
+            "at": "2026-12-03T01:02:32+00:00",
+            "kind": "guard.fixed",
+            "message": "Real-time protection (clamav-clamonacc) was off: started again"
+          }
+        ]
+      }
     }
   },
   "names": [
@@ -138,6 +161,7 @@
     "freshclam-timer",
     "fail2ban",
     "maldet-monitor",
-    "schedule-linger"
+    "schedule-linger",
+    "protection"
   ]
 }

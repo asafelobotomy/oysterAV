@@ -12,14 +12,16 @@ from oyst_cli.output import emit
 from oyst_core.models import ExitCode
 from oyst_core.plan import change, plan_doc, refused
 from oyst_core.quarantine import QuarantineVault, StillDetectedError
+from oyst_core.vaults import open_vault
 
 
 def _vault_size(entry: object) -> int | None:
     """Bytes of the vaulted copy, or None when it is missing."""
     try:
         return Path(str(getattr(entry, "vault_path", ""))).stat().st_size
-    except OSError:
-        return None
+    except OSError:  # the system vault is root's: use the size recorded with the entry
+        size = getattr(entry, "size", None)
+        return size if isinstance(size, int) else None
 
 
 def _where(entry: object) -> tuple[str, str]:
@@ -61,7 +63,7 @@ def quarantine_group() -> None:
 @quarantine_group.command("list")
 @json_option
 def list_cmd(json_mode: bool) -> None:
-    entries = QuarantineVault().list_entries()
+    entries = open_vault(QuarantineVault).list_entries()
     emit([e.model_dump(mode="json") for e in entries], json_mode=json_mode)
 
 
@@ -69,7 +71,7 @@ def list_cmd(json_mode: bool) -> None:
 @click.argument("entry_id", type=int)
 @json_option
 def show_cmd(entry_id: int, json_mode: bool) -> None:
-    entry = QuarantineVault().get(entry_id)
+    entry = open_vault(QuarantineVault).get(entry_id)
     if not entry:
         raise click.ClickException(f"entry {entry_id} not found")
     emit(entry.model_dump(mode="json"), json_mode=json_mode)
@@ -109,7 +111,7 @@ def restore_cmd(
         message="--confirm required to restore a quarantined file",
     )
     if dry_run:
-        entry = QuarantineVault().get(entry_id)
+        entry = open_vault(QuarantineVault).get(entry_id)
         if not entry:
             _fail(entry_id, f"entry {entry_id} not found", json_mode=json_mode)
             return
@@ -138,7 +140,7 @@ def restore_cmd(
             click.echo(f"Would restore entry {entry_id} to {dest_text}")
         return
     try:
-        dest = QuarantineVault().restore(
+        dest = open_vault(QuarantineVault).restore(
             entry_id,
             to_dir=to_dir or None,
             rescan=True,
@@ -182,7 +184,7 @@ def delete_cmd(entry_id: int, confirm: bool, dry_run: bool, json_mode: bool) -> 
         message="--confirm required to delete a quarantined file",
     )
     if dry_run:
-        entry = QuarantineVault().get(entry_id)
+        entry = open_vault(QuarantineVault).get(entry_id)
         if not entry:
             _fail(entry_id, f"entry {entry_id} not found", json_mode=json_mode)
             return
@@ -210,7 +212,7 @@ def delete_cmd(entry_id: int, confirm: bool, dry_run: bool, json_mode: bool) -> 
             click.echo(f"Would delete entry {entry_id}")
         return
     try:
-        QuarantineVault().delete(entry_id)
+        open_vault(QuarantineVault).delete(entry_id)
     except _VAULT_ERRORS as exc:
         _fail(entry_id, exc, json_mode=json_mode)
         return
@@ -270,13 +272,16 @@ def add_cmd(
         else:
             click.echo(f"Would quarantine {path}" if size is not None else doc["reason"])
         return
-    payload = quarantine_and_patch(
-        path,
-        threat,
-        job_id=job_id or None,
-        pack=pack,
-        message=message,
-    )
+    try:
+        payload = quarantine_and_patch(
+            path, threat, job_id=job_id or None, pack=pack, message=message
+        )
+    except _VAULT_ERRORS as exc:
+        if json_mode:
+            emit({"ok": False, "path": path, "error": str(exc)}, json_mode=True)
+        else:
+            click.echo(f"Error: {exc}", err=True)
+        raise SystemExit(int(ExitCode.ERROR)) from exc
     if json_mode:
         emit(payload, json_mode=True)
     else:
@@ -289,7 +294,7 @@ def add_cmd(
 @json_option
 def purge_cmd(json_mode: bool) -> None:
     """Delete entries past the keep time or over the size limit."""
-    payload = QuarantineVault().purge()
+    payload = open_vault(QuarantineVault).purge()
     emit(payload, json_mode=json_mode)
     if not json_mode:
         click.echo(
@@ -300,7 +305,7 @@ def purge_cmd(json_mode: bool) -> None:
 @quarantine_group.command("verify")
 @json_option
 def verify_cmd(json_mode: bool) -> None:
-    vault = QuarantineVault()
+    vault = open_vault(QuarantineVault)
     bad = vault.verify()
     orphans = vault.list_orphans()
     emit(
@@ -332,7 +337,7 @@ def reconcile_cmd(
     dry_run: bool,
     json_mode: bool,
 ) -> None:
-    vault = QuarantineVault()
+    vault = open_vault(QuarantineVault)
     orphans = vault.list_orphans()
     if delete_orphans:
         require_confirm(

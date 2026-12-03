@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 import os
+import stat
 import tempfile
 import time
 import tomllib
@@ -18,24 +19,38 @@ from oyst_core.config_models import OysterConfig
 _log = logging.getLogger(__name__)
 
 
-def config_dir() -> Path:
-    path = Path.home() / ".config" / "oysterav"
-    path.mkdir(parents=True, exist_ok=True)
+def _private_dir(path: Path, kind: str) -> Path:
+    """``path``, made private; a per-user temp folder when the home is not writable.
+
+    Scanner accounts (clamd's ``clamav``) have ``/`` as their home, and the
+    real-time handler still has to run as them.
+    """
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        base = Path(tempfile.gettempdir()) / f"oysterav-{os.geteuid()}"
+        try:
+            os.mkdir(base, 0o700)
+        except FileExistsError:
+            pass
+        st = os.lstat(base)
+        if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid() or st.st_mode & 0o077:
+            raise  # someone else's folder under that name: do not use it
+        (base / kind).mkdir(mode=0o700, exist_ok=True)
+        return base / kind
     try:
         path.chmod(0o700)
     except OSError:
         pass
     return path
+
+
+def config_dir() -> Path:
+    return _private_dir(Path.home() / ".config" / "oysterav", "config")
 
 
 def data_dir() -> Path:
-    path = Path.home() / ".local" / "share" / "oysterav"
-    path.mkdir(parents=True, exist_ok=True)
-    try:
-        path.chmod(0o700)
-    except OSError:
-        pass
-    return path
+    return _private_dir(Path.home() / ".local" / "share" / "oysterav", "data")
 
 
 def config_path() -> Path:
@@ -86,13 +101,13 @@ def load_config() -> OysterConfig:
 
     path = cfg_facade.config_path()
     if not path.exists():
-        cfg = OysterConfig()
-        save_config(cfg)
-        return cfg
+        _write_config(OysterConfig())
+        return _with_policy(OysterConfig().model_dump())
     try:
         with path.open("rb") as f:
             raw = tomllib.load(f)
-        return OysterConfig.model_validate(_migrate_raw_config(raw))
+        OysterConfig.model_validate(_migrate_raw_config(raw))  # the user's file must be sound
+        return _with_policy(raw)
     except (tomllib.TOMLDecodeError, UnicodeDecodeError, ValidationError) as exc:
         return _recover_corrupt_config(path, exc)
 
@@ -105,7 +120,40 @@ def _recover_corrupt_config(path: Path, exc: Exception) -> OysterConfig:
         _log.error("config.toml is corrupt (%s); moved to %s, using defaults", exc, backup)
     except OSError as move_exc:
         _log.error("config.toml is corrupt (%s); backup failed: %s", exc, move_exc)
-    return OysterConfig()
+    return _with_policy(OysterConfig().model_dump())
+
+
+def _with_policy(raw: dict[str, Any]) -> OysterConfig:
+    """The config with the administrator's locked settings written over it."""
+    from oyst_core.policy import load_policy, overlay
+
+    policy = load_policy()
+    if not policy.locked:
+        return OysterConfig.model_validate(raw)
+    plain = OysterConfig.model_validate(raw).model_dump()
+    try:
+        return OysterConfig.model_validate(overlay(plain, policy))
+    except ValidationError:
+        return OysterConfig.model_validate(raw)
+
+
+def _push_locked_changes(config: OysterConfig) -> None:
+    """A changed locked setting goes to the policy (asks for an administrator)."""
+    from oyst_core.policy import load_policy
+
+    locked = load_policy().locked
+    if not locked:
+        return
+    flat = config.model_dump()
+    changed = {
+        key: flat[key.split(".")[0]][key.split(".")[1]]
+        for key, value in locked.items()
+        if flat[key.split(".")[0]][key.split(".")[1]] != value
+    }
+    if changed:
+        from oyst_core.protection import set_locked
+
+        set_locked(changed)
 
 
 _TOML_SHORT_ESCAPES = {
@@ -160,6 +208,12 @@ def _toml_str_list(values: list[str]) -> str:
 
 
 def save_config(config: OysterConfig) -> None:
+    """Store the config. Raises PermissionError when a locked setting was not approved."""
+    _push_locked_changes(config)
+    _write_config(config)
+
+
+def _write_config(config: OysterConfig) -> None:
     # Resolve via façade so monkeypatches on oyst_core.config.config_path apply.
     from oyst_core import config as cfg_facade
 

@@ -32,6 +32,7 @@ _SERVICE_TITLES = {
     "fail2ban": "Block repeated sign-in attempts (fail2ban)",
     "maldet-monitor": "Malware Detect folder watch",
     "schedule-linger": "Run scheduled scans while signed out",
+    "protection": "Tamper protection",
 }
 
 
@@ -64,7 +65,8 @@ def build_services_group(
 
     switches: dict[str, Adw.SwitchRow] = {}
     status_rows: dict[str, Adw.ActionRow] = {}
-    for name in SERVICE_NAMES:
+    # Tamper protection first: it is what keeps the rest on.
+    for name in sorted(SERVICE_NAMES, key=lambda n: n != "protection"):
         title = _SERVICE_TITLES.get(name, name)
         if name == "clamonacc":
             # Enable/disable lives under Real-time (single control plane).
@@ -94,6 +96,9 @@ def build_services_group(
             )
         if not helper_ok:
             return "Needs the admin helper. Use Install above."
+        if name == "protection":
+            note = str((info.get("details") or {}).get("note") or "Off")
+            return f"{note}. Keeps the scanners on and the protection settings locked."
         running = bool(info.get("running"))
         enabled = bool(info.get("enabled"))
         base = "Running" if running else "Stopped"

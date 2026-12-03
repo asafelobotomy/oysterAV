@@ -7,13 +7,14 @@ from typing import TYPE_CHECKING, Any
 from oyst_core.quarantine import QuarantineVault
 from oyst_core.rpc_errors import RpcNotFoundError
 from oyst_core.rpc_handlers.params import opt_bool, opt_int, opt_limit, opt_str, req_int, req_str
+from oyst_core.vaults import open_vault
 
 if TYPE_CHECKING:
     from oyst_core.rpc_handlers import RpcContext
 
 
 def handle_quarantine_list(_params: dict[str, Any], _ctx: RpcContext) -> Any:
-    return [e.model_dump(mode="json") for e in QuarantineVault().list_entries()]
+    return [e.model_dump(mode="json") for e in open_vault(QuarantineVault).list_entries()]
 
 
 def _require_entry(vault: QuarantineVault, entry_id: int) -> Any:
@@ -25,7 +26,7 @@ def _require_entry(vault: QuarantineVault, entry_id: int) -> Any:
 
 def handle_quarantine_restore(params: dict[str, Any], _ctx: RpcContext) -> Any:
     entry_id = req_int(params, "id")
-    vault = QuarantineVault()
+    vault = open_vault(QuarantineVault)
     entry = _require_entry(vault, entry_id)
     if opt_bool(params, "dry_run"):
         return {"ok": True, "dry_run": True, "id": entry_id, "path": entry.original_path}
@@ -43,7 +44,7 @@ def handle_quarantine_restore(params: dict[str, Any], _ctx: RpcContext) -> Any:
 
 def handle_quarantine_delete(params: dict[str, Any], _ctx: RpcContext) -> Any:
     entry_id = req_int(params, "id")
-    vault = QuarantineVault()
+    vault = open_vault(QuarantineVault)
     _require_entry(vault, entry_id)
     if opt_bool(params, "dry_run"):
         return {"ok": True, "dry_run": True, "id": entry_id}
@@ -52,7 +53,7 @@ def handle_quarantine_delete(params: dict[str, Any], _ctx: RpcContext) -> Any:
 
 
 def handle_quarantine_verify(_params: dict[str, Any], _ctx: RpcContext) -> Any:
-    vault = QuarantineVault()
+    vault = open_vault(QuarantineVault)
     bad = vault.verify()
     orphans = vault.list_orphans()
     return {

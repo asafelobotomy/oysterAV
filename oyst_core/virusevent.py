@@ -17,6 +17,7 @@ from oyst_core.events import EventLog
 from oyst_core.packs.clamd_onaccess import discover_clamd_conf_paths
 from oyst_core.quarantine import QuarantineVault
 from oyst_core.quarantine_allow import is_allowed
+from oyst_core.vaults import open_vault
 
 OYSTERAV_MARK = "oyst-virusevent"
 ENV_FILENAME = "CLAM_VIRUSEVENT_FILENAME"
@@ -237,7 +238,7 @@ def handle_virusevent(
         try:
             from oyst_core.quarantine_meta import found_context
 
-            QuarantineVault().add(
+            open_vault(QuarantineVault).add(
                 str(path), virus, context=found_context("clamonacc", "", "real-time protection")
             )
             quarantined = True

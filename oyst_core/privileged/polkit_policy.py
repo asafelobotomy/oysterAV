@@ -14,6 +14,7 @@ def _action_xml(
     message: str,
     argv1: str,
     allow_active: str,
+    allow_any: str = "auth_admin",
 ) -> str:
     return textwrap.dedent(
         f"""\
@@ -21,8 +22,8 @@ def _action_xml(
             <description>{description}</description>
             <message>{message}</message>
             <defaults>
-              <allow_any>auth_admin</allow_any>
-              <allow_inactive>auth_admin</allow_inactive>
+              <allow_any>{allow_any}</allow_any>
+              <allow_inactive>{allow_any}</allow_inactive>
               <allow_active>{allow_active}</allow_active>
             </defaults>
             <annotate key="org.freedesktop.policykit.exec.path">{HELPER_EXEC_PATH}</annotate>
@@ -31,6 +32,48 @@ def _action_xml(
           </action>
         """,
     )
+
+
+def _protection_actions() -> list[str]:
+    return [
+        # No password: handing a file to the root-owned vault only adds protection,
+        # and it has to work from a scheduled scan with nobody signed in.
+        _action_xml(
+            action_id="io.github.asafelobotomy.helper.vault",
+            description="Hand a file to the oysterAV quarantine vault",
+            message="oysterAV is moving a file into the quarantine vault",
+            argv1="vault",
+            allow_active="yes",
+            allow_any="yes",
+        ),
+        _action_xml(
+            action_id="io.github.asafelobotomy.helper.vault-admin",
+            description="Restore or delete a quarantined file",
+            message=(
+                "Authentication is required to restore or permanently delete a quarantined "
+                "file, or to quarantine a file that is not yours"
+            ),
+            argv1="vault-admin",
+            allow_active="auth_admin",
+        ),
+        _action_xml(
+            action_id="io.github.asafelobotomy.helper.policy-set",
+            description="Change a locked oysterAV protection setting",
+            message=(
+                "Authentication is required to change a locked oysterAV setting "
+                "(real-time protection, exclusions, scheduled scans, quarantine)"
+            ),
+            argv1="policy-set",
+            allow_active="auth_admin",
+        ),
+        _action_xml(
+            action_id="io.github.asafelobotomy.helper.protection",
+            description="Turn oysterAV protection on or off",
+            message="Authentication is required to turn oysterAV protection on or off",
+            argv1="protection",
+            allow_active="auth_admin",
+        ),
+    ]
 
 
 def build_polkit_policy() -> str:
@@ -182,6 +225,7 @@ def build_polkit_policy() -> str:
             argv1="run-sealed",
             allow_active="auth_admin",
         ),
+        *_protection_actions(),
     ]
     body = "\n".join(actions)
     return (

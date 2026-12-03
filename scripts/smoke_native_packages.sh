@@ -40,6 +40,8 @@ test -x /usr/bin/oyst-cli
 test -x /usr/bin/oysterav
 test -x /usr/lib/oysterav/oyst-helper
 test -f /usr/share/polkit-1/actions/io.github.asafelobotomy.policy
+test -f /usr/lib/systemd/system/oysterav-guard.timer
+test -f /usr/lib/tmpfiles.d/oysterav.conf
 head -1 /usr/bin/oyst-cli | grep -qx '#!/usr/bin/python3 -I'
 if find /usr/lib/oysterav/python -perm /022 | grep -q .; then
   echo "group/world-writable files under the private prefix" >&2; exit 1

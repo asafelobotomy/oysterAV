@@ -249,7 +249,7 @@ id = "preview-service"
 argv = ["/usr/bin/oyst-cli", "services", "set", "--dry-run", "--json"]
 output = "json"
 timeout_ms = 20000
-args = [{ name = "service", pattern = '^(clamd|clamonacc|freshclam-timer|fail2ban|maldet-monitor|schedule-linger)$' }, { name = "state", pattern = '^(on|off)$' }]
+args = [{ name = "service", pattern = '^(clamd|clamonacc|freshclam-timer|fail2ban|maldet-monitor|schedule-linger|protection)$' }, { name = "state", pattern = '^(on|off)$' }]
 
 # ---- First-time setup ---------------------------------------------------------------------------
 # The same guided setup oysterAV's window runs (`oyst-cli setup run`): scanners, the daily scan timer,
@@ -416,7 +416,7 @@ id = "service-set"
 argv = ["/usr/bin/oyst-cli", "services", "set", "--confirm", "--json"]
 output = "json"
 timeout_ms = 120000
-args = [{ name = "service", pattern = '^(clamd|clamonacc|freshclam-timer|fail2ban|maldet-monitor|schedule-linger)$' }, { name = "state", pattern = '^(on|off)$' }]
+args = [{ name = "service", pattern = '^(clamd|clamonacc|freshclam-timer|fail2ban|maldet-monitor|schedule-linger|protection)$' }, { name = "state", pattern = '^(on|off)$' }]
 confirm = "Change the %s service? oysterAV may ask for your password."
 preview = "preview-service"
 

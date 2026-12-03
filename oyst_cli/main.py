@@ -32,6 +32,7 @@ from oyst_cli.commands.packs import (
     rkhunter_group,
     unhide_group,
 )
+from oyst_cli.commands.protection_cmd import protection_group
 from oyst_cli.commands.quarantine import quarantine_group
 from oyst_cli.commands.runtime_cmd import runtime_group
 from oyst_cli.commands.scan import scan_cmd
@@ -115,6 +116,7 @@ def _register_commands() -> None:
     cli.add_command(virusevent_group)
     cli.add_command(maintenance_group)
     cli.add_command(quarantine_group)
+    cli.add_command(protection_group)
     cli.add_command(config_group)
     cli.add_command(schedule_group)
     cli.add_command(desktop_group)

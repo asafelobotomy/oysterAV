@@ -440,6 +440,20 @@ oyst-cli services set schedule-linger on
 
 Logical services wrap pack/helper paths (polkit prompts unless a grant is installed).
 
+## Protection
+
+```bash
+oyst-cli protection status --json           # on/off, locked settings, what the guard fixed
+oyst-cli protection on                      # start the guard, lock today's protection settings
+oyst-cli protection off --confirm --reason "testing a game"
+oyst-cli services set protection on --confirm --json    # the same switch, as uQ Settings uses it
+```
+
+On and off ask for an administrator's password. While protection is on,
+`config set` of a locked setting (`clamonacc.*`, `scan.exclude_dirs`,
+`clamav.ignore_sigs`, `quarantine.auto|keep_days|max_mb`, `schedule.*`) asks
+too. Design and limits: [docs/security/tamper-protection.md](../security/tamper-protection.md).
+
 ## Auth (passwordless service lifecycle)
 
 ```bash

@@ -209,4 +209,56 @@
   <annotate key="org.freedesktop.policykit.exec.argv1">run-sealed</annotate>
   <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
 </action>
+
+<action id="io.github.asafelobotomy.helper.vault">
+  <description>Hand a file to the oysterAV quarantine vault</description>
+  <message>oysterAV is moving a file into the quarantine vault</message>
+  <defaults>
+    <allow_any>yes</allow_any>
+    <allow_inactive>yes</allow_inactive>
+    <allow_active>yes</allow_active>
+  </defaults>
+  <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/oysterav/oyst-helper</annotate>
+  <annotate key="org.freedesktop.policykit.exec.argv1">vault</annotate>
+  <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+</action>
+
+<action id="io.github.asafelobotomy.helper.vault-admin">
+  <description>Restore or delete a quarantined file</description>
+  <message>Authentication is required to restore or permanently delete a quarantined file, or to quarantine a file that is not yours</message>
+  <defaults>
+    <allow_any>auth_admin</allow_any>
+    <allow_inactive>auth_admin</allow_inactive>
+    <allow_active>auth_admin</allow_active>
+  </defaults>
+  <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/oysterav/oyst-helper</annotate>
+  <annotate key="org.freedesktop.policykit.exec.argv1">vault-admin</annotate>
+  <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+</action>
+
+<action id="io.github.asafelobotomy.helper.policy-set">
+  <description>Change a locked oysterAV protection setting</description>
+  <message>Authentication is required to change a locked oysterAV setting (real-time protection, exclusions, scheduled scans, quarantine)</message>
+  <defaults>
+    <allow_any>auth_admin</allow_any>
+    <allow_inactive>auth_admin</allow_inactive>
+    <allow_active>auth_admin</allow_active>
+  </defaults>
+  <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/oysterav/oyst-helper</annotate>
+  <annotate key="org.freedesktop.policykit.exec.argv1">policy-set</annotate>
+  <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+</action>
+
+<action id="io.github.asafelobotomy.helper.protection">
+  <description>Turn oysterAV protection on or off</description>
+  <message>Authentication is required to turn oysterAV protection on or off</message>
+  <defaults>
+    <allow_any>auth_admin</allow_any>
+    <allow_inactive>auth_admin</allow_inactive>
+    <allow_active>auth_admin</allow_active>
+  </defaults>
+  <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/oysterav/oyst-helper</annotate>
+  <annotate key="org.freedesktop.policykit.exec.argv1">protection</annotate>
+  <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+</action>
 </policyconfig>

@@ -1,0 +1,5 @@
+# oysterAV: root-owned state. The quarantine vault is root only; the status
+# files beside it are world-readable so the desktop can show them.
+d /var/lib/oysterav 0755 root root -
+d /var/lib/oysterav/quarantine 0700 root root -
+d /etc/oysterav 0755 root root -

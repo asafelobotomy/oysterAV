@@ -155,6 +155,14 @@ def quarantine_count(vault_dir: Path) -> int:
     return int(row[0]) if row else 0
 
 
+def _count(vault_dir: Path | None) -> int:
+    if vault_dir is not None:
+        return quarantine_count(vault_dir)
+    from oyst_core.vaults import vault_count
+
+    return vault_count(lambda: quarantine_count(_vault_dir()))
+
+
 def _signature_age_hours() -> float | None:
     from oyst_core.packs.freshclam import FreshclamPack
 
@@ -248,6 +256,11 @@ def build_summary(
     state, reasons = classify(last_scan=last, signature_age_hours=sig)
     if checks is None:
         checks = [firewall_check()]
+        from oyst_core.protection import protection_check
+
+        guarded = protection_check()
+        if guarded is not None:
+            checks.append(guarded)
         if deep:
             checks.append(boot_guard_check())
     for check in checks:
@@ -272,7 +285,7 @@ def build_summary(
         "open_findings": int(last.get("open_findings_count") or 0) if last else 0,
         "signature_age_hours": None if sig is None else round(sig, 1),
         "signatures_stale": sig is None or sig > SIGNATURE_STALE_HOURS,
-        "quarantine_count": quarantine_count(vault_dir or _vault_dir()),
+        "quarantine_count": _count(vault_dir),
         "checks": checks,
         "setup_completed": _setup_completed() if setup_completed is None else setup_completed,
     }

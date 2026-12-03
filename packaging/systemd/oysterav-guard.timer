@@ -1,0 +1,11 @@
+[Unit]
+Description=oysterAV guard, every five minutes
+Documentation=https://github.com/asafelobotomy/oysterAV/blob/main/docs/security/tamper-protection.md
+
+[Timer]
+OnBootSec=90s
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

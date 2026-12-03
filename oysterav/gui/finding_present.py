@@ -247,6 +247,11 @@ def stored_text(entry: dict[str, object]) -> str:
     found = str(entry.get("found_by") or "")
     engine = str(entry.get("engine") or "")
     by = f" Found by {found}{' (' + engine + ')' if engine else ''}." if found else ""
+    if str(entry.get("vault_path") or "").startswith("/var/lib/oysterav/"):
+        return (
+            "Encrypted in the system vault, out of reach of your account. "
+            f"Restoring or deleting it asks for an administrator's password.{by}"
+        )
     return f"Encrypted, so it cannot run or be opened.{by}"
 
 
