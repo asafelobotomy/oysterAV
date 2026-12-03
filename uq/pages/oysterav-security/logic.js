@@ -20,6 +20,7 @@ var QUARANTINE_LABELS = { auto: "As in preferences", on: "Always", off: "Never" 
 
 // What each service is for, in the order the Protection tab lists them.
 var SERVICES = [
+    { name: "protection", label: "Tamper protection", help: "Keeps the scanners on, locks the protection settings and guards the quarantine. Turning it off asks for an administrator's password and is recorded." },
     { name: "clamd", label: "Background virus scanner", help: "Keeps the virus definitions loaded, so scans start at once." },
     { name: "clamonacc", label: "On-access scanning", help: "Scans a file when it is opened, in the folders set under Preferences." },
     { name: "freshclam-timer", label: "Signature updates", help: "Fetches new virus signatures in the background." },
@@ -33,7 +34,7 @@ var SERVICES = [
 var FOLDER = "^/[^\\x00-\\x1f\\x7f]*$";
 var ENTRY = "^[1-9][0-9]{0,8}$";
 var THREAT = "^[A-Za-z0-9][A-Za-z0-9._:/+() -]{0,199}$";
-var SERVICE = "^(clamd|clamonacc|freshclam-timer|fail2ban|maldet-monitor|schedule-linger)$";
+var SERVICE = "^(clamd|clamonacc|freshclam-timer|fail2ban|maldet-monitor|schedule-linger|protection)$";
 // The firewall's values (oyst-cli firewall ...). A port is one number or a range "1714:1764"; a source is
 // "anywhere" or an address or network.
 var FW_STATE = "^(on|off)$";

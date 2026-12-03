@@ -32,6 +32,7 @@ _SERVICE_TITLES = {
     "fail2ban": "Block repeated sign-in attempts (fail2ban)",
     "maldet-monitor": "Malware Detect folder watch",
     "schedule-linger": "Run scheduled scans while signed out",
+    "protection": "Tamper protection",
 }
 
 
@@ -94,6 +95,9 @@ def build_services_group(
             )
         if not helper_ok:
             return "Needs the admin helper. Use Install above."
+        if name == "protection":
+            note = str((info.get("details") or {}).get("note") or "Off")
+            return f"{note}. Keeps the scanners on and the settings locked; asks for a password."
         running = bool(info.get("running"))
         enabled = bool(info.get("enabled"))
         base = "Running" if running else "Stopped"

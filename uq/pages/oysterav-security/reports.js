@@ -52,7 +52,8 @@ function baseName(path) {
 
 /// "Encrypted · deleted for good on 2027-03-03": how an entry is kept and for how long.
 function keptText(e) {
-    var how = e.sealed === false ? "Unchanged copy from an older oysterAV" : "Encrypted, cannot run";
+    var system = String(e.vault_path || "").indexOf("/var/lib/oysterav/") === 0;
+    var how = e.sealed === false ? "Unchanged copy from an older oysterAV" : (system ? "Encrypted in the system vault" : "Encrypted, cannot run");
     var until = /^\d{4}-\d{2}-\d{2}/.test(String(e.expires_at || "")) ? String(e.expires_at).slice(0, 10) : "";
     return how + (until ? " · deleted for good on " + until : " · kept until you delete it");
 }
@@ -137,6 +138,15 @@ function scheduleRunOutcome(result) {
 // ---- Services -----------------------------------------------------------------------------------------------
 
 /// `services status --json` as one row per service, in SERVICES order.
+// What the guard put right and who changed protection, newest first: "2026-12-03 01:02 · ...".
+function serviceEvents(details) {
+    if (!isObject(details) || !Array.isArray(details.events))
+        return [];
+    return details.events.slice(0, 5).filter(isObject).map(function (e) {
+        return clip(String(e.at || "").slice(0, 16).replace("T", " ") + " · " + String(e.message || ""));
+    });
+}
+
 function parseServices(result) {
     var env = envelope(result);
     if (!env.ok || !isObject(env.output) || !isObject(env.output.services))
@@ -152,7 +162,8 @@ function parseServices(result) {
             running: d.running === true,
             enabled: d.enabled === true,
             installed: installed,
-            text: !installed ? "Not installed" : (d.running === true ? "Running" : "Off") + (d.enabled === true ? ", starts at boot" : "")
+            events: serviceEvents(d.details),
+            text: !installed ? "Not installed" : (isObject(d.details) && typeof d.details.note === "string" ? clip(d.details.note) : (d.running === true ? "Running" : "Off") + (d.enabled === true ? ", starts at boot" : ""))
         };
     });
     return { ok: true, problem: "", rows: rows };

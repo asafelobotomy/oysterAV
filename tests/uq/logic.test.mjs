@@ -283,11 +283,14 @@ test("scheduleRunOutcome: exit 1 with the scan inside is a result", () => {
 test("parseServices: one row per service, in the page's order", () => {
   const s = plain(logic.parseServices(ok(fixture("services.json"))));
   assert.equal(s.ok, true);
-  assert.deepEqual(s.rows.map((r) => r.name), ["clamd", "clamonacc", "freshclam-timer", "maldet-monitor", "fail2ban", "schedule-linger"]);
-  assert.equal(s.rows[0].running, false);
-  assert.equal(s.rows[0].text, "Off");
-  assert.equal(s.rows[1].installed, false, "clamonacc says it isn't installed");
-  assert.equal(s.rows[1].text, "Not installed");
+  assert.deepEqual(s.rows.map((r) => r.name), ["protection", "clamd", "clamonacc", "freshclam-timer", "maldet-monitor", "fail2ban", "schedule-linger"]);
+  assert.equal(s.rows[0].text, "On", "tamper protection says it in its own words");
+  assert.deepEqual(s.rows[0].events, ["2026-12-03 01:02 · Real-time protection (clamav-clamonacc) was off: started again"]);
+  assert.equal(s.rows[1].running, false);
+  assert.equal(s.rows[1].text, "Off");
+  assert.deepEqual(s.rows[1].events, []);
+  assert.equal(s.rows[2].installed, false, "clamonacc says it isn't installed");
+  assert.equal(s.rows[2].text, "Not installed");
   assert.equal(logic.parseServices(ok({})).ok, false);
 });
 

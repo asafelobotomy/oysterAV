@@ -173,7 +173,7 @@ def services_status() -> dict[str, object]:
 def _protection_row() -> dict[str, object]:
     from oyst_core.protection import protection_status
 
-    status = protection_status(events=0)
+    status = protection_status(events=5)
     on = status["state"] == "on"
     if not status["available"]:
         note = "Not installed"

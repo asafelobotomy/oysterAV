@@ -48,3 +48,21 @@ def _sandbox_signature_timer(
     monkeypatch.setattr(
         signature_timer, "_run_user_systemctl", lambda _args: CommandResult(0, "", "")
     )
+
+
+@pytest.fixture(autouse=True)
+def system_root(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
+    """Point the root-owned paths at an empty temp tree: no test reads this machine's policy."""
+    from oyst_core import system_paths
+
+    root = tmp_path_factory.mktemp("system")
+    state = root / "var"
+    monkeypatch.setattr(system_paths, "STATE_DIR", state)
+    monkeypatch.setattr(system_paths, "VAULT_DIR", state / "quarantine")
+    monkeypatch.setattr(system_paths, "VAULT_STAMP", state / "vault.json")
+    monkeypatch.setattr(system_paths, "ALLOWED_FILE", state / "allowed.json")
+    monkeypatch.setattr(system_paths, "GUARD_STATE", state / "guard.json")
+    monkeypatch.setattr(system_paths, "TAMPER_LOG", state / "tamper.jsonl")
+    monkeypatch.setattr(system_paths, "POLICY_FILE", root / "etc" / "policy.toml")
+    monkeypatch.setattr(system_paths, "SYSTEMD_DIR", root / "systemd")
+    return root

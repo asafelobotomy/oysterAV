@@ -91,6 +91,7 @@ def test_service_names_cover_plan() -> None:
         "fail2ban",
         "maldet-monitor",
         "schedule-linger",
+        "protection",
     }
     assert set(SERVICE_NAMES) == expected
 
