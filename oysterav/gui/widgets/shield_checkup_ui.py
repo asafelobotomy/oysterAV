@@ -76,8 +76,9 @@ def update_checkup(page: ShieldPage, data: dict[str, Any]) -> None:
         group.remove(row)
     page._checkup_rows = []
     checks = [c for c in data.get("checks") or [] if isinstance(c, dict)]
-    seen: set[str] = set()
-    for check in checks:
+    # One button per fix, on the last row offering it (the kill switch's or VPN profiles' own row).
+    last = {str(c.get("action") or ""): i for i, c in enumerate(checks)}
+    for index, check in enumerate(checks):
         row = action_row(title=f"{check.get('group')}: {check.get('title')}")
         detail = str(check.get("detail") or "")
         fix = str(check.get("fix") or "")
@@ -87,8 +88,7 @@ def update_checkup(page: ShieldPage, data: dict[str, Any]) -> None:
         state = STATE_WORDS.get(str(check.get("state")), "Can't tell")
         row.add_suffix(Gtk.Label(label=state))
         action = str(check.get("action") or "")
-        if action in FIX_LABELS and action not in seen:
-            seen.add(action)
+        if action in FIX_LABELS and last[action] == index:
             row.add_suffix(_fix_box(page, action))
         group.add(row)
         page._checkup_rows.append(row)

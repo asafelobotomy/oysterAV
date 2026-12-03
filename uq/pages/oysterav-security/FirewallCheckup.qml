@@ -1,7 +1,7 @@
 // The Firewall tab's check-up: is the firewall set up the safe way, does anything leak around the VPN,
 // and what did it block in the last day. Read with the rest of `firewall overview` (no password). The
 // buttons are `hardening set FIX` (safe defaults, SSH limit, private DNS, browser policy, VPN profiles,
-// kill switch), one per fix on the first row that offers it: a plan first, then one password prompt;
+// kill switch), one per fix on the last row that offers it: a plan first, then one password prompt;
 // oysterAV's helper works out the changes again as root.
 import QtQuick
 import QtQuick.Controls as QQC2

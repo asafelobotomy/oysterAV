@@ -162,13 +162,14 @@ function fwDone(action) {
     return p ? "Lookups now go only to " + p.label + ", encrypted." : "";
 }
 
-/// Each fix gets one button, on the first row that offers it; `chooser` marks the DNS row.
+/// Each fix gets one button, on the last row that offers it (the leak rows come before the kill
+/// switch and VPN profile rows that the fix is about); `chooser` marks the DNS row.
 function fwButtons(checks) {
-    var seen = {};
-    return checks.map(function (c) {
-        c.button = c.action !== "" && !seen[c.action];
+    var last = {};
+    checks.forEach(function (c, i) { last[c.action] = i; });
+    return checks.map(function (c, i) {
+        c.button = c.action !== "" && last[c.action] === i;
         c.chooser = c.button && c.action.indexOf("dns-") === 0 && c.action !== "dns-network";
-        seen[c.action] = true;
         return c;
     });
 }

@@ -146,7 +146,7 @@ test("privacy fixes: one button per fix, a DNS chooser, and outcome lines", () =
     { id: "killswitch", group: "VPN leaks", title: "Kill switch", state: "info", action: "killswitch-on" },
   ];
   const f = fw.parseFirewall(ok(data));
-  assert.deepEqual(plain(f.checks.map((c) => c.button)), [true, true, true, false, true]);
+  assert.deepEqual(plain(f.checks.map((c) => c.button)), [true, true, false, true, true]);
   assert.deepEqual(plain(f.checks.map((c) => c.chooser)), [true, false, false, false, false]);
   assert.equal(f.checks[4].actionLabel, "Turn the kill switch on");
   const pattern = new RegExp(command("harden-set").args[0].pattern);
