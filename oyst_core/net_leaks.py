@@ -58,26 +58,37 @@ def route_dev(text: str | None) -> str:
 
 
 def dns_servers(status: str | None) -> list[str]:
-    """Servers resolved sends ordinary lookups to: global ones and default-route links' ones."""
-    out: list[str] = []
-    default_route = True  # the Global section has no switch
+    """Servers resolved sends ordinary lookups to.
+
+    Sections (Global, each link) with a ``~.`` routing domain win; without one, the global servers
+    and those of every default-route link (resolved's fallback) are asked.
+    """
+    sections: list[dict[str, Any]] = []
+    current: dict[str, Any] = {"servers": [], "catch_all": False, "default_route": True}
     for raw in (status or "").splitlines():
         line = raw.strip()
         # Section heads; keys are right-aligned, so "Current DNS Server:" starts a line too.
         if raw.startswith("Global") or re.match(r"Link \d+ \(", raw):
-            default_route = raw.startswith("Global")
+            current = {"servers": [], "catch_all": False, "default_route": raw.startswith("Global")}
+            sections.append(current)
             continue
         if "+DefaultRoute" in line or re.match(r"DefaultRoute setting:\s*yes", line):
-            default_route = True
+            current["default_route"] = True
         elif "-DefaultRoute" in line or re.match(r"DefaultRoute setting:\s*no", line):
-            default_route = False
+            current["default_route"] = False
         key, sep, value = line.partition(":")
-        if sep and key.strip() == "DNS Servers" and default_route:
-            out.extend(v.split("#")[0] for v in value.split())
+        if not sep:
+            continue
+        if key.strip() == "DNS Servers":
+            current["servers"].extend(v.split("#")[0] for v in value.split())
+        elif key.strip() == "DNS Domain" and "~." in value.split():
+            current["catch_all"] = True
+    chosen = [s for s in sections if s["catch_all"]] or [s for s in sections if s["default_route"]]
     seen: list[str] = []
-    for server in out:
-        if server and server not in seen:
-            seen.append(server)
+    for section in chosen:
+        for server in section["servers"]:
+            if server and server not in seen:
+                seen.append(server)
     return seen
 
 

@@ -55,13 +55,21 @@ def test_networkmanager_table_rule_is_tunnel_first() -> None:
     assert nl.tunnel_first(None, ROUTES, vpn) is None
 
 
-def test_dns_servers_follow_default_route_links() -> None:
-    assert nl.dns_servers(RESOLVECTL) == ["192.168.1.1", "10.64.0.1"]
-    off = RESOLVECTL.replace(
+def test_dns_servers_follow_resolved_routing() -> None:
+    # wg0's "~." catches every lookup, so wlan0's router isn't asked.
+    assert nl.dns_servers(RESOLVECTL) == ["10.64.0.1"]
+    no_catch_all = RESOLVECTL.replace("        DNS Domain: ~.\n", "")
+    assert nl.dns_servers(no_catch_all) == ["192.168.1.1", "10.64.0.1"]
+    off = no_catch_all.replace(
         "+DefaultRoute -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported\nCurrent",
         "-DefaultRoute\nCurrent",
     )
     assert nl.dns_servers(off) == ["10.64.0.1"]
+    global_dot = (
+        "Global\n       DNS Servers: 9.9.9.9#dns.quad9.net\n        DNS Domain: ~.\n\n"
+        + no_catch_all.split("\n\n", 1)[1]
+    )
+    assert nl.dns_servers(global_dot) == ["9.9.9.9"]
 
 
 def test_no_vpn_is_one_info_row() -> None:
@@ -120,7 +128,7 @@ def test_leak_checks_gathers_with_the_runner(tmp_path: Path) -> None:
     def run(argv: list[str]) -> str | None:
         key = " ".join(argv)
         if argv[0] == "resolvectl":
-            return RESOLVECTL
+            return RESOLVECTL.replace("        DNS Domain: ~.\n", "")
         return json.dumps(answers[key]) if key in answers else None
 
     states = {r.id: r.state for r in nl.leak_checks(run, tmp_path)}
