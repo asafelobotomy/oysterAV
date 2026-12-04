@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.12.4 - 2026-12-04
+
+### Documentation
+
+- *(changelog)* V0.12.3; pin release checksums
+
+
+### Other
+
+- 0.12.4 — the mouse wheel never changes a number row (#100)
+
 ## 0.12.3 - 2026-12-04
 
 ### Documentation
