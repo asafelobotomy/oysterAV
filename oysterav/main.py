@@ -7,6 +7,19 @@ import sys
 
 def main(argv: list[str] | None = None) -> None:
     args = list(sys.argv if argv is None else argv)
+    # Answer in a terminal without opening a window (or needing a display).
+    if "--version" in args[1:] or "-V" in args[1:]:
+        from oysterav import __version__
+
+        print(f"oysterAV {__version__}")
+        return
+    if "--help" in args[1:] or "-h" in args[1:]:
+        print(
+            "Usage: oysterav [--minimized]\n\n"
+            "Opens the oysterAV window. --minimized starts it in the tray.\n"
+            "The command-line tool is oyst-cli (see oyst-cli --help)."
+        )
+        return
     try:
         from oysterav.gui.app import OysterApp
     except ImportError as exc:
