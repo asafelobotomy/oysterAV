@@ -9,8 +9,11 @@ For each VPN profile (``vpn`` or ``wireguard``):
   the VPN is on, local network devices are reached through it too (most VPNs can't reach them).
 - DNS: ``dns-priority -1``, so only the VPN's DNS servers are asked while it is up.
 
-``vpn-unprotect`` puts the defaults back. Active VPNs reconnect to apply it. Pure functions here;
-the root helper runs the argv lists.
+``vpn-unprotect`` puts the defaults back. A WireGuard profile that is on takes the change at once
+(``nmcli device reapply``). NetworkManager can't do that for a VPN plugin's connection (OpenVPN
+and the like), and bringing one up again as root would lose the secrets the user's session holds,
+so those take it at their next connection and the answer says so. Pure functions here; the root
+helper runs the argv lists (an empty one is a note, nothing to run).
 """
 
 from __future__ import annotations
@@ -36,7 +39,15 @@ def parse_connections(text: str) -> list[dict[str, Any]]:
         name, uuid, kind, device = (p.replace("\\:", ":") for p in parts[:4])
         if kind not in {"vpn", "wireguard"} or not _UUID_RE.match(uuid):
             continue
-        out.append({"name": name[:60], "uuid": uuid, "type": kind, "active": device != ""})
+        out.append(
+            {
+                "name": name[:60],
+                "uuid": uuid,
+                "type": kind,
+                "active": device != "",
+                "device": device,
+            }
+        )
     return out
 
 
@@ -89,14 +100,25 @@ def protect_steps(conns: list[dict[str, Any]], *, routes_ok: bool, on: bool) -> 
                 )
             )
     for conn in conns:
-        if conn["active"]:
+        if not conn["active"]:
+            continue
+        device = str(conn.get("device") or "")
+        if conn["type"] == "wireguard" and device:
             steps.append(
-                (
-                    f"Reconnect {conn['name']} (a few seconds offline)",
-                    ["nmcli", "connection", "up", conn["uuid"]],
-                )
+                (f"Apply it to {conn['name']} now", ["nmcli", "device", "reapply", device])
             )
+        else:
+            steps.append((later_note(conn["name"]), []))
     return steps
+
+
+def later_note(name: str) -> str:
+    return f"{name} is on: turn it off and on again to apply this"
+
+
+def is_reapply(argv: list[str]) -> bool:
+    """A step that may fail without undoing anything: the profile is already changed."""
+    return argv[1:3] == ["device", "reapply"]
 
 
 def protect_check(run: Any) -> list[Any]:
@@ -143,6 +165,8 @@ def protect_check(run: Any) -> list[Any]:
 
 __all__ = [
     "FIXES",
+    "is_reapply",
+    "later_note",
     "nm_version",
     "parse_connections",
     "protect_check",

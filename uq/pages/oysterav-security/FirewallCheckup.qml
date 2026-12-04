@@ -24,7 +24,7 @@ SettingsCard {
     }
 
     function fix(action) {
-        card.host.write("fw:checkup", "harden-set", [action], () => card.owner.after(), Fw.fwDone(action));
+        card.host.write("fw:checkup", "harden-set", [action], () => card.owner.after(), result => Fw.fwOutcome(result, action));
     }
 
     title: "Check-up"

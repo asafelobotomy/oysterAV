@@ -125,20 +125,86 @@ def test_route_table_needs_a_fixed_networkmanager(version: str, ok: bool) -> Non
 def test_protect_steps() -> None:
     conns = vp.parse_connections(NMCLI)
     steps = vp.protect_steps(conns, routes_ok=True, on=True)
-    assert len(steps) == 3  # two profiles and one reconnect
+    assert len(steps) == 3  # two profiles, and the WireGuard one that is on takes it at once
     argv = steps[0][1]
     assert argv[:4] == ["nmcli", "connection", "modify", conns[0]["uuid"]]
     assert "ipv4.dns-priority" in argv and "-1" in argv
     assert vp.RULE in argv and "ipv6.route-table" in argv
-    assert steps[2] == (
-        "Reconnect wg-home (a few seconds offline)",
-        ["nmcli", "connection", "up", conns[1]["uuid"]],
-    )
+    assert steps[2] == ("Apply it to wg-home now", ["nmcli", "device", "reapply", "wg-home"])
+    assert vp.is_reapply(steps[2][1]) and not vp.is_reapply(steps[0][1])
     old = vp.protect_steps(conns, routes_ok=False, on=True)
     assert vp.RULE not in old[0][1] and "its routes" not in old[0][0]
     undo = vp.protect_steps(conns, routes_ok=True, on=False)[0][1]
     assert undo[undo.index("ipv4.dns-priority") + 1] == "0"
     assert undo[undo.index("ipv4.routing-rules") + 1] == ""
+
+
+def test_an_active_vpn_is_never_brought_up_again() -> None:
+    """``nmcli connection up`` on a VPN that is on fails ("already active"): it made the whole fix
+    fail after the profile was changed (oysterAV 0.12.2). Nothing is run for it now."""
+    listing = NMCLI.replace(":vpn:\n", ":vpn:proton0\n")
+    conns = vp.parse_connections(listing)
+    steps = vp.protect_steps(conns, routes_ok=True, on=True)
+    assert all(argv[1:3] != ["connection", "up"] for _, argv in steps)
+    assert ("Work: office is on: turn it off and on again to apply this", []) in steps
+
+
+def test_helper_vpn_fix_notes_instead_of_failing(capsys: pytest.CaptureFixture[str]) -> None:
+    from oyst_core.privileged import helper_netfix as hn
+    from oyst_core.privileged import helper_privacy as hp
+
+    listing = NMCLI.replace(":vpn:\n", ":vpn:proton0\n")
+    ran: list[list[str]] = []
+
+    def run(argv: list[str]) -> tuple[int, str]:
+        ran.append(argv)
+        if argv[-1] == "show":
+            return 0, listing
+        if argv[1] == "--version":
+            return 0, "nmcli tool, version 1.58.1-3"
+        if vp.is_reapply(argv):
+            return 4, "Error: Reapply failed"
+        return 0, ""
+
+    results = hp.run_privacy_fix("vpn-protect", run)
+    assert [rc for _, rc, _ in results] == [0, 0, hp.NOTE, hp.NOTE]
+    assert results[3][0] == "wg-home is on: turn it off and on again to apply this"
+    assert not any(argv[1:3] == ["connection", "up"] for argv in ran)
+
+    def modify_fails(argv: list[str]) -> tuple[int, str]:
+        return (10, "Error: unknown connection") if "modify" in argv else run(argv)
+
+    assert hp.run_privacy_fix("vpn-protect", modify_fails)[0][1] == 10
+    hn._run, real = run, hn._run
+    try:
+        assert hn.run_net_fix(["vpn-protect"]) == 0
+    finally:
+        hn._run = real
+    out = capsys.readouterr().out
+    assert "note: Work: office is on: turn it off and on again to apply this" in out
+    assert "FAILED" not in out
+
+
+def test_run_net_fix_says_what_failed(monkeypatch: pytest.MonkeyPatch) -> None:
+    from oyst_core import net_fix
+    from oyst_core.privileged import helper
+    from oyst_core.privileged.runner import CommandResult
+
+    def answers(code: int, stdout: str) -> None:
+        result = CommandResult(code, stdout, "")
+        monkeypatch.setattr(helper, "run_privileged_helper", lambda *a, **k: result)
+
+    monkeypatch.setattr("oyst_core.audit.SecurityAudit.log", lambda *a, **k: None)
+    answers(2, "ok: Work: DNS only through the VPN\nFAILED: Apply it (Error: no such device)\n")
+    res = net_fix.run_net_fix("vpn-protect")
+    assert res["ok"] is False
+    assert res["error"] == res["message"] == "This step failed: Apply it (Error: no such device)"
+    answers(126, "")
+    assert "code 126" in net_fix.run_net_fix("vpn-protect")["error"]
+    note = "Work is on: turn it off and on again to apply this"
+    answers(0, f"ok: Work: DNS only through the VPN\nnote: {note}\n")
+    res = net_fix.run_net_fix("vpn-protect")
+    assert res["ok"] and res["message"].endswith(note + ".")
 
 
 def test_protect_row() -> None:
@@ -171,5 +237,5 @@ def test_plans(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert npv.privacy_plan("vpn-protect", tmp_path)["would_refuse"]
     monkeypatch.setattr(npv, "_vpn_conns", lambda: vp.parse_connections(NMCLI))
     plan = npv.privacy_plan("vpn-protect", tmp_path)
-    assert [c["label"] for c in plan["changes"]][-1].startswith("Reconnect wg-home")
+    assert [c["label"] for c in plan["changes"]][-1].startswith("Apply it to wg-home now")
     assert set(npv.DONE) == set(npv.FIXES)

@@ -162,6 +162,16 @@ function fwDone(action) {
     return p ? "Lookups now go only to " + p.label + ", encrypted." : "";
 }
 
+/// What a finished fix says. oysterAV's own words win when it has more to say than "done" (a VPN that
+/// is on takes the change at its next connection); a failure names the step that failed.
+function fwOutcome(result, action) {
+    var out = Logic.outcome(result, fwDone(action));
+    var said = result && result.output && typeof result.output.message === "string" ? result.output.message : "";
+    if (out && !out.failed && said !== "")
+        out.message = Logic.clip(said);
+    return out;
+}
+
 /// Each fix gets one button, on the last row that offers it (the leak rows come before the kill
 /// switch and VPN profile rows that the fix is about); `chooser` marks the DNS row.
 function fwButtons(checks) {

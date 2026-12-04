@@ -156,4 +156,9 @@ test("privacy fixes: one button per fix, a DNS chooser, and outcome lines", () =
   assert.equal(fw.fwDone("dns-mullvad"), "Lookups now go only to Mullvad, encrypted.");
   assert.equal(fw.fwDone("killswitch-off"), "The kill switch is off.");
   assert.equal(fw.fwDone("nope"), "");
+  const said = "Your VPNs now keep DNS inside. Work is on: turn it off and on again to apply this.";
+  assert.equal(fw.fwOutcome({ output: { ok: true, message: said } }, "vpn-protect").message, said);
+  assert.equal(fw.fwOutcome({ output: { ok: true } }, "killswitch-off").message, "The kill switch is off.");
+  const bad = fw.fwOutcome({ output: { ok: false, error: "This step failed: x (why)" } }, "vpn-protect");
+  assert.deepEqual(plain(bad), { message: "This step failed: x (why)", failed: true });
 });
