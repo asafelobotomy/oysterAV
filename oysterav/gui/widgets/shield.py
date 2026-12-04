@@ -381,6 +381,10 @@ class ShieldPage:
             show_command_dialog(
                 self._window,
                 heading="That did not work",
-                body=str(result.get("message") or "failed"),
+                body=str(
+                    result.get("message")
+                    or result.get("error")
+                    or "oysterAV gave no reason. See Activity for what ran."
+                ),
             )
         return False

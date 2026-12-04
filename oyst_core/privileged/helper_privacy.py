@@ -24,6 +24,7 @@ from oyst_core.privileged.safe_write import write_text_nofollow
 Result = tuple[str, int, str]
 Runner = Callable[[list[str]], tuple[int, str]]
 FIXES = pdns.FIXES + wr.FIXES + vp.FIXES + ks.FIXES
+NOTE = -1  # a Result's code for "done, and the person should know this": printed as ``note:``
 
 
 def _read(path: Path) -> str:
@@ -83,7 +84,18 @@ def _vpn(fix: str, run: Runner) -> list[Result]:
         return [("No VPN profiles in NetworkManager", 0, "")]
     routes_ok = vp.route_table_honoured(vp.nm_version(run(["nmcli", "--version"])[1]))
     steps = vp.protect_steps(conns, routes_ok=routes_ok, on=fix == "vpn-protect")
-    return [(label, *run(argv)) for label, argv in steps]
+    out: list[Result] = []
+    for label, argv in steps:
+        if not argv:  # nothing to run: the profile takes it at its next connection
+            out.append((label, NOTE, ""))
+            continue
+        rc, text = run(argv)
+        if rc != 0 and vp.is_reapply(argv):
+            name = label.removeprefix("Apply it to ").removesuffix(" now")
+            out.append((vp.later_note(name), NOTE, ""))
+        else:
+            out.append((label, rc, text))
+    return out
 
 
 def _endpoints(run: Runner) -> tuple[list[str], list[str]]:
@@ -194,4 +206,4 @@ def run_privacy_fix(fix: str, run: Runner) -> list[Result]:
     return [("Unknown fix", 2, fix)]
 
 
-__all__ = ["FIXES", "run_privacy_fix"]
+__all__ = ["FIXES", "NOTE", "run_privacy_fix"]

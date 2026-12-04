@@ -110,9 +110,21 @@ def run_net_fix(fix: str) -> dict[str, Any]:
     ok = res.returncode == 0
     SecurityAudit().log("net-fix", fix, success=ok)
     invalidate_firewall_detect_cache()
+    lines = res.stdout.strip().splitlines()
     if not ok:
-        return {"ok": False, "error": (res.stdout or res.stderr or "helper failed").strip()[:500]}
-    return {"ok": True, "message": _DONE[fix], "steps": res.stdout.strip().splitlines()}
+        error = what_failed(lines) or (res.stderr or res.stdout or "").strip()
+        error = error or f"oyst-helper stopped with code {res.returncode} and said nothing."
+        # ``message`` too: oysterAV's own window reads that key.
+        return {"ok": False, "error": error[:500], "message": error[:500], "steps": lines}
+    notes = [line.removeprefix("note: ") + "." for line in lines if line.startswith("note: ")]
+    message = " ".join([_DONE[fix], *notes])
+    return {"ok": True, "message": message, "notes": notes, "steps": lines}
 
 
-__all__ = ["ALL_FIXES", "net_fix_plan", "planned_steps", "run_net_fix"]
+def what_failed(lines: list[str]) -> str:
+    """The helper's ``FAILED: step (why)`` lines as a sentence, without the steps that worked."""
+    bad = [line.removeprefix("FAILED: ") for line in lines if line.startswith("FAILED: ")]
+    return "This step failed: " + "; ".join(bad) if bad else ""
+
+
+__all__ = ["ALL_FIXES", "net_fix_plan", "planned_steps", "run_net_fix", "what_failed"]
