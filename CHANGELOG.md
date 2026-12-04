@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.12.3 - 2026-12-04
+
+### Documentation
+
+- *(changelog)* V0.12.2; pin release checksums
+
+
+### Other
+
+- 0.12.3 — "Protect my VPNs" no longer fails on a VPN that is on (#99)
+
 ## 0.12.2 - 2026-12-04
 
 ### Documentation
