@@ -30,6 +30,7 @@ _POLLED = frozenset(
         ("setup", "status"),
         ("setup", "check"),
         ("status", "summary"),
+        ("status", "folder"),
         ("services", "status"),
         ("freshclam", "status"),
     },
