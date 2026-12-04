@@ -22,7 +22,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, GLib  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 
 def _plain(kwargs: dict[str, Any]) -> dict[str, Any]:
@@ -50,8 +50,33 @@ def entry_row(**kwargs: Any) -> Adw.EntryRow:
     return Adw.EntryRow(**_plain(kwargs))
 
 
+def wheel_scrolls_page(widget: Gtk.Widget, _dx: float, dy: float) -> bool:
+    """Scroll the page ``widget`` sits in by ``dy`` wheel notches; never ``widget`` itself.
+
+    Returns True (the wheel is dealt with) so the widget never sees it.
+    """
+    page = widget.get_ancestor(Gtk.ScrolledWindow)
+    if page is not None:
+        adj = page.get_vadjustment()
+        # The distance GTK's own scrolled window moves for one notch.
+        step = adj.get_page_size() ** (2 / 3)
+        top = max(adj.get_lower(), adj.get_upper() - adj.get_page_size())
+        adj.set_value(min(top, max(adj.get_lower(), adj.get_value() + dy * step)))
+    return True
+
+
 def spin_row(**kwargs: Any) -> Adw.SpinRow:
-    return Adw.SpinRow(**_plain(kwargs))
+    """A number row the mouse wheel cannot change: over it the wheel scrolls the page.
+
+    GTK gives the wheel to the number box, so scrolling a page with the pointer passing over the
+    row changed the setting.
+    """
+    row = Adw.SpinRow(**_plain(kwargs))
+    wheel = Gtk.EventControllerScroll.new(Gtk.EventControllerScrollFlags.VERTICAL)
+    wheel.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
+    wheel.connect("scroll", lambda _c, dx, dy: wheel_scrolls_page(row, dx, dy))
+    row.add_controller(wheel)
+    return row
 
 
 def preferences_row(**kwargs: Any) -> Adw.PreferencesRow:
