@@ -162,13 +162,13 @@ function fwDone(action) {
     return p ? "Lookups now go only to " + p.label + ", encrypted." : "";
 }
 
-/// What a finished fix says. oysterAV's own words win when it has more to say than "done" (a VPN that
-/// is on takes the change at its next connection); a failure names the step that failed.
+/// What a finished fix says: the page's words, then oysterAV's notes (a VPN that is on takes the change
+/// at its next connection). A failure names the step that failed.
 function fwOutcome(result, action) {
     var out = Logic.outcome(result, fwDone(action));
-    var said = result && result.output && typeof result.output.message === "string" ? result.output.message : "";
-    if (out && !out.failed && said !== "")
-        out.message = Logic.clip(said);
+    var notes = result && result.output && Array.isArray(result.output.notes) ? result.output.notes : [];
+    if (out && !out.failed && notes.length > 0)
+        out.message = Logic.clip([out.message].concat(notes.slice(0, 8).map(String)).join(" "));
     return out;
 }
 

@@ -117,7 +117,8 @@ def run_net_fix(fix: str) -> dict[str, Any]:
         # ``message`` too: oysterAV's own window reads that key.
         return {"ok": False, "error": error[:500], "message": error[:500], "steps": lines}
     notes = [line.removeprefix("note: ") + "." for line in lines if line.startswith("note: ")]
-    return {"ok": True, "message": " ".join([_DONE[fix], *notes]), "steps": lines}
+    message = " ".join([_DONE[fix], *notes])
+    return {"ok": True, "message": message, "notes": notes, "steps": lines}
 
 
 def what_failed(lines: list[str]) -> str:

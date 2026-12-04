@@ -205,6 +205,7 @@ def test_run_net_fix_says_what_failed(monkeypatch: pytest.MonkeyPatch) -> None:
     answers(0, f"ok: Work: DNS only through the VPN\nnote: {note}\n")
     res = net_fix.run_net_fix("vpn-protect")
     assert res["ok"] and res["message"].endswith(note + ".")
+    assert res["notes"] == [note + "."]
 
 
 def test_protect_row() -> None:
