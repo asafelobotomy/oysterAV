@@ -88,6 +88,7 @@ document that uQ Settings shows as its confirmation sheet:
 oyst-cli status --json          # raw aggregate status
 oyst-cli status assess --json   # severity, issues, recommended_actions
 oyst-cli status summary --json  # cheap ok/warning/threat for status bars (see below)
+oyst-cli status folder ~/Downloads --json  # for file managers: flagged files, last scan, watched
 oyst-cli doctor --json
 ```
 
