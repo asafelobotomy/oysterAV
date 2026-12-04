@@ -2,6 +2,19 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.13.0 - 2026-12-04
+
+### Documentation
+
+- *(changelog)* V0.12.4; pin release checksums
+
+
+### Other
+
+- Current check-uq-native.sh from uQ (#101)
+
+- 0.13.0 — status folder tells a file manager what is flagged in a folder (#102)
+
 ## 0.12.4 - 2026-12-04
 
 ### Documentation
