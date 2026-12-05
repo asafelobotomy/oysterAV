@@ -1,6 +1,6 @@
 [project]
 name = "oysterav"
-version = "0.13.0"
+version = "0.13.1"
 description = "Linux security orchestrator (CLI-first). Prefer AUR/deb/rpm for Polkit helper; pip is for CLI discovery."
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }
@@ -74,7 +74,7 @@ fail_under = 65
 line-length = 100
 target-version = "py312"
 # uQ's uq-theme, vendored unchanged (uq/native.toml; scripts/check-uq-native.sh)
-extend-exclude = ["oysterav/gui/theme/uq_theme.py"]
+extend-exclude = ["oysterav/gui/theme/uq_theme.py", "oysterav/gui/uq_copy.py"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -100,7 +100,7 @@ ignore_missing_imports = true
 
 # uQ's uq-theme, vendored unchanged and untyped; uq_tokens.py types what it returns.
 [[tool.mypy.overrides]]
-module = ["oysterav.gui.theme.uq_theme"]
+module = ["oysterav.gui.theme.uq_theme", "oysterav.gui.uq_copy"]
 ignore_errors = true
 
 [dependency-groups]

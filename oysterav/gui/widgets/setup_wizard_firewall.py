@@ -11,6 +11,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gtk  # noqa: E402
 
+from oysterav.gui import uq_copy
 from oysterav.gui.widgets.plain_rows import combo_row
 from oysterav.gui.widgets.common import make_button, run_in_thread
 from oysterav.gui.widgets.setup_wizard_parts import note, page_intro
@@ -31,6 +32,7 @@ def build_firewall_page(wizard: SetupWizard, box: Gtk.Box) -> None:
     )
     wizard.firewall_status_label = note("Checking the firewall…")
     box.append(wizard.firewall_status_label)
+    box.append(uq_copy.gtk_follow(wizard.firewall_status_label))
 
     group = Adw.PreferencesGroup(title="Firewall to use")
     wizard.firewall_backend_row = combo_row(title="Firewall")

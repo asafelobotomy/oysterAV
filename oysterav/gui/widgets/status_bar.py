@@ -15,6 +15,7 @@ from gi.repository import Gio, GLib, Gtk, Pango  # noqa: E402
 
 from oyst_core.security_news import headlines_for_ticker
 from oyst_core.updates import format_update_status_line
+from oysterav.gui import uq_copy
 from oysterav.gui.widgets.common import run_in_thread
 
 _IDLE_STATUSES = frozenset({"", "Ready"})
@@ -80,7 +81,14 @@ class StatusBar(Gtk.Box):
         self._op_label.set_valign(Gtk.Align.CENTER)
         self._op_label.set_ellipsize(Pango.EllipsizeMode.END)
         self._op_label.add_css_class("dim-label")
-        self._slot.add_named(self._op_label, "status")
+        # "Couldn't …" / "… failed: …" lines get uQ's "Copy to clipboard" button (uq-copy).
+        self._op_label.set_hexpand(True)
+        op_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        op_row.append(self._op_label)
+        self._op_copy = uq_copy.gtk_follow(self._op_label)
+        self._op_copy.set_valign(Gtk.Align.CENTER)
+        op_row.append(self._op_copy)
+        self._slot.add_named(op_row, "status")
 
         self._scroll = Gtk.ScrolledWindow()
         self._scroll.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
