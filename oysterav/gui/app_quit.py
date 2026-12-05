@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gtk  # noqa: E402
 
+from oysterav.gui import uq_copy
 from oysterav.gui.widgets.common import run_in_thread
 
 
@@ -92,6 +93,9 @@ def present_startup_error(app: Adw.Application, message: str) -> None:
         ),
     )
     dialog.set_application(app)
+    copy = uq_copy.gtk_button(uq_copy.join("oysterAV could not start its backend", message))
+    copy.set_halign(Gtk.Align.CENTER)
+    dialog.set_extra_child(copy)
     dialog.add_response("close", "Close")
     dialog.set_default_response("close")
     dialog.set_close_response("close")

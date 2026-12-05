@@ -11,6 +11,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Adw, Gtk  # noqa: E402
 
+from oysterav.gui import uq_copy
 from oysterav.gui.widgets.plain_rows import banner, combo_row, entry_row, switch_row
 from oysterav.gui.widgets.common import (
     bind_string_combo_row,
@@ -55,6 +56,7 @@ def _build_welcome(wizard: SetupWizard) -> Gtk.Box:
     status_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
     status_row.append(wizard.welcome_spinner)
     status_row.append(wizard.welcome_status)
+    status_row.append(uq_copy.gtk_follow(wizard.welcome_status))
     box.append(status_row)
 
     group = Adw.PreferencesGroup(
@@ -89,6 +91,7 @@ def _build_tools(wizard: SetupWizard) -> Gtk.Box:
     status_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
     status_row.append(wizard.check_spinner)
     status_row.append(wizard.check_label)
+    status_row.append(uq_copy.gtk_follow(wizard.check_label))
     box.append(status_row)
 
     wizard.install_warning = banner(title="A tool oysterAV needs is still missing.")
@@ -119,6 +122,7 @@ def _build_tools(wizard: SetupWizard) -> Gtk.Box:
     )
     wizard.runtime_status_label = note()
     box.append(wizard.runtime_status_label)
+    box.append(uq_copy.gtk_follow(wizard.runtime_status_label))
     wizard.bootstrap_label = note()
     box.append(wizard.bootstrap_label)
     wizard.bootstrap_primary_btn = make_button(

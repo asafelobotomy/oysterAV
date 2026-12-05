@@ -11,3 +11,7 @@ files = ["scripts/check-loc.sh"]
 [uq-pagetest]
 version = "1.0.0"
 dir = "tests/uq"
+
+[uq-copy]
+version = "1.0.0"
+files = ["oysterav/gui/uq_copy.py"]
