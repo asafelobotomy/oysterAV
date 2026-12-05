@@ -2,9 +2,16 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
-## 0.13.1
+## 0.13.1 - 2026-12-05
 
-- Errors, codes and ids have a Copy to clipboard icon beside them that copies exactly what they say (uQ's uq-copy kit).
+### Documentation
+
+- *(changelog)* V0.13.0; pin release checksums
+
+
+### Other
+
+- 0.13.1 — copy button beside every error, code and id (#103)
 
 ## 0.13.0 - 2026-12-04
 
