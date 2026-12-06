@@ -4,7 +4,22 @@ All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
 ## 0.14.0 - 2026-12-06
 
-- **Runtime downloads go through Hauler.** When Hauler (uQ's download manager, 0.3.0 or newer) is installed and takes app downloads, the pinned runtime bundles (rootkit checkers, Lynis) download in Hauler, shown as from oysterAV, with the SHA-256 pin checked there and again here. Without Hauler, as root, or with Hauler's "From other apps" off, oysterAV downloads them itself. `OYSTERAV_HAULER=` (empty) turns this off.
+### Documentation
+
+- *(changelog)* V0.13.1; pin release checksums
+
+
+### Other
+
+- Ask for a fitting event sound (#107)
+
+- *(deps)* Bump softprops/action-gh-release from 3.0.4 to 3.0.5 (#106)
+
+- *(deps)* Bump asafelobotomy/uq/.github/workflows/app-page-check.yml (#105)
+
+- *(deps)* Bump astral-sh/setup-uv from 10.4.0 to 10.4.2 (#104)
+
+- 0.14.0 — runtime downloads go through Hauler when it takes them (#108)
 
 ## 0.13.1 - 2026-12-05
 
