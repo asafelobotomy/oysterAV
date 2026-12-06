@@ -124,3 +124,29 @@ def clamav_ensure_disable_cache(confirm: bool, json_mode: bool) -> None:
     emit(result, json_mode=json_mode)
     if not result.get("ok"):
         raise SystemExit(2)
+
+
+@click.group("engine")
+def clamav_engine_group() -> None:
+    """oysterAV's own scan engine: a private clamd on oysterAV's signatures."""
+
+
+@clamav_engine_group.command("status")
+@json_option
+def clamav_engine_status(json_mode: bool) -> None:
+    """Whether the engine is loaded, and how long it has been idle."""
+    from oyst_core.packs import clamd_engine
+
+    emit(clamd_engine.status(), json_mode=json_mode)
+
+
+@clamav_engine_group.command("stop")
+@json_option
+def clamav_engine_stop(json_mode: bool) -> None:
+    """Unload the engine now (frees its memory; the next scan loads it again)."""
+    from oyst_core.packs import clamd_engine
+
+    emit({"ok": True, "stopped": clamd_engine.stop()}, json_mode=json_mode)
+
+
+clamav_group.add_command(clamav_engine_group, name="engine")

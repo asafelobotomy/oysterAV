@@ -5,61 +5,31 @@ from __future__ import annotations
 import contextlib
 import os
 import re
-from collections.abc import Callable
 from pathlib import Path
 
 from oyst_core.audit import SecurityAudit
 from oyst_core.config import load_config
-from oyst_core.models import (
-    Finding,
-    PackStatus,
-    PackTier,
-    PartialScanError,
-    ScanProfile,
-)
+from oyst_core.models import PackStatus, PackTier
+from oyst_core.packs import clamd_engine
 from oyst_core.packs.base import Pack, detect_distro_family, resolve_pack_binary
-from oyst_core.packs.clamav_output import (
-    count_files,
-    file_counter,
-    keep_line,
-    parse_clamscan_stdout,
-)
+from oyst_core.packs.clamav_scan import SCAN_TIMEOUT_SEC, ClamavScanMixin
 from oyst_core.packs.clamav_version import security_advisory
-from oyst_core.packs.clamd_client import (
-    CLAMD_SOCKETS,
-    clamd_ping,
-    clamdscan_argv,
-    discover_endpoint,
-)
+from oyst_core.packs.clamd_client import CLAMD_SOCKETS, clamd_ping, discover_endpoint
 from oyst_core.privileged.helper import run_privileged_helper
 from oyst_core.privileged.helper_clamd_unit import host_daily_signatures_present
-from oyst_core.privileged.runner import (
-    CommandResult,
-    run_command,
-    run_command_cancellable,
-    version_gte,
-)
-from oyst_core.privileged.runner_stream import run_command_streaming
+from oyst_core.privileged.runner import run_command, version_gte
 from oyst_core.privileged.systemctl_route import run_systemctl_helper
-from oyst_core.runtime.bundles.clamav import clamav_db_dir, clamscan_database_args
+from oyst_core.runtime.bundles.clamav import clamav_db_dir
 from oyst_core.runtime.manifest import is_full_mode
-from oyst_core.scan_excludes import (
-    clamscan_exclude_regexes,
-    merged_clamav_exclude_dirs,
-    path_under_any,
-)
 
-__all__ = ["CLAMD_SOCKETS", "ClamAVPack"]
+__all__ = ["CLAMD_SOCKETS", "SCAN_TIMEOUT_SEC", "ClamAVPack"]
 
 # Default clamscan limits live in ScanDefaults (config.toml [scan]).
 
 IGNORE_SIGS_FILENAME = "oysterav.ign2"
 
-# clamscan can take hours on a full home scan.
-SCAN_TIMEOUT_SEC = 7200
 
-
-class ClamAVPack(Pack):
+class ClamAVPack(ClamavScanMixin, Pack):
     name = "clamav"
     tier = PackTier.REQUIRED
     system_bins = ["clamscan", "clamdscan"]
@@ -201,6 +171,7 @@ class ClamAVPack(Pack):
                 "backend": self.resolve_backend("auto"),
                 "binary": clamscan_path or "",
                 "tool_source": source,
+                "engine": clamd_engine.status(),
             }
             advisory = security_advisory(version)
             if advisory:
@@ -224,16 +195,15 @@ class ClamAVPack(Pack):
         return status
 
     def resolve_backend(self, backend: str = "auto") -> str:
-        """Pick clamd only when it answers PING; full mode keeps private signatures."""
-        if backend in ("clamd", "clamscan"):
+        """auto: the host's clamd in lite mode when it answers PING, else oysterAV's
+        own engine (private clamd on oysterAV's signatures), else clamscan."""
+        if backend in ("clamd", "clamscan", "engine"):
             return backend
-        # Full mode: clamd loads the host DB and never sees oysterav.ign2.
-        if is_full_mode():
-            return "clamscan"
-        clamdscan = resolve_pack_binary("clamav", "clamdscan")[0]
-        if clamdscan and self.clamd_running() and clamd_ping(clamdscan):
-            return "clamd"
-        return "clamscan"
+        if not is_full_mode():
+            clamdscan = resolve_pack_binary("clamav", "clamdscan")[0]
+            if clamdscan and self.clamd_running() and clamd_ping(clamdscan):
+                return "clamd"
+        return "engine" if clamd_engine.available() else "clamscan"
 
     def ignore_sigs_path(self) -> Path:
         """Path for the managed oysterAV signature ignore file."""
@@ -269,119 +239,3 @@ class ClamAVPack(Pack):
         if target.exists():
             return not os.access(target, os.W_OK)
         return not os.access(target.parent, os.W_OK)
-
-    def scan_limit_flags(self, profile: ScanProfile | str) -> list[str]:
-        """Build clamscan size/recursion limits from config."""
-        cfg = load_config()
-        profile_value = profile.value if isinstance(profile, ScanProfile) else str(profile)
-        apply = cfg.scan.apply_limits_to
-        if apply == "quick" and profile_value != ScanProfile.QUICK.value:
-            return []
-        return [
-            f"--max-filesize={cfg.scan.max_filesize}",
-            f"--max-recursion={cfg.scan.max_recursion}",
-            f"--max-files={cfg.scan.max_files}",
-        ]
-
-    def _append_profile_flags(self, argv: list[str], profile: ScanProfile | str) -> None:
-        argv.extend(self.scan_limit_flags(profile))
-
-    def _append_exclude_dirs(self, argv: list[str]) -> None:
-        argv.extend(f"--exclude-dir={r}" for r in clamscan_exclude_regexes())
-
-    def _append_profile_scan_mode(self, argv: list[str]) -> None:
-        """linux-only skips Windows PE scanning for faster desktop clamscan runs."""
-        if load_config().scan.clamav_profile == "linux-only":
-            argv.append("--scan-pe=no")
-
-    def scan(
-        self,
-        path: str,
-        backend: str = "auto",
-        profile: ScanProfile | str = ScanProfile.QUICK,
-        should_cancel: Callable[[], bool] | None = None,
-        on_line: Callable[[str], None] | None = None,
-    ) -> CommandResult:
-        self.ensure_ignore_sigs()
-        target = Path(path).expanduser().resolve()
-        cmd = self.resolve_backend(backend)
-        binary = "clamdscan" if cmd == "clamd" else "clamscan"
-        bin_path, _source = resolve_pack_binary("clamav", binary)
-        if not bin_path:
-            raise FileNotFoundError(f"{binary} not found")
-        if cmd == "clamd":
-            # clamdscan ignores -r/--database/limits/--exclude-dir (clamd.conf owns them).
-            profile_value = profile.value if isinstance(profile, ScanProfile) else str(profile)
-            multiscan = profile_value in (ScanProfile.FULL.value, ScanProfile.SUITE.value)
-            argv = clamdscan_argv(bin_path, str(target), multiscan=multiscan)
-        else:
-            argv = [bin_path, "-r", "--stdout", str(target)]
-            argv.extend(clamscan_database_args())
-            self._append_profile_flags(argv, profile)
-            self._append_exclude_dirs(argv)
-            self._append_profile_scan_mode(argv)
-            if on_line is not None:  # streamed: per-file progress, clean lines not kept
-                return run_command_streaming(
-                    argv,
-                    on_line=on_line,
-                    keep=keep_line,
-                    timeout=SCAN_TIMEOUT_SEC,
-                    should_cancel=should_cancel,
-                )
-        return run_command_cancellable(argv, timeout=SCAN_TIMEOUT_SEC, should_cancel=should_cancel)
-
-    def parse_findings(self, result: CommandResult) -> list[Finding]:
-        """``<path>: <threat> FOUND`` lines (see clamav_output.parse_clamscan_stdout)."""
-        return parse_clamscan_stdout(self.name, result.stdout)
-
-    def scan_paths(
-        self,
-        paths: list[str],
-        backend: str = "auto",
-        profile: ScanProfile | str = ScanProfile.QUICK,
-        should_cancel: Callable[[], bool] | None = None,
-        on_progress: Callable[[int, int | None], None] | None = None,
-    ) -> list[Finding]:
-        all_findings: list[Finding] = []
-        failures: list[str] = []
-        resolved = self.resolve_backend(backend)
-        # clamd ignores --exclude-dir: drop hits under excluded dirs (e.g. the vault).
-        excluded = (
-            [str(Path(d).expanduser()) for d in merged_clamav_exclude_dirs()]
-            if resolved == "clamd"
-            else []
-        )
-        on_line: Callable[[str], None] | None = None
-        if on_progress is not None and resolved == "clamscan":
-            on_line = file_counter(on_progress, count_files(paths, clamscan_exclude_regexes()))
-
-        for p in paths:
-            try:
-                res = self.scan(
-                    p,
-                    backend=resolved,
-                    profile=profile,
-                    should_cancel=should_cancel,
-                    on_line=on_line,
-                )
-            except (FileNotFoundError, OSError) as exc:
-                raise RuntimeError(str(exc)) from exc
-            found = self.parse_findings(res)
-            all_findings.extend(f for f in found if not path_under_any(f.path, excluded))
-            if res.stopped == "cancel":
-                raise PartialScanError("scan stopped; results may be incomplete", all_findings)
-            if res.stopped == "timeout":
-                failures.append(f"{p}: timed out after {SCAN_TIMEOUT_SEC // 60} minutes")
-                continue
-            # clamscan/clamdscan: 0 clean, 1 virus found, >=2 error (DB load failure,
-            # unreadable files, bad option). An error is never a clean result.
-            if res.returncode not in (0, 1):
-                detail = (res.stderr or "").strip().splitlines() or [
-                    ln for ln in res.stdout.splitlines() if ln.startswith("ERROR:")
-                ]
-                failures.append(
-                    f"{p}: exit {res.returncode}" + (f" ({detail[-1][:200]})" if detail else "")
-                )
-        if failures:
-            raise PartialScanError("clamav reported errors: " + "; ".join(failures), all_findings)
-        return all_findings
