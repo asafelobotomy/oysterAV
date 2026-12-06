@@ -83,6 +83,8 @@ class ScanDefaults(BaseModel):
     apply_limits_to: ApplyLimitsTo = "quick"
     # Skip folders tools rebuild on their own (node_modules, Rust target, pip/npm caches...).
     skip_rebuildable: bool = True
+    # oysterAV's own scan engine (private clamd) stays loaded this long after a scan; 0 = stop.
+    engine_idle_minutes: int = Field(default=10, ge=0, le=1440)
 
     @field_validator("max_filesize")
     @classmethod

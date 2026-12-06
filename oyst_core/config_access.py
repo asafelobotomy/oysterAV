@@ -172,6 +172,10 @@ def set_config_value(key: str, value: str, *, dry_run: bool = False) -> str | No
         cfg.scan.apply_limits_to = cast(ApplyLimitsTo, value)
     elif key == "scan.skip_rebuildable":
         cfg.scan.skip_rebuildable = _parse_bool(value)
+    elif key == "scan.engine_idle_minutes":
+        if not value.strip().isdigit() or int(value) > 1440:
+            raise KeyError("scan.engine_idle_minutes must be 0-1440")
+        cfg.scan.engine_idle_minutes = int(value)
     elif key == "clamav.ignore_sigs":
         names = _parse_csv(value)
         for name in names:

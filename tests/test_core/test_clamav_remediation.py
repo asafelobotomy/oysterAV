@@ -140,13 +140,16 @@ def test_private_conf_rejects_newline_injection(
 # --- backend selection -----------------------------------------------------------
 
 
-def test_auto_backend_full_mode_keeps_private_signatures() -> None:
+@pytest.mark.parametrize(("engine", "expected"), [(True, "engine"), (False, "clamscan")])
+def test_auto_backend_full_mode_keeps_private_signatures(engine: bool, expected: str) -> None:
+    """Full mode never uses the host clamd (host DB, no oysterav.ign2): own engine or clamscan."""
     pack = ClamAVPack()
     with (
         patch("oyst_core.packs.clamav.is_full_mode", return_value=True),
+        patch("oyst_core.packs.clamav.clamd_engine.available", return_value=engine),
         patch.object(pack, "clamd_running", return_value=True),
     ):
-        assert pack.resolve_backend("auto") == "clamscan"
+        assert pack.resolve_backend("auto") == expected
         assert pack.resolve_backend("clamd") == "clamd"
 
 
@@ -155,6 +158,7 @@ def test_auto_backend_lite_requires_ping(ping: bool, expected: str) -> None:
     pack = ClamAVPack()
     with (
         patch("oyst_core.packs.clamav.is_full_mode", return_value=False),
+        patch("oyst_core.packs.clamav.clamd_engine.available", return_value=False),
         patch.object(pack, "clamd_running", return_value=True),
         patch(
             "oyst_core.packs.clamav.resolve_pack_binary",
@@ -172,16 +176,18 @@ def _run_scan(pack: ClamAVPack, result: CommandResult, **kwargs: object) -> list
     with (
         patch.object(pack, "ensure_ignore_sigs"),
         patch(
-            "oyst_core.packs.clamav.resolve_pack_binary",
+            "oyst_core.packs.clamav_scan.resolve_pack_binary",
             return_value=("/usr/bin/clamdscan", "system"),
         ),
         patch(
-            "oyst_core.packs.clamav.clamdscan_argv",
+            "oyst_core.packs.clamav_scan.clamdscan_argv",
             return_value=["/usr/bin/clamdscan", "--stdout", "/home/u"],
         ) as argv_mock,
-        patch("oyst_core.packs.clamav.run_command_cancellable", return_value=result) as run_mock,
         patch(
-            "oyst_core.packs.clamav.merged_clamav_exclude_dirs",
+            "oyst_core.packs.clamav_scan.run_command_cancellable", return_value=result
+        ) as run_mock,
+        patch(
+            "oyst_core.packs.clamav_scan.merged_clamav_exclude_dirs",
             return_value=["/home/u/.local/share/oysterav/quarantine"],
         ),
     ):

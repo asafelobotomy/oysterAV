@@ -33,7 +33,7 @@ SCHEMA: tuple[dict[str, Any], ...] = (
         "kind": "choice",
         "choices": _BACKENDS,
         "label": "ClamAV engine",
-        "help": "clamd is faster when its daemon runs; clamscan always works.",
+        "help": "auto uses oysterAV's engine: all cores, stays loaded. clamscan always works.",
     },
     {
         "key": "scan.clamav_profile",
@@ -73,6 +73,14 @@ SCHEMA: tuple[dict[str, Any], ...] = (
         "choices": ["quick", "all"],
         "label": "Apply these limits to",
         "help": "Only quick scans, or every scan.",
+    },
+    {
+        "key": "scan.engine_idle_minutes",
+        "group": "Scanning",
+        "kind": "int",
+        "min": 0,
+        "label": "Keep the scan engine loaded (minutes)",
+        "help": "Next scan starts at once. Holds about 1 GB of memory; 0 frees it after each scan.",
     },
     {
         "key": "scan.skip_rebuildable",
