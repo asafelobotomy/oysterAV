@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.15.0 - 2026-12-06
+
+### Documentation
+
+- *(changelog)* V0.14.0; pin release checksums
+
+
+### Other
+
+- 0.15.0 — fast ClamAV scans: one pass for all paths, oysterAV's own multi-threaded engine (#109)
+
 ## 0.14.0 - 2026-12-06
 
 ### Documentation
