@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.15.1 - 2026-12-06
+
+### Documentation
+
+- *(changelog)* V0.15.0; pin release checksums
+
+
+### Other
+
+- 0.15.1 — a scan cut off by a reboot no longer blocks new scans (#110)
+
 ## 0.15.0 - 2026-12-06
 
 ### Documentation
