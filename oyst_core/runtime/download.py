@@ -12,6 +12,7 @@ from oyst_core.net_util import (
     require_https,
     stream_to_path,
 )
+from oyst_core.runtime import hauler
 from oyst_core.runtime.checksums import verify_file_sha256
 from oyst_core.runtime.progress import ProgressCallback, emit_progress
 
@@ -52,8 +53,13 @@ def download_file(
         raise OSError(msg)
     dest.parent.mkdir(parents=True, exist_ok=True)
     report = _progress_reporter(on_progress)
-    with https_urlopen(url, timeout=180) as response:
-        stream_to_path(response, dest, max_bytes=max_bytes, on_chunk=report)
+    if hauler.fetch(url, dest, expected_sha256, report) is None:
+        with https_urlopen(url, timeout=180) as response:
+            stream_to_path(response, dest, max_bytes=max_bytes, on_chunk=report)
+    elif dest.stat().st_size > max_bytes:
+        dest.unlink(missing_ok=True)
+        msg = f"{dest.name} is larger than {max_bytes} bytes"
+        raise OSError(msg)
     emit_progress(on_progress, "download", 100)
     if not verify_file_sha256(dest, expected_sha256):
         dest.unlink(missing_ok=True)
