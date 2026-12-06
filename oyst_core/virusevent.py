@@ -186,7 +186,15 @@ def _notify(title: str, body: str) -> None:
         return
     try:
         subprocess.run(
-            [notify, "--app-name=oysterAV", "--urgency=critical", title, body],
+            [
+                notify,
+                "--app-name=oysterAV",
+                "--urgency=critical",
+                # uQ's sound packs have a threat sound; other themes fall back to dialog-error.
+                "--hint=string:sound-name:uq-security-threat",
+                title,
+                body,
+            ],
             check=False,
             timeout=10,
             capture_output=True,
