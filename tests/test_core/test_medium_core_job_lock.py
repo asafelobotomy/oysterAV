@@ -91,3 +91,61 @@ def test_heartbeat_thread_refreshes_lock(tmp_path: Path, monkeypatch) -> None:  
             break
     assert beat != old
     events.release_job_lock("hb")
+
+
+# --- lock owner: reboot / dead worker frees the lock at once ----------------------------
+
+
+def test_lock_from_before_a_reboot_is_freed_at_once(tmp_path: Path) -> None:
+    """2026-12-06: a scan cut off by a reboot kept refusing new scans for 10 minutes."""
+    events = EventLog(db_path=tmp_path / "events.db")
+    assert events.acquire_job_lock("before-reboot")
+    from oyst_core import events_jobs
+
+    token = events_jobs.owner_token().split("|")
+    token[0] = "00000000-0000-0000-0000-000000000000"
+    _set(events, owner="|".join(token))
+    assert events.acquire_job_lock("after-reboot")
+    assert events.active_job() == "after-reboot"
+
+
+def test_lock_of_a_dead_process_is_freed_at_once(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+
+    from oyst_core import events_jobs
+
+    events = EventLog(db_path=tmp_path / "events.db")
+    proc = subprocess.Popen([sys.executable, "-c", "pass"])  # noqa: S603
+    started = events_jobs._start_time(proc.pid)
+    proc.wait()
+    boot, ns, _pid, _st = events_jobs.owner_token().split("|")
+    assert events.acquire_job_lock("crashed")
+    _set(events, owner=f"{boot}|{ns}|{proc.pid}|{started}")
+    assert events.active_job() is None
+
+
+def test_live_owner_and_unknown_owner_keep_the_lock(tmp_path: Path) -> None:
+    from oyst_core import events_jobs
+
+    events = EventLog(db_path=tmp_path / "events.db")
+    assert events.acquire_job_lock("live")
+    assert events.active_job() == "live"  # this process owns it
+    boot = events_jobs.owner_token().split("|")[0]
+    for token in ("", "garbage", f"{boot}|pid:[1]|1|1"):  # old rows, another sandbox
+        _set(events, owner=token)
+        assert events.active_job() == "live"
+
+
+def test_ownerless_lock_older_than_boot_is_freed(tmp_path: Path) -> None:
+    """Rows written before the owner column (0.15.0 and older) still clear after a reboot."""
+    from unittest.mock import patch
+
+    from oyst_core import events_jobs
+
+    events = EventLog(db_path=tmp_path / "events.db")
+    assert events.acquire_job_lock("old")
+    _set(events, owner="")
+    assert events.active_job() == "old"
+    with patch.object(events_jobs, "booted_at", return_value=datetime.now() + timedelta(seconds=5)):
+        assert events.active_job() is None
