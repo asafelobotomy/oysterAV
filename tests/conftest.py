@@ -70,3 +70,9 @@ def system_root(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Mo
 
     monkeypatch.setattr(protection, "_UNIT_DIRS", ())
     return root
+
+
+@pytest.fixture(autouse=True)
+def _no_hauler(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Runtime downloads never go to a real Hauler in tests (oyst_core.runtime.hauler)."""
+    monkeypatch.setenv("OYSTERAV_HAULER", "")
