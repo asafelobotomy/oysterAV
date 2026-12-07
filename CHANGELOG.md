@@ -2,6 +2,22 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.15.2 - 2026-12-07
+
+### CI
+
+- *(uq)* Uq-theme kit 1.2.0; shared page check at uQ 0.3.85 (#111)
+
+
+### Documentation
+
+- *(changelog)* V0.15.1; pin release checksums
+
+
+### Other
+
+- 0.15.2 — uQ kits at 0.3.85 (#112)
+
 ## 0.15.1 - 2026-12-06
 
 ### Documentation
