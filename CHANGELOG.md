@@ -2,6 +2,22 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.16.0 - 2026-12-08
+
+### Documentation
+
+- *(changelog)* V0.15.2; pin release checksums
+
+
+### Features
+
+- *(updates)* Watch uqportal with the other desktop packages (#113)
+
+
+### Other
+
+- 0.16.0 — update watch flags uqportal with the desktop packages (#114)
+
 ## 0.15.2 - 2026-12-07
 
 ### CI
