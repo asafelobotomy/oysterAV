@@ -34,6 +34,12 @@ def test_sensitive_group_needs_a_whole_name_part() -> None:
     assert uc.sensitive_group("pamixer") == ""
 
 
+def test_uqportal_is_watched_with_the_other_file_managers() -> None:
+    assert uc.sensitive_group("uqportal") == "Desktop"
+    assert uc.sensitive_group("uqportal-git") == "Desktop"
+    assert uc.sensitive_group("uqportals") == ""
+
+
 def test_last_full_upgrade_reads_the_newest_line(tmp_path: Path) -> None:
     log = tmp_path / "pacman.log"
     log.write_text(

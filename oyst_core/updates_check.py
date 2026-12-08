@@ -86,6 +86,7 @@ SENSITIVE: tuple[tuple[str, tuple[str, ...]], ...] = (
             "kcoreaddons",
             "dolphin",
             "ark",
+            "uqportal",
             "okular",
             "pipewire",
             "wireplumber",
