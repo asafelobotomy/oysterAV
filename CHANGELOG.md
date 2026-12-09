@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.16.1 - 2026-12-09
+
+### Documentation
+
+- *(changelog)* V0.16.0; pin release checksums
+
+
+### Other
+
+- 0.16.1 — a full quarantine refuses new files instead of dropping old ones (#115)
+
 ## 0.16.0 - 2026-12-08
 
 ### Documentation

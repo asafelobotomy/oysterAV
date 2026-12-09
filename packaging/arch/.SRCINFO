@@ -30,6 +30,6 @@ pkgbase = oysterav
 	optdepends = uq: security tile and Settings page in the uQ desktop
 	conflicts = uq<0.3.41
 	source = oysterav-0.16.1.tar.gz::https://github.com/asafelobotomy/oysterAV/archive/refs/tags/v0.16.1.tar.gz
-	sha256sums = SKIP
+	sha256sums = 1dc0a568d6eeace5f09cabc6f58d1288c7dc1d8beeea5421df1438fc56030f97
 
 pkgname = oysterav
