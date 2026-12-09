@@ -133,7 +133,7 @@ SCHEMA: tuple[dict[str, Any], ...] = (
         "kind": "int",
         "min": 0,
         "label": "Largest vault size (MB)",
-        "help": "When it is full the oldest files go first. 0 means no limit.",
+        "help": "When it is full, new files are refused until you delete some. 0 means no limit.",
     },
     # --- Real-time protection
     {

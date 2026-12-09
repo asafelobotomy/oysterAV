@@ -288,7 +288,9 @@ first time the vault is opened. See [quarantine design](../security/quarantine.m
 - Entries are deleted for good after `quarantine.keep_days` (90; 0 keeps them)
   and the oldest go once the vault passes `quarantine.max_mb` (2048; 0 is no
   limit). The scheduled scan and every new quarantine apply this; `purge` does
-  it on demand. `list` shows `expires_at` per entry.
+  it on demand. `list` shows `expires_at` per entry. With tamper protection on
+  (the root-owned vault) nothing is removed for size: a full vault refuses new
+  files until you delete some.
 `verify` reports hash-invalid DB rows and vault orphans (files with no DB row);
 `reconcile --delete-orphans --confirm` removes those orphans.
 

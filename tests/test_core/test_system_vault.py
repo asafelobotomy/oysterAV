@@ -246,3 +246,35 @@ def test_root_takes_only_from_places_people_keep_files() -> None:
     assert "real absolute path" in (root_take_refuse_reason("/home/../etc/passwd") or "")
     assert root_take_refuse_reason("/home/al/Downloads/x.bin") is None
     assert root_take_refuse_reason("/opt/thing/x.bin") is None
+
+
+def _cap_one_mb(home: Path) -> None:
+    cfg = home / ".config" / "oysterav"
+    cfg.mkdir(parents=True, exist_ok=True)
+    (cfg / "config.toml").write_text("[quarantine]\nmax_mb = 1\n")
+
+
+def test_a_full_vault_refuses_new_files_and_keeps_the_old(system: Path) -> None:
+    """Handing files over needs no password, so it must never delete what is already held."""
+    _cap_one_mb(system)
+    vault = sysvault.SystemVault()
+    first = vault.add(str(_bad(system, "first.sh", b"a" * 700_000)), "T")
+    second = vault.add(str(_bad(system, "second.sh", b"b" * 700_000)), "T")
+    assert {e.id for e in vault.list_entries()} == {first.id, second.id}
+    junk = _bad(system, "junk.sh", b"c" * 10)
+    with pytest.raises(Exception, match="quarantine is full"):
+        vault.add(str(junk), "T")
+    assert junk.exists(), "a refused file stays where it was"
+    assert {e.id for e in vault.list_entries()} == {first.id, second.id}
+    assert "vault.full" in system_paths.TAMPER_LOG.read_text()
+
+
+def test_upkeep_expires_by_age_but_never_by_size(system: Path) -> None:
+    _cap_one_mb(system)
+    vault = sysvault.SystemVault()
+    first = vault.add(str(_bad(system, "first.sh", b"a" * 700_000)), "T")
+    second = vault.add(str(_bad(system, "second.sh", b"b" * 700_000)), "T")
+    store = SystemVaultStore()
+    assert store.purge() == {"ok": True, "expired": [], "over_cap": []}
+    later = datetime.now() + timedelta(days=91)
+    assert sorted(store.purge(now=later)["expired"]) == sorted([first.id, second.id])
