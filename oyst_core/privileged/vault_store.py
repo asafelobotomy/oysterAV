@@ -3,7 +3,10 @@
 Same sealed format as a user's vault, but out of reach of anything running as
 that user: malware in the session cannot read, change, delete or put back a
 quarantined file. Each entry remembers whose it is, and each user has their
-own size cap, so one account cannot push another's entries out.
+own size cap. Handing a file over needs no password, so it never deletes:
+a user whose vault is full is refused until an administrator frees space, or
+entries pass their keep time. Otherwise anything running as that user could
+push every earlier entry out with junk.
 """
 
 from __future__ import annotations
@@ -71,6 +74,7 @@ class SystemVaultStore(QuarantineVault):
         when: datetime | None = None,
     ) -> dict[str, Any]:
         """Seal what ``src_fd`` holds. The caller removes the original afterwards."""
+        self._refuse_when_full(owner_uid)
         dest, sha, key = self._seal_in(src_fd, limit=self._limit_bytes())
         try:
             moment = when if when is not None and when < datetime.now() else None
@@ -131,8 +135,30 @@ class SystemVaultStore(QuarantineVault):
         super().delete(entry_id, reason=reason)
         self.write_stamp()
 
-    def purge(self, *, now: datetime | None = None) -> dict[str, Any]:
-        """Expiry for everyone, then the size cap for each user on their own."""
+    def _refuse_when_full(self, owner_uid: int) -> None:
+        cap = load_config().quarantine.max_mb * 1024 * 1024
+        if cap <= 0:
+            return
+        owners = self._owners()
+        held = sum(
+            _size(e.vault_path) for e in self.list_entries() if owners.get(e.id) == owner_uid
+        )
+        if held < cap:
+            return
+        from oyst_core.privileged.tamper_log import record
+
+        record("vault.full", f"Quarantine is full for user {owner_uid}: a file was not taken")
+        raise ValueError(
+            "quarantine is full: delete entries you no longer need in oysterAV › Quarantine, "
+            "or raise the vault size"
+        )
+
+    def purge(self, *, now: datetime | None = None, size_cap: bool = False) -> dict[str, Any]:
+        """Expiry for everyone. The size cap, each user on their own, only when asked.
+
+        Upkeep and adds run without a password and so only expire by age;
+        ``size_cap`` is for a caller an administrator has authorised.
+        """
         cfg = load_config().quarantine
         moment = now or datetime.now()
         owners = self._owners()
@@ -142,7 +168,7 @@ class SystemVaultStore(QuarantineVault):
         if cfg.keep_days > 0:
             cutoff = moment - timedelta(days=cfg.keep_days)
             expired = [e.id for e in entries if e.quarantined_at < cutoff]
-        if cfg.max_mb > 0:
+        if size_cap and cfg.max_mb > 0:
             cap = cfg.max_mb * 1024 * 1024
             for uid in set(owners.values()):
                 kept = [e for e in entries if owners.get(e.id) == uid and e.id not in expired]

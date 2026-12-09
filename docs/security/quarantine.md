@@ -41,8 +41,16 @@ both planted files through an antivirus restore. So restore:
 
 ## Expiry
 
-Entries are deleted after `quarantine.keep_days` and the oldest go when the
-vault passes `quarantine.max_mb`. The newest entry is never removed for size.
+Entries are deleted after `quarantine.keep_days`.
+
+The size limit `quarantine.max_mb` works differently in the two vaults. In a
+personal vault (no tamper protection) the oldest entries go when it is passed;
+the newest is never removed for size. In the root-owned vault each user has
+that limit to themselves, and a user whose vault is full is refused new files
+until they delete some (which asks for an administrator) or entries pass their
+keep time. Handing a file over needs no password, so it must not be a way to
+delete what is already held. A refusal is written to the protection log
+(`vault.full`).
 
 ## Limits
 
