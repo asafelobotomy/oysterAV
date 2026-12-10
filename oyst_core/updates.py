@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from oyst_core.app_release import PACKAGED_UPDATE
 from oyst_core.events import EventLog
 from oyst_core.pack_install import PACK_AUR_ONLY_ARCH
 from oyst_core.packs.base import detect_distro_family
@@ -31,7 +32,7 @@ def format_update_status_line(update: dict[str, Any]) -> str:
     current = str(update.get("current") or "?")
     available = str(update.get("available") or "?")
     if str(update.get("kind") or "") == "app":
-        return f"oysterAV {current} > {available} is available on GitHub!"
+        return f"oysterAV {current} > {available} is out. {PACKAGED_UPDATE}"
     return f"An update for {name} {current} > {available} is available!"
 
 

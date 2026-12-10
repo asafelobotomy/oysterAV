@@ -15,3 +15,7 @@ dir = "tests/uq"
 [uq-copy]
 version = "1.0.0"
 files = ["oysterav/gui/uq_copy.py"]
+
+[uq-page]
+version = "1.0.0"
+files = ["uq/pages/oysterav-security/uq-page.js"]
