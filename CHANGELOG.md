@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.20.2 - 2026-12-10
+
+### Documentation
+
+- *(changelog)* V0.20.1; pin release checksums
+
+
+### Other
+
+- Background jobs really idle, take turns, and wait for start-up (#125)
+
 ## 0.20.1 - 2026-12-10
 
 ### Documentation
