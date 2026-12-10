@@ -30,6 +30,7 @@ _SOFT_FAIL_STEPS = frozenset(
         "harden-disable-cache",
         "harden-realtime",
         "harden-rkhunter-defaults",
+        "harden-checks",
         "setup-concert",
     }
 )

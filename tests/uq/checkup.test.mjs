@@ -20,7 +20,7 @@ const ok = (output) => ({ code: 0, output });
 test("parseCheckup lists what needs a look, with Switch off and Put back actions", () => {
   const c = plain(reports.parseCheckup(ok(fixture("check.json"))));
   assert.equal(c.ok, true);
-  assert.equal(c.summary, "1 start-up item and 0 running programs checked: 1 needs a look.");
+  assert.equal(c.summary, "1 start-up item, 0 running programs, 0 AUR packages and 0 browser extensions checked: 1 needs a look.");
   const item = c.rows[0];
   assert.equal(item.group, "Starts on its own");
   assert.equal(item.text, "Look at this");
@@ -45,7 +45,7 @@ test("parseCheckup drops actions and ids that don't match, and refuses bad outpu
   assert.equal(odd.rows[0].state, "info");
   assert.equal(odd.rows[0].action, "");
   assert.deepEqual(odd.off.map((o) => o.title), ["good"]);
-  assert.equal(odd.summary, "2 start-up items and 5 running programs checked: nothing looks like malware.");
+  assert.equal(odd.summary, "2 start-up items, 5 running programs, 0 AUR packages and 0 browser extensions checked: nothing looks like malware.");
   assert.equal(reports.parseCheckup(ok({})).ok, false);
 });
 

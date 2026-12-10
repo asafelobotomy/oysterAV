@@ -32,6 +32,16 @@ from oyst_core.quarantine_allow import drop_allowed
 from oyst_core.registry import get_registry
 
 
+def _yara_on() -> bool:
+    from oyst_core import yara_rules
+    from oyst_core.config import load_config
+
+    try:
+        return load_config().yara.enabled and yara_rules.ready()
+    except (OSError, ValueError):
+        return False
+
+
 class JobOrchestrator(OrchestratorHelpersMixin):
     def __init__(self, events: EventLog | None = None) -> None:
         self.events = events or EventLog()
@@ -48,7 +58,10 @@ class JobOrchestrator(OrchestratorHelpersMixin):
     def _resolve_packs(self, profile: ScanProfile, packs: list[str] | None) -> list[str]:
         if packs:
             return packs
-        return PROFILE_PACKS.get(profile, ["clamav"])
+        chosen = list(PROFILE_PACKS.get(profile, ["clamav"]))
+        if profile in (ScanProfile.QUICK, ScanProfile.FULL) and _yara_on():
+            chosen.append("yara")  # opt-in Linux YARA rules (oyst-cli yara on)
+        return chosen
 
     def _split_path_and_audit_packs(
         self,
@@ -233,7 +246,8 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                     on_progress=on_progress,
                 )
 
-            result.findings = drop_allowed(result.findings, MALWARE_PACKS)
+            # The yara pack too, so a rule that misfires can be told to stop (quarantine allow).
+            result.findings = drop_allowed(result.findings, MALWARE_PACKS | {"yara"})
             if quarantine or load_config().quarantine.auto:
                 self._quarantine_findings(result)
 

@@ -128,7 +128,7 @@ def run_helper_argv(argv: Sequence[str]) -> int:
             "usage: oyst-helper run|install-script|firewall|fail2ban|"
             "systemctl|systemctl-up|maldet-config|rkhunter-whitelist|"
             "clamd-cocontrol|setup-harden|setup-concert|scan-concert|update-concert|"
-            "sysctl-harden|net-fix|vault|vault-admin|policy-set|protection|rootkit-sweep",
+            "sysctl-harden|net-fix|vault|vault-admin|policy-set|protection|rootkit-sweep|integrity-sweep",
             file=sys.stderr,
         )
         return 2
@@ -153,6 +153,10 @@ def run_helper_argv(argv: Sequence[str]) -> int:
 
         guard.main()
         return 0
+    if subcommand == "integrity-sweep":
+        from oyst_core.privileged import integrity_sweep
+
+        return integrity_sweep.main()
     if subcommand == "rootkit-sweep":
         from oyst_core.privileged import rootkit_sweep
 

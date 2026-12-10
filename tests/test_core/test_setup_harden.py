@@ -16,6 +16,7 @@ def test_apply_safe_hardenings_single_helper_call() -> None:
             {"step": "harden-virusevent", "ok": True, "message": "ve"},
             {"step": "harden-disable-cache", "ok": True, "message": "dc"},
             {"step": "harden-rkhunter-defaults", "ok": True, "message": "rkh"},
+            {"step": "harden-checks", "ok": True, "message": "checks"},
         ],
     }
     mock_res = MagicMock(returncode=0, stdout=json.dumps(helper_payload), stderr="")
@@ -55,6 +56,10 @@ def test_apply_safe_hardenings_single_helper_call() -> None:
         patch("oyst_core.setup_harden.SecurityAudit"),
         patch("oyst_core.privilege.run.SecurityAudit"),
         patch("oyst_core.setup_harden._append_restart_flags"),
+        patch(
+            "oyst_core.setup_harden._prepare_checks",
+            side_effect=lambda argv, local: argv.append("--checks-on"),
+        ),
     ):
         clam = clam_cls.return_value
         clam.clamd_status.return_value = {"running": False, "unit": "clamav-daemon"}
@@ -70,6 +75,7 @@ def test_apply_safe_hardenings_single_helper_call() -> None:
     assert any(a.startswith("--ve-conf=") for a in argv)
     assert any(a.startswith("--dc-conf=") for a in argv)
     assert "--rkh" in argv
+    assert "--checks-on" in argv
     names = [s["step"] for s in steps]
     assert names == [
         "harden-clamd",
@@ -77,6 +83,7 @@ def test_apply_safe_hardenings_single_helper_call() -> None:
         "harden-virusevent",
         "harden-disable-cache",
         "harden-rkhunter-defaults",
+        "harden-checks",
     ]
     assert all(s.get("ok") for s in steps)
 

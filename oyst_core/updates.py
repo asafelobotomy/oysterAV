@@ -140,6 +140,7 @@ def apply_all_updates(*, confirm_aur: bool = False) -> dict[str, Any]:
 
     steps.append(_step_freshclam_or_runtime())
     steps.append(_step_fangfrisch())
+    steps.append(_step_yara())
     if not rkh_installed:
         steps.append(_step_rkhunter_update())
     steps.append(_step_maldet_sigs())
@@ -263,6 +264,16 @@ def _step_freshclam_or_runtime() -> dict[str, Any]:
             "message": str(result.get("message", result.get("clamav", "")))[:200],
         }
     return {"step": "freshclam", "ok": True, "skipped": True, "message": "freshclam not installed"}
+
+
+def _step_yara() -> dict[str, Any]:
+    from oyst_core import yara_rules
+    from oyst_core.config_io import load_config
+
+    if not load_config().yara.enabled:
+        return {"step": "yara", "ok": True, "skipped": True}
+    res = yara_rules.update()
+    return {"step": "yara", "ok": bool(res.get("ok")), "message": str(res.get("message"))[:200]}
 
 
 def _step_fangfrisch() -> dict[str, Any]:

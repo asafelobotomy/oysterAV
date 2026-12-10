@@ -170,7 +170,9 @@ def test_checkup_run_shape(home: Path) -> None:
         patch.object(startup_items, "unowned", return_value=None),
         patch.object(startup_items, "_user_crontab", return_value=[]),
         patch("oyst_core.startup_fix.data_dir", return_value=home / "d"),
+        patch("oyst_core.aur_check.foreign_packages", return_value=None),
     ):
         doc = checkup.run(home=home)
+    assert doc["packages_total"] == 0 and doc["extensions_total"] == 0
     assert doc["ok"] and set(doc["counts"]) == {"warn", "info"}
     assert all({"group", "id", "title", "state", "detail", "action"} <= set(r) for r in doc["rows"])

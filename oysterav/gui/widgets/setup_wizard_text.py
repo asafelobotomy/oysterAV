@@ -52,6 +52,7 @@ _STEP_NAMES = {
     "harden-realtime": "Turning on real-time protection",
     "harden-disable-cache": "Re-scanning files every time",
     "harden-rkhunter-defaults": "Quieter rootkit checks",
+    "harden-checks": "Turning on the background threat checks",
     "harden-restart-stack": "Restarting the scanner",
     "rkhunter-propupd": "Recording this system's known-good state",
 }

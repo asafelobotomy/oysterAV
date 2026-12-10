@@ -39,8 +39,10 @@ LABELS = {
     "clamav-freshclam-once.timer": "Signature updates (clamav-freshclam-once)",
     "oysterav-scan.timer": "Scheduled scans (oysterav-scan)",
     "oysterav-rootkit.timer": "Monthly rootkit check (oysterav-rootkit)",
+    "oysterav-integrity.timer": "Weekly integrity check (oysterav-integrity)",
 }
 ROOTKIT_TIMER = "oysterav-rootkit.timer"
+INTEGRITY_TIMER = "oysterav-integrity.timer"
 _ALTERED_MARKS = ("checksum mismatch", "Size mismatch", "No such file", "UID mismatch")
 
 
@@ -211,8 +213,9 @@ def enforce(policy: Policy, *, apply: bool = False) -> tuple[list[str], list[str
             _stop(units["clamonacc"])
         return fixed, problems
     keep_running(units["freshclam"], fixed, problems, quiet=apply)
-    if _has_unit(ROOTKIT_TIMER):  # read-only and idle-priority: always on with protection
-        keep_running(ROOTKIT_TIMER, fixed, problems, quiet=apply)
+    for timer in (ROOTKIT_TIMER, INTEGRITY_TIMER):  # read-only, idle: always on with protection
+        if _has_unit(timer):
+            keep_running(timer, fixed, problems, quiet=apply)
     if realtime is True:
         for unit in (units["clamd"], units["clamonacc"]):
             if unit:

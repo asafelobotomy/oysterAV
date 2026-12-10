@@ -135,6 +135,14 @@ SCHEMA: tuple[dict[str, Any], ...] = (
         "label": "Largest vault size (MB)",
         "help": "When it is full, new files are refused until you delete some. 0 means no limit.",
     },
+    {
+        "key": "yara.enabled",
+        "group": "Scanning",
+        "kind": "bool",
+        "label": "Extra Linux malware rules (YARA)",
+        "help": "Adds YARA Forge's Linux rules to quick and full scans. "
+        "Turn on with oyst-cli yara on, which downloads them first.",
+    },
     # --- Real-time protection
     {
         "key": "clamonacc.enabled",

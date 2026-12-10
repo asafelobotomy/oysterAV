@@ -22,20 +22,23 @@ def check_group() -> None:
 Examples:
   oyst-cli check run --json
   oyst-cli check run --scan --json
+  oyst-cli check run --online --json
 """,
 )
 @click.option("--scan", is_flag=True, help="Also virus-scan the programs that matter")
+@click.option("--online", is_flag=True, help="Also ask the AUR who maintains your AUR packages now")
 @click.option("--json", "json_mode", is_flag=True)
-def check_run_cmd(scan: bool, json_mode: bool) -> None:
-    """Read start-up items and running programs; flag what looks like malware."""
+def check_run_cmd(scan: bool, online: bool, json_mode: bool) -> None:
+    """Read start-up items, running programs, packages and browser extensions."""
     from oyst_core.checkup import run
 
-    doc = run(scan=scan)
+    doc = run(scan=scan, online=online)
     if json_mode:
         emit(doc, json_mode=True)
         return
     click.echo(
-        f"{doc['startup_total']} start-up items, {doc['process_total']} programs running; "
+        f"{doc['startup_total']} start-up items, {doc['process_total']} programs running, "
+        f"{doc['packages_total']} AUR packages, {doc['extensions_total']} browser extensions; "
         f"{doc['counts']['warn']} to look at, {doc['counts']['info']} notes."
     )
     for row in doc["rows"]:

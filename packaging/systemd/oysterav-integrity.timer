@@ -1,0 +1,13 @@
+[Unit]
+Description=oysterAV weekly integrity check
+Documentation=https://github.com/asafelobotomy/oysterAV/blob/main/docs/security/tamper-protection.md
+
+[Timer]
+OnCalendar=weekly
+RandomizedDelaySec=6h
+RandomizedOffsetSec=3d
+Persistent=true
+AccuracySec=1h
+
+[Install]
+WantedBy=timers.target

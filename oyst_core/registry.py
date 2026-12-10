@@ -14,6 +14,7 @@ from oyst_core.packs.lynis import LynisPack
 from oyst_core.packs.maldet import MaldetPack
 from oyst_core.packs.rkhunter import RKHunterPack
 from oyst_core.packs.unhide import UnhidePack
+from oyst_core.packs.yara import YaraPack
 
 
 class PackRegistry:
@@ -34,6 +35,7 @@ class PackRegistry:
             FirewallPack(),
             Fail2banPack(),
             UnhidePack(),
+            YaraPack(),
         ):
             self._packs[pack.name] = pack
 
