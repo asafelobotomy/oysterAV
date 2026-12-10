@@ -2,6 +2,19 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.20.1 - 2026-12-10
+
+### Documentation
+
+- *(changelog)* V0.20.0; pin release checksums
+
+
+### Other
+
+- Settings page on uq-page; update notice follows uQ's one update rule (#119)
+
+- Settings rows no longer parse text as markup when built (#124)
+
 ## 0.20.0 - 2026-12-10
 
 ### Documentation
