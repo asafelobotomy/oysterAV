@@ -35,7 +35,13 @@ def test_ruleset_lets_out_only_the_vpn() -> None:
     assert "table inet oysterav_killswitch\ndelete table inet oysterav_killswitch\n" in text
     assert "elements = { 185.65.135.10 }" in text
     assert "set servers6 {\n        type ipv6_addr\n    }" in text
-    for rule in ('oifname "lo" accept', 'oifname "wg*" accept', "udp sport 68 udp dport 67"):
+    for rule in (
+        'oifname "lo" accept',
+        'oifname "wg*" accept',
+        'oifname "tailscale*" accept',
+        "meta mark & 0x00ff0000 == 0x00080000 accept",
+        "udp sport 68 udp dport 67",
+    ):
         assert rule in text
     assert text.rstrip().endswith("drop\n    }\n}")
     assert "192.168.0.0/16" not in ks.ruleset_text([], [], lan=False)

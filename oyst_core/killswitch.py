@@ -1,7 +1,9 @@
 """The VPN kill switch: while it is on, nothing leaves this computer except through a VPN.
 
 One nftables table, ``inet oysterav_killswitch``, with an output chain that lets out only: the
-loopback, VPN interfaces (tun, wg, ppp, ...), the VPN servers themselves (so the VPN can connect),
+loopback, VPN interfaces (tun, wg, ppp, tailscale, ...), the VPN servers themselves (so the VPN can
+connect), Tailscale's own encrypted packets (tailscaled marks them; scale_tail routes them through
+another VPN when one is on, so they never leave around it),
 DHCP and IPv6 neighbour discovery (to join a network), name lookups (so a VPN given by host name
 can find its server; with Private DNS they are encrypted), and the local network (printers, other
 computers). Everything else is dropped and logged, IPv6 around the VPN included.
@@ -10,7 +12,7 @@ It is off unless the person turns it on. Turning it on writes three files, each 
 oysterAV's: the ruleset (``/etc/oysterav/killswitch.nft``), a system unit that loads it at boot
 before the network starts, and a NetworkManager dispatcher script that adds a VPN's server to the
 allowed list each time a VPN comes up. Turning it off removes all three and the table.
-Works with NetworkManager VPNs, WireGuard and OpenVPN; Tailscale exit nodes have their own setting.
+Works with NetworkManager VPNs, WireGuard, OpenVPN and Tailscale, alone or together.
 """
 
 from __future__ import annotations
@@ -26,7 +28,9 @@ UNIT = Path("/etc/systemd/system/oysterav-killswitch.service")
 DISPATCHER = Path("/etc/NetworkManager/dispatcher.d/90-oysterav-killswitch")
 MARK = "# Written by oysterAV (Security page > Firewall > VPN kill switch)."
 FIXES = ("killswitch-on", "killswitch-off", "killswitch-refresh")
-VPN_IFACES = ("tun*", "tap*", "wg*", "ppp*", "ipsec*", "vti*", "proton*", "nordlynx*", "mullvad*")
+VPN_IFACES = ("tun*", "tap*", "wg*", "ppp*", "ipsec*", "vti*", "proton*", "nordlynx*", "mullvad*", "tailscale*")
+# tailscaled's mark on its own packets (TailscaleBypassMark, under mask 0xff0000).
+TAILSCALE_MARK = "meta mark & 0x00ff0000 == 0x00080000"
 LAN4 = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "224.0.0.0/4")
 LAN6 = ("fe80::/10", "fc00::/7", "ff00::/8")
 _ENDPOINT_RE = re.compile(r"(?:^|[\s=,])\[?([0-9a-fA-F:.]{3,45})\]?(?::\d{1,5})?(?=$|[\s,;])")
@@ -80,6 +84,7 @@ def ruleset_text(v4: list[str], v6: list[str], *, lan: bool = True) -> str:
         "        type filter hook output priority filter; policy accept;",
         '        oifname "lo" accept',
         *vpn_rules,
+        f"        {TAILSCALE_MARK} accept",
         "        ip daddr @servers4 accept",
         "        ip6 daddr @servers6 accept",
         "        udp sport 68 udp dport 67 accept",
