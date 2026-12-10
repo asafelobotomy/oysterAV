@@ -29,7 +29,7 @@ FIX_LABELS = {
     "fw-defaults": "Use safe defaults",
     "ssh-limit": "Limit SSH",
     "dns-quad9": "Use private DNS",
-    "dns-mullvad": "Use private DNS",
+    "dns-adguard": "Use private DNS",
     "dns-cloudflare": "Use private DNS",
     "dns-network": "Use the network's DNS",
     "webrtc-on": "Stop browser IP leaks",
@@ -38,8 +38,20 @@ FIX_LABELS = {
     "vpn-unprotect": "Undo VPN protection",
     "killswitch-on": "Turn the kill switch on",
     "killswitch-off": "Turn the kill switch off",
+    "netid-on": "Hide this computer",
+    "netid-off": "Undo network privacy",
+    "announce-off": "Stop announcing",
+    "announce-on": "Announce again",
+    "browser-dns-on": "Use private DNS in browsers",
+    "browser-dns-off": "Let browsers choose DNS",
+    "browser-privacy-on": "Block browser tracking",
+    "browser-privacy-off": "Remove the privacy policy",
 }
-DNS_PROVIDERS = (("quad9", "Quad9"), ("mullvad", "Mullvad"), ("cloudflare", "Cloudflare"))
+DNS_PROVIDERS = (
+    ("quad9", "Quad9 (blocks malware)"),
+    ("adguard", "AdGuard (blocks ads and trackers)"),
+    ("cloudflare", "Cloudflare (no blocking)"),
+)
 
 
 def build_checkup_group(page: ShieldPage) -> Adw.PreferencesGroup:

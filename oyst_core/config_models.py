@@ -215,6 +215,8 @@ class FirewallConfig(BaseModel):
     """Preferred oysterAV-managed firewall backend (ufw|firewalld|none)."""
 
     managed_backend: str | None = None
+    # Opt-in: the check-up asks one outside site which address and DNS the internet sees.
+    self_test: bool = False
 
 
 class UiConfig(BaseModel):

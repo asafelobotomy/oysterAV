@@ -19,11 +19,12 @@ from oyst_core import killswitch as ks
 from oyst_core import private_dns as pdns
 from oyst_core import vpn_protect as vp
 from oyst_core import webrtc_policy as wr
+from oyst_core.privileged.helper_privacy_more import FIXES as MORE_FIXES
 from oyst_core.privileged.safe_write import write_text_nofollow
 
 Result = tuple[str, int, str]
 Runner = Callable[[list[str]], tuple[int, str]]
-FIXES = pdns.FIXES + wr.FIXES + vp.FIXES + ks.FIXES
+FIXES = pdns.FIXES + wr.FIXES + vp.FIXES + ks.FIXES + MORE_FIXES
 NOTE = -1  # a Result's code for "done, and the person should know this": printed as ``note:``
 
 
@@ -203,6 +204,11 @@ def run_privacy_fix(fix: str, run: Runner) -> list[Result]:
     if fix in ks.FIXES:
         os.umask(0o022)
         return _killswitch(fix, run)
+    if fix in MORE_FIXES:
+        from oyst_core.privileged.helper_privacy_more import run_more_fix
+
+        os.umask(0o022)
+        return run_more_fix(fix, run)
     return [("Unknown fix", 2, fix)]
 
 

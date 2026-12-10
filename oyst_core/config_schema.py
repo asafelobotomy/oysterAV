@@ -143,6 +143,14 @@ SCHEMA: tuple[dict[str, Any], ...] = (
         "help": "Adds YARA Forge's Linux rules to quick and full scans. "
         "Turn on with oyst-cli yara on, which downloads them first.",
     },
+    {
+        "key": "firewall.self_test",
+        "group": "Privacy",
+        "kind": "bool",
+        "label": "Check what the internet sees",
+        "help": "The firewall check-up asks am.i.mullvad.net for the address sites see, at most "
+        "once an hour, and which DNS server answers for you. Off: oysterAV contacts no one.",
+    },
     # --- Real-time protection
     {
         "key": "clamonacc.enabled",

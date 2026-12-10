@@ -231,6 +231,9 @@ firewalld rich-rule Actions).
 | Jails enable/disable | `fail2ban.status`, `fail2ban.jail_enable`, `fail2ban.jail_disable` | `fail2ban status`; `jail-control enable\|disable` |
 | Reload / clear bans | `fail2ban.reload` | `fail2ban reload [--unban] --confirm` |
 | Banned list + unban | `fail2ban.banned`, `fail2ban.unban` | `fail2ban banned`; `fail2ban unban …` |
+| Check-up privacy fixes (0.20.0) | `hardening.set` | `hardening set netid-on\|off`, `announce-off\|on`, `browser-dns-on\|off`, `browser-privacy-on\|off`, `dns-quad9\|adguard\|cloudflare\|network` |
+| "What the internet sees" (opt-in) | `config.set firewall.self_test` | `oyst-cli config set firewall.self_test true` (row `selftest` in `firewall overview`) |
+| Open in a sandbox | none (Dolphin service menu, CLI) | `oyst-cli sandbox run PATH [--network] [--dry-run]` |
 
 ### Terminal
 

@@ -47,7 +47,7 @@ test("page.toml: hardening read as the user, Harden behind a preview", () => {
   assert.deepEqual(cmd.argv, ["/usr/bin/oyst-cli", "status", "hardening", "--json"]);
   const set = manifest.command.find((c) => c.id === "harden-set");
   assert.equal(set.preview, "preview-harden");
-  assert.deepEqual(set.args.map((a) => a.pattern), ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"]);
+  assert.deepEqual(set.args.map((a) => a.pattern), ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|adguard|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|netid-(on|off)|announce-(off|on)|browser-(dns|privacy)-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"]);
   assert.ok(manifest.command.length <= 64, "uQ allows 64 commands per page");
 });
 

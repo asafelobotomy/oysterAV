@@ -206,6 +206,10 @@ def test_firewall_fixture_matches_overview(tmp_path: Path, monkeypatch: pytest.M
     )
     monkeypatch.setattr(fv, "run_command", lambda argv, timeout=0: _Res(1, "need root"))
     monkeypatch.delenv("SSH_CONNECTION", raising=False)
+    from oyst_core import net_exposure
+
+    ports = {"tcp/22": "", "tcp/1716": "kdeconnectd", "tcp/8080": "python3"}
+    monkeypatch.setattr(net_exposure, "programs", lambda proc=None: dict(ports))
     result = CliRunner().invoke(cli, ["firewall", "overview", "--json"])
     got = json.loads(result.output)
     path = FIXTURES / "firewall.json"

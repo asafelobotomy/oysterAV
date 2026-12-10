@@ -38,6 +38,7 @@ from oyst_cli.commands.packs import (
 from oyst_cli.commands.protection_cmd import protection_group
 from oyst_cli.commands.quarantine import quarantine_group
 from oyst_cli.commands.runtime_cmd import runtime_group
+from oyst_cli.commands.sandbox_cmd import sandbox_group
 from oyst_cli.commands.scan import scan_cmd
 from oyst_cli.commands.schedule_cmd import schedule_group
 from oyst_cli.commands.services_cmd import services_group
@@ -116,6 +117,7 @@ def _register_commands() -> None:
     cli.add_command(hardening_group)
     cli.add_command(check_group)
     cli.add_command(yara_group)
+    cli.add_command(sandbox_group)
     cli.add_command(history_group)
     cli.add_command(scan_cmd)
     cli.add_command(job_group)

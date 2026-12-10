@@ -11,7 +11,10 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
+from oyst_core import browser_privacy as bp
 from oyst_core import killswitch as ks
+from oyst_core import net_identity as nid
+from oyst_core import net_quiet as nq
 from oyst_core import private_dns as pdns
 from oyst_core import vpn_protect as vp
 from oyst_core import webrtc_policy as wr
@@ -20,7 +23,15 @@ from oyst_core.plan import change, plan_doc, refused
 
 Runner = Callable[[list[str]], str | None]
 # What a person can ask for (killswitch-refresh is NetworkManager's, through the dispatcher).
-FIXES = pdns.FIXES + wr.FIXES + vp.FIXES + ("killswitch-on", "killswitch-off")
+FIXES = (
+    pdns.FIXES
+    + wr.FIXES
+    + vp.FIXES
+    + ("killswitch-on", "killswitch-off")
+    + nid.FIXES
+    + nq.FIXES
+    + bp.FIXES
+)
 DONE = {
     **{f"dns-{p}": f"Lookups now go only to {v[0]}, encrypted." for p, v in pdns.PROVIDERS.items()},
     "dns-network": "Lookups go to your network's DNS again.",
@@ -30,16 +41,29 @@ DONE = {
     "vpn-unprotect": "Your VPNs are back to NetworkManager's defaults.",
     "killswitch-on": "The kill switch is on: only VPN traffic leaves this computer.",
     "killswitch-off": "The kill switch is off.",
+    "netid-on": "Networks now learn less about this computer, from each network's next connection.",
+    "netid-off": "NetworkManager's own defaults are back, from each network's next connection.",
+    "announce-off": "This computer no longer announces itself on the network.",
+    "announce-on": "This computer announces itself on the network again.",
+    "browser-dns-on": "Browsers now use this computer's DNS. Restart them to apply it.",
+    "browser-dns-off": "Browsers choose their own DNS again. Restart them to apply it.",
+    "browser-privacy-on": "Browser telemetry is off and trackers are blocked. Restart browsers.",
+    "browser-privacy-off": "oysterAV's browser privacy policy is removed. Restart browsers.",
 }
 
 
 def privacy_checks(run: Runner, root: Path = Path("/")) -> list[NetCheck]:
-    rows: list[NetCheck] = list(pdns.dns_checks(run(["resolvectl", "status", "--no-pager"]), root))
+    status = run(["resolvectl", "status", "--no-pager"])
+    rows: list[NetCheck] = list(pdns.dns_checks(status, root))
     if pdns.resolved_in_use(root):
-        rows[0] = _with_action(
-            rows[0], "dns-network" if pdns.current_provider(root) else "dns-quad9"
-        )
+        current = pdns.current_provider(root)
+        rows[0] = _with_action(rows[0], "dns-network" if current in pdns.PROVIDERS else "dns-quad9")
     rows += wr.webrtc_check(root)
+    private = rows[0].state == "ok" and rows[0].id == "dns:private"
+    rows += bp.browser_checks(private, root)
+    rows += nid.identity_checks(root)
+    rows += nq.announce_check(status, root)
+    rows += nq.time_check(root)
     return rows
 
 
@@ -67,7 +91,7 @@ def privacy_plan(fix: str, root: Path = Path("/")) -> dict[str, Any]:
         if not pdns.resolved_in_use(root):
             return refused("This computer doesn't use systemd-resolved.")
         if fix == "dns-network":
-            if not pdns.current_provider(root):
+            if not pdns.current_provider(root):  # a retired one is still ours to remove
                 return refused("Nothing to change: oysterAV hasn't set private DNS.")
             labels = ["Remove oysterAV's DNS settings", "Restart systemd-resolved"]
         else:
@@ -104,6 +128,10 @@ def privacy_plan(fix: str, root: Path = Path("/")) -> dict[str, Any]:
             for label, _ in vp.protect_steps(conns, routes_ok=True, on=fix == "vpn-protect")
         ]
         return plan_doc(f"Change {len(conns)} VPN profile(s). Asks for your password.", steps)
+    if fix in nid.FIXES + nq.FIXES + bp.FIXES:
+        from oyst_core.net_privacy_plans import more_plan
+
+        return more_plan(fix, root)
     if fix == "killswitch-on":
         if ks.is_on(root):
             return refused("Nothing to change: the kill switch is already on.")

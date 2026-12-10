@@ -28,7 +28,16 @@ PROVIDERS: dict[str, tuple[str, tuple[str, ...]]] = {
             "2620:fe::9#dns.quad9.net",
         ),
     ),
-    "mullvad": ("Mullvad", ("194.242.2.2#dns.mullvad.net", "2a07:e340::2#dns.mullvad.net")),
+    # Ads, trackers and phishing blocked (AdGuard DNS "Default"); what replaced Mullvad's.
+    "adguard": (
+        "AdGuard",
+        (
+            "94.140.14.14#dns.adguard-dns.com",
+            "94.140.15.15#dns.adguard-dns.com",
+            "2a10:50c0::ad1:ff#dns.adguard-dns.com",
+            "2a10:50c0::ad2:ff#dns.adguard-dns.com",
+        ),
+    ),
     "cloudflare": (
         "Cloudflare",
         (
@@ -39,6 +48,14 @@ PROVIDERS: dict[str, tuple[str, tuple[str, ...]]] = {
         ),
     ),
 }
+# What each provider blocks, for the chooser and the row.
+BLOCKS = {
+    "quad9": "blocks malware sites",
+    "adguard": "blocks ads, trackers and phishing",
+    "cloudflare": "no blocking",
+}
+# Providers that closed: an old drop-in naming one breaks every lookup (DNSOverTLS is strict).
+RETIRED = {"mullvad": "Mullvad closed its public DNS on 2 November 2026"}
 FIXES = tuple(f"dns-{name}" for name in PROVIDERS) + ("dns-network",)
 
 
@@ -69,7 +86,7 @@ def current_provider(root: Path = Path("/")) -> str:
     for line in text.splitlines():
         if line.startswith("# provider: "):
             name = line.split(": ", 1)[1].strip()
-            return name if name in PROVIDERS else ""
+            return name if name in PROVIDERS or name in RETIRED else ""
     return ""
 
 
@@ -99,13 +116,22 @@ def dns_checks(status: str | None, root: Path = Path("/")) -> list[NetCheck]:
     text = status or ""
     provider = current_provider(root)
     dot = "+DNSOverTLS" in text or "DNSOverTLS setting: yes" in text
-    if provider:
+    if provider in RETIRED:
+        row = NetCheck(
+            "dns:private",
+            GROUP,
+            "Private DNS",
+            "warn",
+            f"{RETIRED[provider]}, so name lookups through it fail.",
+            "Pick another provider, or go back to the network's DNS.",
+        )
+    elif provider:
         row = NetCheck(
             "dns:private",
             GROUP,
             "Private DNS",
             "ok",
-            f"Lookups go only to {PROVIDERS[provider][0]}, encrypted.",
+            f"Lookups go only to {PROVIDERS[provider][0]}, encrypted ({BLOCKS[provider]}).",
         )
     elif dot:
         row = NetCheck("dns:private", GROUP, "Private DNS", "ok", "Lookups are encrypted.")
@@ -139,8 +165,10 @@ def dns_checks(status: str | None, root: Path = Path("/")) -> list[NetCheck]:
 __all__ = [
     "DROPIN",
     "FIXES",
+    "BLOCKS",
     "HEADER",
     "PROVIDERS",
+    "RETIRED",
     "current_provider",
     "dns_checks",
     "dropin_text",
