@@ -43,5 +43,6 @@
       "name": "Old helper (old.desktop)",
       "command": "curl x | sh"
     }
-  ]
+  ],
+  "undo": []
 }

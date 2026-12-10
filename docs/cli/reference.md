@@ -127,14 +127,19 @@ are left out because many are stale. The result is cached for an hour.
 ```bash
 oyst-cli status hardening --json                 # read-only checks, no password
 oyst-cli hardening set apply --dry-run --json    # plan: which kernel settings would change
-oyst-cli hardening set apply --confirm --json    # write /etc/sysctl.d/90-oysterav-hardening.conf
-oyst-cli hardening set revert --confirm --json   # remove it (old values return at reboot)
+oyst-cli hardening set apply --confirm --json    # write oysterAV's sysctl, modprobe and coredump drop-ins
+oyst-cli hardening set revert --confirm --json   # remove them (old values return at reboot)
 ```
 
-`status hardening` reads only `/proc/sys`, `/sys` and `/run`: app confinement
-(AppArmor or SELinux enforcing), Secure Boot, kernel lockdown, CPU flaw
-mitigations, auditd, USBGuard, and 24 kernel settings from the KSPP / distro
-hardening guides that don't break a desktop (`oyst_core/hardening.py`). Each check
+`status hardening` reads only files (`/proc`, `/sys`, `/run`, `/etc`, pacman's database):
+disk encryption, extra root accounts, the docker group, auto-login, uQ's idle lock, the SSH
+server's sign-in settings, CPU microcode, fwupd, rarely used kernel modules, crash dumps, app
+confinement (AppArmor or SELinux enforcing), Secure Boot, kernel lockdown, CPU flaw
+mitigations, auditd, USBGuard, and 29 kernel settings from the KSPP / distro hardening guides
+that don't break a desktop (`oyst_core/hardening.py`; `kernel.sysrq` is checked as a bitmask).
+`apply` writes `/etc/sysctl.d/90-oysterav-hardening.conf`, a modprobe drop-in that blocks 26
+rarely used network protocols, filesystems and drivers, and a coredump drop-in that keeps the
+crash log but not program memory. Each check
 is `ok`, `warn`, `info` or `unknown` (unreadable here) with a `detail` and a `fix`.
 `hardening set` goes through `oyst-helper sysctl-harden` (polkit action
 `io.github.asafelobotomy.helper.sysctl-harden`): the helper computes the file

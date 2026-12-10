@@ -20,7 +20,7 @@ const ok = (output) => ({ code: 0, output });
 test("parseHardening turns each check into a row with a state word and a fix", () => {
   const h = plain(reports.parseHardening(ok(fixture("hardening.json"))));
   assert.equal(h.ok, true);
-  assert.equal(h.summary, "23 of 30 checks pass, 3 need attention.");
+  assert.equal(h.summary, "29 of 40 checks pass, 3 need attention.");
   const mac = h.rows.find((r) => r.title.startsWith("App confinement"));
   assert.equal(mac.state, "warn");
   assert.equal(mac.text, "Weak");
@@ -47,7 +47,7 @@ test("page.toml: hardening read as the user, Harden behind a preview", () => {
   assert.deepEqual(cmd.argv, ["/usr/bin/oyst-cli", "status", "hardening", "--json"]);
   const set = manifest.command.find((c) => c.id === "harden-set");
   assert.equal(set.preview, "preview-harden");
-  assert.deepEqual(set.args.map((a) => a.pattern), ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|startup-(off|on)-[0-9a-f]{12})$"]);
+  assert.deepEqual(set.args.map((a) => a.pattern), ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"]);
   assert.ok(manifest.command.length <= 64, "uQ allows 64 commands per page");
 });
 

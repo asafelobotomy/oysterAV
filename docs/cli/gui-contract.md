@@ -507,14 +507,25 @@ Since 0.18.0 it also reads:
   file's SHA-256 with the package's mtree; a changed program outside `/etc` is a warning. Also
   SUID/SGID files no package owns, `hidden_*` eBPF maps, and unowned programs in `/usr/bin` (note).
   Other system trees (chroots, container roots) are listed, not walked.
+- **Accounts and services** (0.19.0, from the same sweep): accounts with an empty password,
+  `NOPASSWD` sudo rules, and system services listening on a non-loopback port that
+  `systemd-analyze security` rates above 8 of 10.
+- **File permissions** (`permissions`, 0.19.0): `~/.ssh`, `~/.gnupg`, keyrings and password
+  stores readable by others, secrets files (`.env`, keys) readable by others, and folders on
+  `PATH` or in autostart that others can write. A home walk is capped at 60,000 entries.
+- **Flatpak apps** (`apps`, 0.19.0): apps whose permissions plus overrides (system, then user,
+  `!` negates) reach `host`, `host-os`, `host-etc` or the whole home; `devices=all` and the
+  session bus are noted.
+- **User services** (`services`, 0.19.0): your own systemd units listening on the network with
+  an exposure score above 8.
 - **Browser extensions** (`browser`): Firefox-family `extensions.json` and Chromium-family
   `Preferences`. Side-loaded, unsigned or unpacked extensions are warnings; access to every
   site is a note.
 
 | Piece | Behavior |
 |-------|----------|
-| JSON | `{"ok", "rows":[{"group","id","title","state","detail","action"}], "counts":{"warn","info"}, "startup_total", "process_total", "packages_total", "extensions_total", "scanned", "switched_off":[{"id","name","source","kind","command"}]}`. Only rows that need a look; `state` is `warn` or `info`. |
-| Fixes | `action` is `startup-off-<12 hex>` on your own warn items: `oyst-cli hardening set ACTION --dry-run|--confirm`. It moves the file aside (kept under `~/.local/share/oysterav/startup-off/`); `startup-on-<id>` puts it back. System items are never touched; they say how to remove them. |
+| JSON | `{"ok", "rows":[{"group","id","title","state","detail","action"}], "counts":{"warn","info"}, "startup_total", "process_total", "packages_total", "extensions_total", "scanned", "switched_off":[{"id","name","source","kind","command"}], "undo":[{"title","detail","action"}]}`. Only rows that need a look; `state` is `warn` or `info`. |
+| Fixes | `action` is `startup-off-<12 hex>` on your own warn items: `oyst-cli hardening set ACTION --dry-run|--confirm`. It moves the file aside (kept under `~/.local/share/oysterav/startup-off/`); `startup-on-<id>` puts it back. `perm-fix-<id>` removes others' access (old mode logged in `perm-fixes.json`, `perm-undo-<id>` restores it); `flatpak-tight-<id>` adds a user override taking away the wide file access (devices are left alone; the old override is backed up, `flatpak-undo-<id>` restores it). `undo` lists what can be put back. System items are never touched; they say how to remove them. |
 | uQ | System tab, "Threat check-up" card (`check` command; fixes through `harden-set`). |
 
 ### Extra YARA rules (`oyst-cli yara on|off|update|status`)

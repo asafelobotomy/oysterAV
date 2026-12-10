@@ -23,8 +23,14 @@ SettingsCard {
     }
 
     function fix(action) {
-        const off = action.indexOf("startup-off-") === 0;
-        card.host.write("checkup", "harden-set", [action], () => card.load(), off ? "Switched off. It's kept, so you can put it back." : "Put back. It starts on its own again.");
+        const done = {
+            "startup-off": "Switched off. It's kept, so you can put it back.",
+            "startup-on": "Put back. It starts on its own again.",
+            "perm-fix": "Tightened. Put back restores the old permissions.",
+            "flatpak-tight": "Tightened. Put back gives the app its old access.",
+        };
+        const kind = action.replace(/-[0-9a-f]{12}$/, "");
+        card.host.write("checkup", "harden-set", [action], () => card.load(), done[kind] || "Put back.");
     }
 
     function stateColor(state) {
@@ -94,7 +100,7 @@ SettingsCard {
                     objectName: "checkup-off-" + row.index
                     visible: row.modelData.action !== ""
                     enabled: !!card.host && !card.host.busy
-                    text: "Switch off"
+                    text: row.modelData.action.indexOf("startup-off-") === 0 ? "Switch off" : "Tighten"
                     onClicked: card.fix(row.modelData.action)
                 }
             }
@@ -108,7 +114,7 @@ SettingsCard {
     }
     UqLabel {
         visible: card.report !== null && card.report.ok && card.report.off.length > 0
-        text: "Switched off by oysterAV"
+        text: "Changed by oysterAV"
         font.bold: true
         topPadding: 6
     }
