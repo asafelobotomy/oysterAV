@@ -28,8 +28,10 @@ Resolve = Callable[[str], str]
 
 
 def _fetch(url: str) -> str:
-    req = urllib.request.Request(url, headers={"User-Agent": "oysterAV"})  # noqa: S310 (fixed https URL)
-    with urllib.request.urlopen(req, timeout=8) as resp:  # noqa: S310
+    if not url.startswith("https://"):
+        raise ValueError("only https")
+    req = urllib.request.Request(url, headers={"User-Agent": "oysterAV"})  # noqa: S310
+    with urllib.request.urlopen(req, timeout=8) as resp:  # noqa: S310  # nosec B310 - https only
         return str(resp.read(4096).decode("utf-8", errors="replace"))
 
 

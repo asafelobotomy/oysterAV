@@ -97,7 +97,8 @@ def bwrap_argv(
     argv = ["bwrap", "--unshare-all", *(["--share-net"] if network else [])]
     argv += ["--die-with-parent", "--new-session", "--clearenv"]
     argv += ["--ro-bind", "/usr", "/usr", *_system_links(root), "--ro-bind", "/etc", "/etc"]
-    argv += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", "/run"]
+    # A fresh, empty /tmp inside the sandbox (not the host's).
+    argv += ["--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp", "--tmpfs", "/run"]  # nosec B108
     if (root / "dev/dri").is_dir():
         argv += ["--dev-bind", "/dev/dri", "/dev/dri"]
     argv += ["--bind", str(home), user_home, "--chdir", user_home]
