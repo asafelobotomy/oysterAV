@@ -10,7 +10,10 @@ It is off unless the person turns it on. Turning it on writes three files, each 
 oysterAV's: the ruleset (``/etc/oysterav/killswitch.nft``), a system unit that loads it at boot
 before the network starts, and a NetworkManager dispatcher script that adds a VPN's server to the
 allowed list each time a VPN comes up. Turning it off removes all three and the table.
-Works with NetworkManager VPNs, WireGuard and OpenVPN; Tailscale exit nodes have their own setting.
+Works with NetworkManager VPNs, WireGuard and OpenVPN. Tailscale counts as a VPN too: its
+interface (tailscale0) and its own encrypted WireGuard traffic (marked 0x80000 by tailscaled) are
+let out, so Tailscale devices stay reachable beside another VPN and an exit node works with the
+kill switch on. scale_tail's VPN guard sends that traffic through the other VPN while one is up.
 """
 
 from __future__ import annotations
@@ -27,6 +30,11 @@ DISPATCHER = Path("/etc/NetworkManager/dispatcher.d/90-oysterav-killswitch")
 MARK = "# Written by oysterAV (Security page > Firewall > VPN kill switch)."
 FIXES = ("killswitch-on", "killswitch-off", "killswitch-refresh")
 VPN_IFACES = ("tun*", "tap*", "wg*", "ppp*", "ipsec*", "vti*", "proton*", "nordlynx*", "mullvad*")
+# Tailscale: its interface, and tailscaled's own packets (fwmark 0x80000/0xff0000).
+TAILSCALE_RULES = (
+    '        oifname "tailscale*" accept',
+    "        meta mark & 0x00ff0000 == 0x00080000 accept",
+)
 LAN4 = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "224.0.0.0/4")
 LAN6 = ("fe80::/10", "fc00::/7", "ff00::/8")
 _ENDPOINT_RE = re.compile(r"(?:^|[\s=,])\[?([0-9a-fA-F:.]{3,45})\]?(?::\d{1,5})?(?=$|[\s,;])")
@@ -80,6 +88,7 @@ def ruleset_text(v4: list[str], v6: list[str], *, lan: bool = True) -> str:
         "        type filter hook output priority filter; policy accept;",
         '        oifname "lo" accept',
         *vpn_rules,
+        *TAILSCALE_RULES,
         "        ip daddr @servers4 accept",
         "        ip6 daddr @servers6 accept",
         "        udp sport 68 udp dport 67 accept",

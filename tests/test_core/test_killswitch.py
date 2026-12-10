@@ -38,6 +38,9 @@ def test_ruleset_lets_out_only_the_vpn() -> None:
     for rule in ('oifname "lo" accept', 'oifname "wg*" accept', "udp sport 68 udp dport 67"):
         assert rule in text
     assert text.rstrip().endswith("drop\n    }\n}")
+    # Tailscale beside the VPN: its interface and tailscaled's own marked traffic.
+    assert 'oifname "tailscale*" accept' in text
+    assert "meta mark & 0x00ff0000 == 0x00080000 accept" in text
     assert "192.168.0.0/16" not in ks.ruleset_text([], [], lan=False)
 
 

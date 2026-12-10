@@ -22,4 +22,4 @@ __all__ = [
     "ScanResult",
 ]
 
-__version__ = "0.19.0"
+__version__ = "0.19.1"
