@@ -49,7 +49,11 @@ policy and unit drop-ins in `/etc/systemd/system`; read-only homes; no network (
 systemd over the system bus). The rootkit unit is deliberately looser: it keeps the real
 `/tmp`, `/dev`, network sockets and kernel module tree in view, because the checkers inspect them.
 The integrity unit only reads: read-only system and homes (but the real `/tmp` and `/dev/shm`, which
-it walks), no network, and only the capabilities to read every file.
+it walks), Unix sockets only (it can't open a network connection), and only the capabilities to
+read every file plus `CAP_SYS_PTRACE` to match `/proc/PID/fd` sockets to services. Since 0.19.0 it
+shares the host's network view so it can list listening ports: it also reports accounts with no
+password, `NOPASSWD` sudo rules, and network-facing services that `systemd-analyze security`
+rates above 8 of 10.
 
 **The policy** (`/etc/oysterav/policy.toml`, root-owned, world-readable). Turning
 protection on copies today's values of the protection settings into it. From

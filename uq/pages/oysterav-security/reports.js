@@ -324,8 +324,9 @@ function prefProblem(row, text) {
 // ---- Threat check-up ----------------------------------------------------------------------------------------------
 
 var CHECK_STATES = { warn: "Look at this", info: "Note" };
-var CHECK_GROUPS = { virus: "Virus scan", startup: "Starts on its own", processes: "Running now", rootkit: "Rootkit check", packages: "AUR packages", integrity: "System files", browser: "Browser extensions" };
-var CHECK_ACTION = /^startup-off-[0-9a-f]{12}$/;
+var CHECK_GROUPS = { virus: "Virus scan", startup: "Starts on its own", processes: "Running now", rootkit: "Rootkit check", packages: "AUR packages", integrity: "System files", browser: "Browser extensions", permissions: "File permissions", apps: "Flatpak apps", services: "Services open to the network" };
+var CHECK_ACTION = /^(startup-off|perm-fix|flatpak-tight)-[0-9a-f]{12}$/;
+var CHECK_UNDO = /^(perm-undo|flatpak-undo)-[0-9a-f]{12}$/;
 var CHECK_ID = /^[0-9a-f]{12}$/;
 
 /// `oyst-cli check run --json`: only what needs a look (the rest is counted), each warn start-up item
@@ -344,7 +345,11 @@ function parseCheckup(result) {
         return isObject(o) && typeof o.id === "string" && CHECK_ID.test(o.id);
     }).slice(0, MAX_ROWS).map(function (o) {
         return { title: clip(o.name || o.id), detail: clip(o.source || ""), action: "startup-on-" + o.id };
-    });
+    }).concat((Array.isArray(out.undo) ? out.undo : []).filter(function (u) {
+        return isObject(u) && typeof u.action === "string" && CHECK_UNDO.test(u.action);
+    }).slice(0, MAX_ROWS).map(function (u) {
+        return { title: clip(u.title || ""), detail: clip(u.detail || ""), action: u.action };
+    }));
     var counts = isObject(out.counts) ? out.counts : {};
     var warn = Number(counts.warn) || 0;
     var looked = plural(Number(out.startup_total) || 0, "start-up item", "start-up items") + ", " + plural(Number(out.process_total) || 0, "running program", "running programs") + ", " + plural(Number(out.packages_total) || 0, "AUR package", "AUR packages") + " and " + plural(Number(out.extensions_total) || 0, "browser extension", "browser extensions") + " checked";
