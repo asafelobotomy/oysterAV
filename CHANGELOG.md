@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.18.0 - 2026-12-10
+
+### Documentation
+
+- *(changelog)* V0.17.0; pin release checksums
+
+
+### Other
+
+- Weekly integrity check, AUR malware check, browser extensions, opt-in YARA (#118)
+
 ## 0.17.0 - 2026-12-10
 
 ### CI
