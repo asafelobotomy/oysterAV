@@ -70,7 +70,8 @@ EOF
   install -Dm644 -t "$pkgdir/usr/lib/systemd/system" \
     packaging/systemd/oysterav-guard.service packaging/systemd/oysterav-guard.timer \
     packaging/systemd/oysterav-rootkit.service packaging/systemd/oysterav-rootkit.timer \
-    packaging/systemd/oysterav-integrity.service packaging/systemd/oysterav-integrity.timer
+    packaging/systemd/oysterav-integrity.service packaging/systemd/oysterav-integrity.timer \
+    packaging/systemd/background.slice
   install -Dm644 packaging/systemd/oysterav.tmpfiles "$pkgdir/usr/lib/tmpfiles.d/oysterav.conf"
 
   # uQ integration (inert without uQ): uq/README.md lists what each file adds.

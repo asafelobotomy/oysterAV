@@ -213,8 +213,14 @@ def main() -> int:
     if os.geteuid() != 0 or os.environ.get("PKEXEC_UID"):
         print("integrity-sweep runs from oysterav-integrity.service", file=sys.stderr)
         return 2
-    doc = sweep()
+    from oyst_core import quiet_wait
+
     system_paths.STATE_DIR.mkdir(mode=0o755, parents=True, exist_ok=True)
+    # Not in the first minutes after start-up, never beside the scan, scrub or the other sweep.
+    waited = quiet_wait.wait_for_quiet(quiet_wait.SWEEP_WAITS_FOR, max_wait_s=2700)
+    with quiet_wait.turn_lock(system_paths.STATE_DIR / "sweep.lock"):
+        doc = sweep()
+    doc["waited_for"] = waited
     write_text_nofollow(result_path(), json.dumps(doc, indent=1) + "\n", mode=0o644)
     print(json.dumps({"changed": len(doc["changed"]), "suid": len(doc.get("suid", []))}))
     return 0

@@ -1,0 +1,14 @@
+[Unit]
+Description=Background jobs (oysterAV, disk upkeep): CPU only when nothing else wants it
+Documentation=https://github.com/asafelobotomy/oysterAV/blob/main/docs/security/tamper-protection.md
+# systemd ships a background.slice for user managers (CPUWeight=30) but none for the system:
+# a system unit with Slice=background.slice landed in a top-level slice at the default weight,
+# as large a share as every desktop app together, and the units' own CPUWeight=idle only made
+# them idle against each other. Idle here makes the whole slice idle against system.slice and
+# user.slice (cgroup cpu.idle). Bindle writes the same slice to /etc for the distro's jobs.
+DefaultDependencies=no
+Before=slices.target
+
+[Slice]
+CPUWeight=idle
+IOWeight=10

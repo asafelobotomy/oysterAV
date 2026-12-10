@@ -35,6 +35,14 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 ExecStart={cli} freshclam update --fangfrisch --json
+TimeoutStartSec=30min
+# uQ's background-job settings: the first run after a login catches up, so it must not compete
+# with the session starting.
+Slice=background.slice
+CPUWeight=idle
+Nice=19
+IOSchedulingClass=idle
+MemoryHigh=1G
 """
     timer = f"""[Unit]
 Description=oysterAV virus definition update timer
@@ -103,6 +111,39 @@ def apply_signature_timer() -> dict[str, Any]:
         "message": "Virus definitions update automatically every 6 hours",
         "enabled": True,
     }
+
+
+def refresh_units() -> bool:
+    """Bring units an older oysterAV wrote up to date (no enable/start). True when changed."""
+    base = _user_systemd_dir()
+    if not timer_wanted() or not (base / UNIT_TIMER).is_file():
+        return False
+    cli_path = resolve_oyst_cli_path()
+    if not cli_path:
+        return False
+    try:
+        texts = dict(
+            zip(
+                (UNIT_SERVICE, UNIT_TIMER),
+                _unit_text(escape_systemd_exec_arg(cli_path)),
+                strict=True,
+            )
+        )
+    except ValueError:
+        return False
+    changed = False
+    for name, text in texts.items():
+        path = base / name
+        try:
+            if path.read_text(encoding="utf-8") == text:
+                continue
+            path.write_text(text, encoding="utf-8")
+        except OSError:
+            continue
+        changed = True
+    if changed:
+        _run_user_systemctl(["daemon-reload"])
+    return changed
 
 
 def set_auto_update(on: bool) -> dict[str, Any]:

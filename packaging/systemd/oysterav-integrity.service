@@ -12,7 +12,8 @@ CPUWeight=idle
 Nice=19
 IOSchedulingClass=idle
 MemoryHigh=512M
-TimeoutStartSec=2h
+# It may first wait (up to 45 min) for start-up, the scheduled scan or a scrub to finish.
+TimeoutStartSec=4h
 # Read-only, but it must see the real host: /tmp, /dev/shm and every home folder are walked
 # for stray SUID programs, so no PrivateTmp, PrivateDevices or ProtectHome=yes. It also lists
 # the host's listening sockets (/proc/net), so no PrivateNetwork; AF_UNIX only still means it

@@ -25,6 +25,9 @@ def freshclam_conf_path() -> Path:
 
 
 def write_freshclam_conf() -> Path:
+    # TestDatabases no: freshclam's test load of each new database briefly took ~800 MB (seen
+    # on every first update after a login); oysterAV's engine loads the new files on the next
+    # scan anyway (it restarts when their dates change) and says so if they don't load.
     db = clamav_db_dir()
     conf = freshclam_conf_path()
     conf.write_text(
@@ -36,6 +39,7 @@ def write_freshclam_conf() -> Path:
             CompressLocalDatabase yes
             LogTime yes
             NotifyClamd no
+            TestDatabases no
             """,
         ),
         encoding="utf-8",

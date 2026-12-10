@@ -91,6 +91,17 @@ def test_timer_installed_and_enabled_in_full_mode(
     assert ["enable", "--now", signature_timer.UNIT_TIMER] in calls
 
 
+def test_old_units_are_brought_up_to_date(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls = _timer_env(monkeypatch, tmp_path, mode="full", auto=True)
+    (tmp_path / signature_timer.UNIT_TIMER).write_text("old", encoding="utf-8")
+    (tmp_path / signature_timer.UNIT_SERVICE).write_text("old", encoding="utf-8")
+    assert signature_timer.refresh_units() is True
+    service = (tmp_path / signature_timer.UNIT_SERVICE).read_text(encoding="utf-8")
+    assert "Slice=background.slice" in service and "CPUWeight=idle" in service
+    assert calls == [["daemon-reload"]]  # nothing enabled or started
+    assert signature_timer.refresh_units() is False  # already current
+
+
 @pytest.mark.parametrize(("mode", "auto"), [("lite", True), ("full", False)])
 def test_timer_removed_when_not_wanted(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, mode: str, auto: bool

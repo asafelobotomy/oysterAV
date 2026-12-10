@@ -8,7 +8,7 @@ ExecStart=/usr/lib/oysterav/oyst-helper guard
 # Light on the host: runs only when nothing else wants the CPU or the disk.
 Slice=background.slice
 CPUWeight=idle
-Nice=10
+Nice=19
 IOSchedulingClass=idle
 MemoryHigh=256M
 # Sandbox: it only writes its own state, unit drop-ins and the policy.
