@@ -31,7 +31,8 @@ def test_format_update_status_line() -> None:
                 "available": "0.2.1",
             }
         )
-        == "oysterAV 0.2.0 > 0.2.1 is available on GitHub!"
+        == "oysterAV 0.2.0 > 0.2.1 is out. "
+        "It arrives with your system updates: run bindleup, or your AUR helper."
     )
 
 

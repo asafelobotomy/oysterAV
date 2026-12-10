@@ -27,6 +27,11 @@ CACHE_MAX_AGE = timedelta(hours=6)
 _VERSION_RE = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)")
 
 
+# uQ's one rule for updates: a packaged app never replaces itself; bindleUP brings it. The same
+# words as appOFholding, emobie and noti-fi.
+PACKAGED_UPDATE = "It arrives with your system updates: run bindleup, or your AUR helper."
+
+
 def cache_path() -> Path:
     xdg = os.environ.get("XDG_CACHE_HOME")
     base = Path(xdg) if xdg else Path.home() / ".cache"
@@ -196,7 +201,7 @@ def check_app_update(
             "url": html_url,
             "tag": str(latest.get("tag") or ""),
         }
-        message = f"oysterAV {installed} > {remote} available ({html_url})"
+        message = f"oysterAV {installed} > {remote} is out ({html_url}). {PACKAGED_UPDATE}"
     elif version_is_newer(installed, remote):
         message = f"oysterAV {installed} is newer than latest GitHub Release {remote}"
     else:
