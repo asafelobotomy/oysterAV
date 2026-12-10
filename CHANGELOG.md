@@ -4,22 +4,19 @@ All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
 ## 0.17.0 - 2026-12-10
 
-### Features
+### CI
 
-- **Threat check-up** (`oyst-cli check run`, uQ System tab): what starts on its own (autostart, user and system services, shell and environment files, cron, udev, `ld.so.preload`, SSH keys) and programs running from odd places (deleted, memfd, hidden or temporary folders, `LD_PRELOAD`). Your own suspicious start-up items can be switched off and put back, no password.
-- **Monthly rootkit check**: `oysterav-rootkit.timer` runs rkhunter, chkrootkit and unhide quick once a month on mains power, kept on by the guard; the check-up shows the result.
-- **Real-time protection on in setup**: the recommended setup turns on blocking real-time scanning for Downloads, Desktop, `~/.local/bin` and `~/Applications` in the same password prompt; clamd's own user is excluded so it can't scan itself in a loop.
-- **Wider quick scan**: adds `~/.local/bin`, `~/Applications` and `~/.config/autostart`.
-- **Smart schedule**: a scheduled quick scan widens to a full scan every `schedule.full_every_days` (default 7), only on mains power and when the system isn't under memory or disk pressure.
+- Keep tokens out of checkouts, least privilege for release jobs, Dependabot cooldown (#116)
 
-### Performance
 
-- The scan engine runs as a sandboxed `oysterav-engine.service` in `background.slice` (CPU weight 50 when you start a scan, idle for scheduled scans; MemoryHigh 1600M, MemoryMax 2600M; no network, read-only system and home).
-- Scheduled scans: CPU and IO idle, Nice 19, MemoryHigh 1800M, timer accuracy 15 min so wake-ups are batched.
+### Documentation
 
-### Security
+- *(changelog)* V0.16.1; pin release checksums
 
-- `oysterav-guard.service` sandboxed: read-only system except its own state, policy and unit drop-ins; read-only home; no network; reduced capabilities and system calls; idle CPU.
+
+### Other
+
+- Threat check-up, monthly rootkit run, real-time on in setup, light scan engine (#117)
 
 ## 0.16.1 - 2026-12-09
 
