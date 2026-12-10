@@ -13,6 +13,7 @@ from oyst_core.schedule_linger import (
     is_flatpak,
     resolve_oyst_cli_path,
 )
+from oyst_core.schedule_run import run_scheduled_scan
 from oyst_core.schedule_time import (
     TIME_RE,
     WEEKDAYS,
@@ -28,7 +29,6 @@ from oyst_core.schedule_units import (
     get_schedule_status,
     get_timer_status,
     install_user_timer,
-    run_scheduled_scan,
     update_schedule_settings,
     validate_schedule_config,
 )

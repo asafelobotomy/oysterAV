@@ -28,6 +28,7 @@ _SOFT_FAIL_STEPS = frozenset(
         "harden-fdpass",
         "harden-virusevent",
         "harden-disable-cache",
+        "harden-realtime",
         "harden-rkhunter-defaults",
         "setup-concert",
     }
@@ -239,6 +240,10 @@ def run_setup(
     steps.extend(concert_steps)
     for cstep in concert_steps:
         name = str(cstep.get("step", ""))
+        if name == "harden-realtime" and cstep.get("ok") and not cstep.get("skipped"):
+            from oyst_core.realtime_defaults import record_enabled
+
+            record_enabled([str(p) for p in cstep.get("includes") or []])
         if name.startswith("install-"):
             audit.log(
                 "pack.install",

@@ -271,6 +271,10 @@ def set_config_value(key: str, value: str, *, dry_run: bool = False) -> str | No
         if value not in ("auto", "on", "off"):
             raise KeyError("schedule.quarantine must be auto|on|off")
         cfg.schedule.quarantine = cast(ScheduleQuarantine, value)
+    elif key == "schedule.full_every_days":
+        if not value.isdigit() or int(value) > 90:
+            raise KeyError("schedule.full_every_days must be 0-90")
+        cfg.schedule.full_every_days = int(value)
     elif key == "schedule.backend":
         if value not in ("inherit", "auto", "clamd", "clamscan"):
             raise KeyError("schedule.backend must be inherit|auto|clamd|clamscan")

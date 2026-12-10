@@ -8,6 +8,8 @@ command keeps the uQ page within its command budget.
 
 from __future__ import annotations
 
+import re
+
 import click
 
 from oyst_cli.confirm import require_confirm
@@ -15,6 +17,14 @@ from oyst_cli.output import emit
 from oyst_core.net_privacy import FIXES as PRIVACY_FIXES
 
 ACTIONS = ["apply", "revert", "fw-defaults", "ssh-limit", *PRIVACY_FIXES]
+# The threat check-up's fixes: switch one of your start-up items off, or back on (check-up id).
+STARTUP = re.compile(r"^startup-(off|on)-[0-9a-f]{12}$")
+
+
+def _action(_ctx: click.Context, _param: click.Parameter, value: str) -> str:
+    if value in ACTIONS or STARTUP.fullmatch(value):
+        return value
+    raise click.BadParameter(f"must be one of {', '.join(ACTIONS)} or startup-off|on-ID")
 
 
 @click.group("hardening")
@@ -31,9 +41,11 @@ Examples:
   oyst-cli hardening set revert --confirm --json
   oyst-cli hardening set fw-defaults --dry-run --json
   oyst-cli hardening set ssh-limit --confirm --json
+  oyst-cli hardening set startup-off-0123456789ab --dry-run --json
+  oyst-cli hardening set startup-on-0123456789ab --confirm --json
 """,
 )
-@click.argument("action", type=click.Choice(ACTIONS, case_sensitive=True))
+@click.argument("action", callback=_action)
 @click.option("--confirm", is_flag=True)
 @click.option("--dry-run", is_flag=True, help="Print what would change; change nothing")
 @click.option("--json", "json_mode", is_flag=True)
@@ -45,6 +57,9 @@ def hardening_set_cmd(action: str, confirm: bool, dry_run: bool, json_mode: bool
     require_confirm(
         confirm, dry_run=dry_run, message="--confirm required to change kernel settings"
     )
+    if STARTUP.fullmatch(action):
+        _startup(action, dry_run=dry_run, json_mode=json_mode)
+        return
     kernel = action in ("apply", "revert")
     if dry_run:
         doc = harden_plan(action) if kernel else net_fix_plan(action)
@@ -58,4 +73,20 @@ def hardening_set_cmd(action: str, confirm: bool, dry_run: bool, json_mode: bool
     result = run_harden(action) if kernel else run_net_fix(action)
     emit(result, json_mode=json_mode)
     if not result.get("ok"):
+        raise SystemExit(2)
+
+
+def _startup(action: str, *, dry_run: bool, json_mode: bool) -> None:
+    """User-side, no password, nothing deleted: off moves the item aside, on puts it back."""
+    from oyst_core.startup_fix import disable, plan, restore, restore_plan
+
+    item_id = action.rsplit("-", 1)[1]
+    off = action.startswith("startup-off-")
+    if dry_run:
+        doc = {**(plan(item_id) if off else restore_plan(item_id))}
+        doc.update(ok=True, dry_run=True, action=action)
+    else:
+        doc = disable(item_id) if off else restore(item_id)
+    emit(doc, json_mode=json_mode)
+    if not doc.get("ok") and not dry_run:
         raise SystemExit(2)

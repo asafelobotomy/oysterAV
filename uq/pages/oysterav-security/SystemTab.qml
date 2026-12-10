@@ -74,6 +74,10 @@ SettingsTab {
         }
     }
 
+    CheckupCard {
+        host: tab.host
+    }
+
     UpdatesCard {
         host: tab.host
     }

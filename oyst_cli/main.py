@@ -12,6 +12,7 @@ from oyst_cli.commands import quarantine_allow as _quarantine_allow  # noqa: F40
 from oyst_cli.commands import quarantine_upkeep as _quarantine_upkeep  # noqa: F401
 from oyst_cli.commands.audit_cmd import audit_group
 from oyst_cli.commands.auth_cmd import auth_group
+from oyst_cli.commands.check_cmd import check_group
 from oyst_cli.commands.config_cmd import config_group
 from oyst_cli.commands.desktop_cmd import desktop_group
 from oyst_cli.commands.doctor import doctor_cmd
@@ -112,6 +113,7 @@ def _register_commands() -> None:
     cli.add_command(version_cmd)
     cli.add_command(status_group)
     cli.add_command(hardening_group)
+    cli.add_command(check_group)
     cli.add_command(history_group)
     cli.add_command(scan_cmd)
     cli.add_command(job_group)

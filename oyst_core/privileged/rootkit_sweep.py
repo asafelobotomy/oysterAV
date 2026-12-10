@@ -1,0 +1,112 @@
+"""Monthly rootkit check, run as root by ``oysterav-rootkit.timer``.
+
+Runs the cheap, high-value tests only (research: the slow ones find little on a desktop):
+rkhunter with oysterAV's disabled-tests overlay, ``chkrootkit -q`` and ``unhide quick``
+(``brute`` is left to a manual run). Results go to ``/var/lib/oysterav/rootkit.json`` (0644)
+for the user-side check-up to read; nothing is changed or removed. The unit runs at idle CPU
+weight on mains power only, so the machine never pays for it while someone is using it.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from oyst_core import system_paths
+from oyst_core.privileged.safe_write import write_text_nofollow
+
+ENV = {"PATH": "/usr/bin:/usr/sbin:/bin:/sbin", "LC_ALL": "C", "HOME": "/root"}
+TOOLS: dict[str, list[str]] = {
+    "rkhunter": ["--check", "--sk", "--rwo", "--nocolors"],
+    "chkrootkit": ["-q"],
+    "unhide": ["quick"],
+}
+TIMEOUT_S = 1800
+
+
+def result_path() -> Path:
+    return system_paths.STATE_DIR / "rootkit.json"
+
+
+def _binary(name: str) -> str | None:
+    names = ("unhide-linux", "unhide") if name == "unhide" else (name,)
+    for base in names:
+        for folder in ("/usr/bin", "/usr/sbin"):
+            path = f"{folder}/{base}"
+            try:
+                st = os.stat(path)
+            except OSError:
+                continue
+            if st.st_uid == 0 and not st.st_mode & 0o022:
+                return path
+    return None
+
+
+def _findings(name: str, output: str) -> list[dict[str, str]]:
+    from oyst_core.packs.chkrootkit import ChkrootkitPack
+    from oyst_core.packs.rkhunter import RKHunterPack
+    from oyst_core.packs.unhide import UnhidePack
+
+    pack: RKHunterPack | ChkrootkitPack | UnhidePack
+    if name == "rkhunter":
+        pack = RKHunterPack()
+    elif name == "chkrootkit":
+        pack = ChkrootkitPack()
+    else:
+        pack = UnhidePack()
+    return [
+        {"what": f.threat_name, "where": f.path, "line": f.message[:300]}
+        for f in pack.parse_findings(output)
+    ][:50]
+
+
+def sweep() -> dict[str, Any]:
+    tools: dict[str, Any] = {}
+    for name, args in TOOLS.items():
+        binary = _binary(name)
+        if binary is None:
+            tools[name] = {"ran": False, "why": "not installed"}
+            continue
+        try:
+            proc = subprocess.run(  # noqa: S603 - root-owned system binary, fixed args
+                [binary, *args],
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=TIMEOUT_S,
+                env=ENV,
+                check=False,
+            )
+            out = (proc.stdout or "") + (proc.stderr or "")
+            tools[name] = {"ran": True, "exit": proc.returncode, "findings": _findings(name, out)}
+        except subprocess.TimeoutExpired:
+            tools[name] = {"ran": False, "why": f"took longer than {TIMEOUT_S // 60} minutes"}
+        except OSError as exc:
+            tools[name] = {"ran": False, "why": str(exc)[:200]}
+    found = sum(len(t.get("findings", [])) for t in tools.values())
+    return {"at": datetime.now().isoformat(timespec="seconds"), "found": found, "tools": tools}
+
+
+def main() -> int:
+    if os.geteuid() != 0 or os.environ.get("PKEXEC_UID"):
+        print("rootkit-sweep runs from oysterav-rootkit.service", file=sys.stderr)
+        return 2
+    doc = sweep()
+    system_paths.STATE_DIR.mkdir(mode=0o755, parents=True, exist_ok=True)
+    write_text_nofollow(result_path(), json.dumps(doc, indent=1) + "\n", mode=0o644)
+    print(json.dumps({"found": doc["found"]}))
+    return 0
+
+
+def read_result() -> dict[str, Any] | None:
+    """For the user side: the last sweep, or None when none has run."""
+    try:
+        doc = json.loads(result_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return doc if isinstance(doc, dict) else None

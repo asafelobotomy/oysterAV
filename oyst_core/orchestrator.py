@@ -40,8 +40,10 @@ class JobOrchestrator(OrchestratorHelpersMixin):
     def _resolve_paths(self, profile: ScanProfile, paths: list[str] | None) -> list[str]:
         if paths:
             return [str(Path(p).expanduser()) for p in paths]
-        defaults = PROFILE_PATHS.get(profile, ["~"])
-        return [str(Path(p).expanduser()) for p in defaults]
+        defaults = [str(Path(p).expanduser()) for p in PROFILE_PATHS.get(profile, ["~"])]
+        # A profile's own folders are suggestions: skip the ones this user doesn't have.
+        present = [p for p in defaults if Path(p).exists()]
+        return present or defaults[:1]
 
     def _resolve_packs(self, profile: ScanProfile, packs: list[str] | None) -> list[str]:
         if packs:

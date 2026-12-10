@@ -49,6 +49,7 @@ _STEP_NAMES = {
     "harden-clamd": "Keeping the ClamAV scanner running",
     "harden-fdpass": "Letting real-time protection read every file",
     "harden-virusevent": "Reporting real-time detections",
+    "harden-realtime": "Turning on real-time protection",
     "harden-disable-cache": "Re-scanning files every time",
     "harden-rkhunter-defaults": "Quieter rootkit checks",
     "harden-restart-stack": "Restarting the scanner",

@@ -7,6 +7,7 @@ over 200 files waited over half an hour.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from pathlib import Path
 
@@ -196,7 +197,7 @@ class ClamavScanMixin:
 
         targets = [str(Path(p).expanduser().resolve()) for p in paths]
         try:
-            with clamd_engine.in_use():
+            with clamd_engine.in_use(background=os.environ.get("OYST_SCAN_BACKGROUND") == "1"):
                 res = scan_session(
                     sock,
                     targets,
