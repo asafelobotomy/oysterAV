@@ -320,3 +320,34 @@ function prefProblem(row, text) {
         return row.label + " must be at least " + row.min + ".";
     return "";
 }
+
+// ---- Threat check-up ----------------------------------------------------------------------------------------------
+
+var CHECK_STATES = { warn: "Look at this", info: "Note" };
+var CHECK_GROUPS = { virus: "Virus scan", startup: "Starts on its own", processes: "Running now", rootkit: "Rootkit check" };
+var CHECK_ACTION = /^startup-off-[0-9a-f]{12}$/;
+var CHECK_ID = /^[0-9a-f]{12}$/;
+
+/// `oyst-cli check run --json`: only what needs a look (the rest is counted), each warn start-up item
+/// of yours with a Switch off action, and the items oysterAV switched off (Put back).
+function parseCheckup(result) {
+    var env = envelope(result);
+    if (!env.ok || !isObject(env.output) || !Array.isArray(env.output.rows))
+        return { ok: false, problem: env.ok ? "oysterAV printed no check-up." : env.error, rows: [], off: [], summary: "" };
+    var out = env.output;
+    var rows = out.rows.slice(0, MAX_ROWS).filter(isObject).map(function (r) {
+        var state = CHECK_STATES[r.state] ? r.state : "info";
+        var action = typeof r.action === "string" && CHECK_ACTION.test(r.action) ? r.action : "";
+        return { title: clip(r.title || ""), group: CHECK_GROUPS[r.group] || clip(r.group || ""), state: state, text: CHECK_STATES[state], detail: clip(r.detail || ""), action: action };
+    });
+    var off = (Array.isArray(out.switched_off) ? out.switched_off : []).filter(function (o) {
+        return isObject(o) && typeof o.id === "string" && CHECK_ID.test(o.id);
+    }).slice(0, MAX_ROWS).map(function (o) {
+        return { title: clip(o.name || o.id), detail: clip(o.source || ""), action: "startup-on-" + o.id };
+    });
+    var counts = isObject(out.counts) ? out.counts : {};
+    var warn = Number(counts.warn) || 0;
+    var looked = plural(Number(out.startup_total) || 0, "start-up item", "start-up items") + " and " + plural(Number(out.process_total) || 0, "running program", "running programs") + " checked";
+    var summary = warn > 0 ? looked + ": " + plural(warn, "needs", "need") + " a look." : looked + ": nothing looks like malware.";
+    return { ok: true, problem: "", rows: rows, off: off, summary: summary, warn: warn };
+}

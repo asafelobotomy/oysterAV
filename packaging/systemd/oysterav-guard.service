@@ -5,11 +5,41 @@ Documentation=https://github.com/asafelobotomy/oysterAV/blob/main/docs/security/
 [Service]
 Type=oneshot
 ExecStart=/usr/lib/oysterav/oyst-helper guard
+# Light on the host: runs only when nothing else wants the CPU or the disk.
+Slice=background.slice
+CPUWeight=idle
 Nice=10
 IOSchedulingClass=idle
-NoNewPrivileges=yes
+MemoryHigh=256M
+# Sandbox: it only writes its own state, unit drop-ins and the policy.
+# systemctl reaches systemd over the system bus (a unix socket), so no network is needed.
+ProtectSystem=strict
+# /var/lib/oysterav and /etc/oysterav (0755 root, as in oysterav.tmpfiles) are created if missing.
+StateDirectory=oysterav
+StateDirectoryMode=0755
+ConfigurationDirectory=oysterav
+ConfigurationDirectoryMode=0755
+ReadWritePaths=/etc/systemd/system
+ProtectHome=read-only
 PrivateTmp=yes
+PrivateDevices=yes
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+NoNewPrivileges=yes
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_DAC_READ_SEARCH CAP_FOWNER CAP_CHOWN
 ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
 ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
 RestrictRealtime=yes
+RestrictSUIDSGID=yes
 LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+# Not ~@privileged: safe_write keeps a file's owner with fchown.
+SystemCallFilter=~@mount @swap @reboot @raw-io @module @clock @cpu-emulation @debug @obsolete
+UMask=0022

@@ -221,7 +221,7 @@ def test_run_scheduled_scan_passes_packs_and_paths() -> None:
     fake_result.model_dump.return_value = {"job_id": "j1", "clean": True}
 
     with (
-        patch("oyst_core.schedule_units.validate_schedule_config", return_value=sched),
+        patch("oyst_core.schedule_run.validate_schedule_config", return_value=sched),
         patch("oyst_core.orchestrator.JobOrchestrator") as orch_cls,
     ):
         orch = orch_cls.return_value

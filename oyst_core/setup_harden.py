@@ -1,4 +1,4 @@
-"""First-run safe host hardenings (ADR-008 Phase 4.2 — no OnAccessPrevention)."""
+"""First-run safe host hardenings, including real-time protection (since 0.17.0)."""
 
 from __future__ import annotations
 
@@ -32,6 +32,7 @@ _STEP_ORDER = (
     "harden-virusevent",
     "harden-disable-cache",
     "harden-restart-stack",
+    "harden-realtime",
     "harden-rkhunter-defaults",
     "firewall-ensure",
 )
@@ -238,6 +239,20 @@ def _prepare_rkhunter(argv: list[str], local: list[dict[str, Any]]) -> None:
         argv.append(f"--rkh-tests={','.join(tests)}")
 
 
+def _prepare_realtime(argv: list[str], local: list[dict[str, Any]]) -> None:
+    """Real-time protection on by default: block threats in the folders new files land in."""
+    from oyst_core.realtime_defaults import realtime_args
+
+    if not system_tool_path("clamonacc"):
+        local.append(_step("harden-realtime", ok=True, skipped=True, message="clamonacc missing"))
+        return
+    args, skip = realtime_args()
+    if skip:
+        local.append(_step("harden-realtime", ok=True, skipped=True, message=skip))
+        return
+    argv.extend(args)
+
+
 def prepare_harden_argv(
     *,
     with_firewall: bool = False,
@@ -267,6 +282,8 @@ def prepare_harden_argv(
         _prepare_virusevent(argv, local)
     if _want("harden-disable-cache"):
         _prepare_disable_cache(argv, local)
+    if _want("harden-realtime"):
+        _prepare_realtime(argv, local)
     if _want("harden-rkhunter-defaults"):
         _prepare_rkhunter(argv, local)
     backend = (firewall_backend or "").strip().lower()
@@ -294,7 +311,7 @@ def apply_safe_hardenings(
 ) -> list[dict[str, Any]]:
     """Apply safe ClamAV/rkhunter(/firewall) defaults via one polkit prompt.
 
-    Does not touch OnAccessPrevention — that stays Real-time after path selection.
+    Real-time protection (``harden-realtime``) blocks threats in the default folders.
     """
     if not confirm:
         return [_step("harden", ok=False, message="--confirm required", soft_fail=True)]

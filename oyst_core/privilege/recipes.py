@@ -176,6 +176,7 @@ def build_harden_plan(
         "harden-fdpass": "Let real-time protection read every file",
         "harden-virusevent": "Report real-time detections",
         "harden-disable-cache": "Re-scan files every time on ClamAV older than 1.5",
+        "harden-realtime": "Turn on real-time protection for Downloads and new programs",
         "harden-rkhunter-defaults": "Turn off rkhunter's noisiest test",
         "firewall-ensure": "Turn on the firewall",
         "harden": "Apply safe ClamAV, rkhunter and firewall settings",

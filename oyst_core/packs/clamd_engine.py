@@ -24,6 +24,7 @@ from pathlib import Path
 
 from oyst_core.config import load_config
 from oyst_core.config_io import data_dir
+from oyst_core.packs import engine_unit
 from oyst_core.privileged.runner import run_command
 from oyst_core.runtime.bundles.clamav import clamav_db_dir
 from oyst_core.runtime.manifest import is_full_mode
@@ -78,6 +79,7 @@ def build_conf(limits: list[str], exclude_regexes: list[str]) -> str:
         "LocalSocketMode 600",
         f"PidFile {engine_dir() / 'clamd.pid'}",
         f"TemporaryDirectory {engine_dir()}",
+        # Under the sandboxed unit clamd runs with --foreground; plain starts daemonise.
         "Foreground no",
         f"MaxThreads {max(2, os.cpu_count() or 2)}",
         "MaxQueue 200",
@@ -144,9 +146,24 @@ def _flock(name: str, *, shared: bool = False, wait: bool = True) -> Iterator[bo
         os.close(fd)
 
 
+def _start_plain(binary: str, conf_path: Path) -> bool:
+    """No user manager: clamd forks into the background once the database is loaded."""
+    try:
+        res = run_command([binary, f"--config-file={conf_path}"], timeout=START_TIMEOUT_S)
+    except (ValueError, OSError):
+        return False
+    if res.returncode != 0 or not running():
+        return False
+    engine_unit.lower_priority(engine_dir() / "clamd.pid")
+    return True
+
+
 def stop() -> bool:
     """Ask our clamd to exit (never signals a process we didn't start)."""
     if command("SHUTDOWN") is None:
+        if engine_unit.unit_active():
+            engine_unit.stop_unit()
+            return True
         return False
     for _ in range(50):
         if not socket_path().exists() or not running():
@@ -175,24 +192,29 @@ def ensure(limits: list[str], exclude_regexes: list[str]) -> str | None:
         binary = clamd_binary()
         if binary is None:
             return None
-        try:  # forks into the background once the database is loaded
-            res = run_command([binary, f"--config-file={conf_path}"], timeout=START_TIMEOUT_S)
-        except (ValueError, OSError):
-            return None
-        if res.returncode != 0 or not running():
+        if engine_unit.start(binary, conf_path, engine_dir()):
+            if not engine_unit.wait_ready(running, START_TIMEOUT_S):
+                engine_unit.stop_unit()
+                return None
+        elif not _start_plain(binary, conf_path):
             return None
         stamp.write_text(want + "\n", encoding="utf-8")
     return str(socket_path())
 
 
 @contextlib.contextmanager
-def in_use() -> Iterator[None]:
-    """Hold while scanning: the idle reaper never stops an engine that is busy."""
+def in_use(*, background: bool = False) -> Iterator[None]:
+    """Hold while scanning: the idle reaper never stops an engine that is busy.
+    ``background`` (scheduled scans): the engine only gets CPU nobody else wants."""
     with _flock("busy.lock", shared=True):
         touch()
+        if background:
+            engine_unit.set_background(True)
         try:
             yield
         finally:
+            if background:
+                engine_unit.set_background(False)
             touch()
 
 

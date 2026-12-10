@@ -167,6 +167,16 @@ argv = ["/usr/bin/oyst-cli", "status", "hardening", "--json"]
 output = "json"
 timeout_ms = 10000
 
+# The System tab's threat check-up: what starts on its own (autostart, services, shell files,
+# cron, preload), running programs from odd places, and the monthly rootkit check's result.
+# Read-only, no password; reads a few hundred small files. Fixes go through harden-set
+# (startup-off-ID moves one of your items aside, startup-on-ID puts it back).
+[[command]]
+id = "check"
+argv = ["/usr/bin/oyst-cli", "check", "run", "--json"]
+output = "json"
+timeout_ms = 30000
+
 # Waiting updates, days since the last full update, known security issues. Asks the package
 # servers (checkupdates) at most once an hour; read-only, no password.
 [[command]]
@@ -242,7 +252,7 @@ id = "preview-harden"
 argv = ["/usr/bin/oyst-cli", "hardening", "set", "--dry-run", "--json"]
 output = "json"
 timeout_ms = 20000
-args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off))$' }]
+args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|startup-(off|on)-[0-9a-f]{12})$' }]
 
 [[command]]
 id = "preview-service"
@@ -431,7 +441,7 @@ id = "harden-set"
 argv = ["/usr/bin/oyst-cli", "hardening", "set", "--confirm", "--json"]
 output = "json"
 timeout_ms = 120000
-args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off))$' }]
+args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|startup-(off|on)-[0-9a-f]{12})$' }]
 confirm = "Change these security settings? oysterAV will ask for your password."
 preview = "preview-harden"
 

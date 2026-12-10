@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -10,6 +11,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from oyst_core.packs.rkhunter_disable_tests import apply_disable_tests_overlay
+from oyst_core.privileged import helper_realtime
 from oyst_core.privileged.helper_clamd import (
     _ensure_disable_cache,
     _ensure_system_wrapper,
@@ -191,7 +193,8 @@ def collect_harden_steps(argv: Sequence[str]) -> list[dict[str, Any]]:
                     ),
                 )
 
-    if need_restart:
+    realtime = helper_realtime.wanted(argv)
+    if need_restart and not realtime:
         if gate_clam:
             steps.append(_skip_clam_not_ready("harden-restart-stack"))
         else:
@@ -206,6 +209,15 @@ def collect_harden_steps(argv: Sequence[str]) -> list[dict[str, Any]]:
                         soft_fail=True,
                     ),
                 )
+
+    if realtime:
+        if gate_clam:
+            steps.append(_skip_clam_not_ready("harden-realtime"))
+        else:
+            if need_restart:  # the clamd.conf edits above and the realtime block: one restart
+                with contextlib.suppress(OSError, ValueError):
+                    restart_clam_stack(clamd_unit, None, sockets=sockets)
+            steps.append(helper_realtime.apply(argv, _run_cmd, _build_systemctl_argv))
 
     if do_rkh:
         try:

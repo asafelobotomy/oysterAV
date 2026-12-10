@@ -67,7 +67,15 @@ PROFILE_AUDIT_PACKS: dict[ScanProfile, list[str]] = {
 AUDIT_ONLY_PACKS: frozenset[str] = frozenset({"lynis"})
 
 PROFILE_PATHS: dict[ScanProfile, list[str]] = {
-    ScanProfile.QUICK: ["~/Downloads", "~/Desktop"],
+    # Where new files land and where programs start from: downloads, the desktop, personal
+    # programs (~/.local/bin, ~/Applications for AppImages) and login items.
+    ScanProfile.QUICK: [
+        "~/Downloads",
+        "~/Desktop",
+        "~/.local/bin",
+        "~/Applications",
+        "~/.config/autostart",
+    ],
     ScanProfile.FULL: ["~"],
     ScanProfile.INTEGRITY: ["/"],
     ScanProfile.SUITE: ["~"],

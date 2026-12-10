@@ -1,0 +1,13 @@
+[Unit]
+Description=oysterAV monthly rootkit check
+
+[Timer]
+OnCalendar=monthly
+# Spread across machines and away from boot; one catch-up run after a missed month.
+RandomizedDelaySec=6h
+RandomizedOffsetSec=12h
+Persistent=true
+AccuracySec=1h
+
+[Install]
+WantedBy=timers.target

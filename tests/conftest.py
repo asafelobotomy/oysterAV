@@ -76,3 +76,5 @@ def system_root(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Mo
 def _no_hauler(monkeypatch: pytest.MonkeyPatch) -> None:
     """Runtime downloads never go to a real Hauler in tests (oyst_core.runtime.hauler)."""
     monkeypatch.setenv("OYSTERAV_HAULER", "")
+    # The scan engine never starts as a real systemd user unit in tests.
+    monkeypatch.setenv("OYST_ENGINE_NO_SYSTEMD", "1")

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
 
 from oyst_core.config import ScheduleConfig, load_config, save_config, set_config_value
 from oyst_core.models import ScanProfile
@@ -115,9 +114,14 @@ Description=oysterAV scheduled scan
 
 [Service]
 Type=oneshot
+Slice=background.slice
+CPUWeight=idle
 Nice=19
 IOSchedulingClass=idle
 CPUSchedulingPolicy=idle
+MemoryHigh=1800M
+OOMScoreAdjust=300
+Environment=OYST_SCAN_BACKGROUND=1
 ExecStart={exec_cli} schedule run --json
 """,
         encoding="utf-8",
@@ -130,6 +134,7 @@ Description=oysterAV scheduled scan timer
 OnCalendar={on_calendar}
 Persistent={persistent}
 RandomizedDelaySec=5min
+AccuracySec=15min
 
 [Install]
 WantedBy=timers.target
@@ -304,45 +309,6 @@ def get_schedule_status() -> dict[str, object]:
         "timer": str(timer_path),
         "cli_path": resolve_oyst_cli_path() or "",
         "linger": get_linger_status(),
-    }
-
-
-def run_scheduled_scan() -> dict[str, Any]:
-    """Execute a scan using ScheduleConfig (timer ExecStart target)."""
-    from oyst_core.config import effective_schedule_backend
-    from oyst_core.orchestrator import JobOrchestrator
-
-    sched = validate_schedule_config()
-    profile = ScanProfile(sched.profile)
-    packs = list(sched.packs) if sched.packs else None
-    paths = list(sched.paths) if sched.paths else None
-    if sched.quarantine == "on":
-        quarantine = True
-    elif sched.quarantine == "off":
-        quarantine = False
-    else:
-        quarantine = load_config().quarantine.auto
-
-    orch = JobOrchestrator()
-    result, code = orch.run_scan(
-        profile=profile,
-        paths=paths,
-        packs=packs,
-        backend=effective_schedule_backend(schedule=sched),
-        quarantine=quarantine,
-    )
-    try:  # the timer is also what keeps the vault within its keep time and size
-        from oyst_core.quarantine import QuarantineVault
-        from oyst_core.vaults import open_vault
-
-        open_vault(QuarantineVault).purge()
-    except (OSError, ValueError, RuntimeError):
-        pass
-    return {
-        "ok": int(code) in (0, 1),
-        "exit_code": int(code),
-        "scan": result.model_dump(mode="json"),
-        "schedule": sched.model_dump(),
     }
 
 

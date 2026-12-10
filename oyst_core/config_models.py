@@ -55,7 +55,9 @@ class QuarantineConfig(BaseModel):
 
 class ClamonaccConfig(BaseModel):
     enabled: bool = False
-    paths: list[str] = Field(default_factory=lambda: ["~/Downloads", "~/Desktop"])
+    paths: list[str] = Field(
+        default_factory=lambda: ["~/Downloads", "~/Desktop", "~/.local/bin", "~/Applications"]
+    )
     prevention: bool = False
     exclude_paths: list[str] = Field(
         default_factory=lambda: ["~/.cache", "~/.local/share/Trash"],
@@ -161,6 +163,8 @@ class ScheduleConfig(BaseModel):
     persistent: bool = True
     quarantine: ScheduleQuarantine = "auto"
     backend: ScheduleBackend = "inherit"
+    # A quick daily run widens to the whole home folder this often (mains power only); 0 = never.
+    full_every_days: int = Field(default=7, ge=0, le=90)
 
 
 class SetupConfig(BaseModel):

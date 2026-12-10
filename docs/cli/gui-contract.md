@@ -461,7 +461,8 @@ See [pack-commands.md](pack-commands.md) for the full pack inventory.
 
 ## Apps that save files (other programs asking oysterAV to look)
 
-Download managers, app stores and game libraries (Hauler, appOFholding, romforge) check
+Download managers, app stores, game libraries and Windows app installers (Hauler, appOFholding,
+romforge, uQexec, GutCheck for freshly cloned repos) check
 what they save by running **`oyst-cli scan <absolute-path>… --ndjson`**. This is the whole
 contract they rely on; it needs no running GUI and no extra flag.
 
@@ -476,11 +477,26 @@ contract they rely on; it needs no running GUI and no extra flag.
 | Exit 5 | Required pack (ClamAV) missing |
 | Clean vs unknown | Only an exit-0 `clean: true` answer is "clean". Anything else is "threat" or "could not check", never silently treated as clean |
 | Quarantine | **Never automatic from these callers.** They do not pass `--quarantine`; they show the verdict and leave the file where it is. What to do with it is chosen in oysterAV (Quarantine tab, `oyst-cli quarantine add`) |
-| Testing | Callers take the CLI path from an environment variable (`HAULER_OYST_CLI`, `APPOFHOLDING_OYST_CLI`, `ROMFORGE_OYST_CLI`) so their tests can use a fake script that prints the lines above |
+| Testing | Callers take the CLI path from an environment variable (`HAULER_OYST_CLI`, `APPOFHOLDING_OYST_CLI`, `ROMFORGE_OYST_CLI`, `UQEXEC_OYST_CLI`) so their tests can use a fake script that prints the lines above |
 
 Each of those apps keeps its own setting (off, warn or block; or on and off) for what to do
 with a verdict, and says plainly when oysterAV is not installed. A change to the lines or
 exit codes above breaks them, so treat it as a contract change.
+
+## Threat check-up (`oyst-cli check run`)
+
+Reads what starts on its own (your autostart files and user services, shell and environment
+files, crontabs, system autostart, units, profile.d, cron.d, udev `RUN`, `ld.so.preload`,
+`authorized_keys`), the running programs, and the monthly rootkit check's result
+(`/var/lib/oysterav/rootkit.json`, written by `oysterav-rootkit.timer`). No password; a few hundred
+small files and one pass over `/proc`. `--scan` also hands the programs that matter (flagged items,
+start-up programs in places you can write to, deleted or memfd programs) to the scan engine.
+
+| Piece | Behavior |
+|-------|----------|
+| JSON | `{"ok", "rows":[{"group","id","title","state","detail","action"}], "counts":{"warn","info"}, "startup_total", "process_total", "scanned", "switched_off":[{"id","name","source","kind","command"}]}`. Only rows that need a look; `state` is `warn` or `info`. |
+| Fixes | `action` is `startup-off-<12 hex>` on your own warn items: `oyst-cli hardening set ACTION --dry-run|--confirm`. It moves the file aside (kept under `~/.local/share/oysterav/startup-off/`); `startup-on-<id>` puts it back. System items are never touched; they say how to remove them. |
+| uQ | System tab, "Threat check-up" card (`check` command; fixes through `harden-set`). |
 
 ---
 
