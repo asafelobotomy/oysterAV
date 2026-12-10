@@ -28,7 +28,18 @@ UNIT = Path("/etc/systemd/system/oysterav-killswitch.service")
 DISPATCHER = Path("/etc/NetworkManager/dispatcher.d/90-oysterav-killswitch")
 MARK = "# Written by oysterAV (Security page > Firewall > VPN kill switch)."
 FIXES = ("killswitch-on", "killswitch-off", "killswitch-refresh")
-VPN_IFACES = ("tun*", "tap*", "wg*", "ppp*", "ipsec*", "vti*", "proton*", "nordlynx*", "mullvad*", "tailscale*")
+VPN_IFACES = (
+    "tun*",
+    "tap*",
+    "wg*",
+    "ppp*",
+    "ipsec*",
+    "vti*",
+    "proton*",
+    "nordlynx*",
+    "mullvad*",
+    "tailscale*",
+)
 # tailscaled's mark on its own packets (TailscaleBypassMark, under mask 0xff0000).
 TAILSCALE_MARK = "meta mark & 0x00ff0000 == 0x00080000"
 LAN4 = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "224.0.0.0/4")
