@@ -112,10 +112,18 @@ test("firewall check-up: rows, fix buttons and the blocked line", () => {
     ["fw:open", "info", "Note"],
     ["dns:private", "info", "Note"],
     ["webrtc", "info", "Note"],
+    ["browser:privacy", "info", "Note"],
+    ["open:tcp/22", "info", "Note"],
+    ["open:blocked", "ok", "Good"],
     ["leak:vpn", "info", "Note"],
     ["killswitch", "info", "Note"],
   ]);
-  assert.deepEqual(plain(fw.fwFixes(f.checks)), ["dns-quad9", "webrtc-on", "killswitch-on"]);
+  assert.deepEqual(plain(fw.fwFixes(f.checks)), ["dns-quad9", "webrtc-on", "killswitch-on", "browser-privacy-on"]);
+  const pat = new RegExp(command("harden-set").args[0].pattern);
+  for (const id of ["netid-on", "announce-off", "browser-dns-on", "browser-privacy-off", "dns-adguard"]) {
+    assert.ok(pat.test(id), id);
+  }
+  assert.ok(!pat.test("dns-mullvad"), "Mullvad's DNS closed");
   assert.equal(f.blocked.readable, false);
   const weak = fixture("firewall.json");
   weak.checks = [
@@ -153,7 +161,7 @@ test("privacy fixes: one button per fix, a DNS chooser, and outcome lines", () =
   for (const id of Object.keys(fw.FW_FIXES)) assert.ok(pattern.test(id), id);
   for (const p of fw.DNS_PROVIDERS) assert.ok(pattern.test("dns-" + p.id), p.id);
   assert.ok(!pattern.test("killswitch-refresh"));
-  assert.equal(fw.fwDone("dns-mullvad"), "Lookups now go only to Mullvad, encrypted.");
+  assert.equal(fw.fwDone("dns-adguard"), "Lookups now go only to AdGuard, encrypted.");
   assert.equal(fw.fwDone("killswitch-off"), "The kill switch is off.");
   assert.equal(fw.fwDone("nope"), "");
   const note = "Work is on: turn it off and on again to apply this.";

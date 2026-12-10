@@ -133,6 +133,33 @@
       "action": "webrtc-on"
     },
     {
+      "id": "browser:privacy",
+      "group": "Privacy",
+      "title": "Browser tracking and telemetry",
+      "state": "info",
+      "detail": "Browsers (Firefox) send usage reports by default, and Chromium-family browsers allow third-party cookies that follow you between sites.",
+      "fix": "Turn telemetry off and block trackers. Safe Browsing stays on.",
+      "action": "browser-privacy-on"
+    },
+    {
+      "id": "open:tcp/22",
+      "group": "Open to the network",
+      "title": "a system service (tcp/22)",
+      "state": "info",
+      "detail": "A system service listens on tcp/22, and a firewall rule lets other machines reach it.",
+      "fix": "Close the program if you don't use it, or allow it only from your own network.",
+      "action": ""
+    },
+    {
+      "id": "open:blocked",
+      "group": "Open to the network",
+      "title": "Listening, blocked by the firewall",
+      "state": "ok",
+      "detail": "The firewall keeps other machines away from: tcp/1716 (kdeconnectd), tcp/8080 (python3).",
+      "fix": "",
+      "action": ""
+    },
+    {
       "id": "leak:vpn",
       "group": "VPN leaks",
       "title": "VPN",

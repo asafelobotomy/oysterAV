@@ -183,11 +183,16 @@ unlimited SSH allows, so SSH is never closed in between.
 ### Privacy fixes and the VPN kill switch
 
 ```bash
-oyst-cli hardening set dns-quad9 --confirm --json     # or dns-mullvad, dns-cloudflare
+oyst-cli hardening set dns-quad9 --confirm --json     # or dns-adguard, dns-cloudflare
 oyst-cli hardening set dns-network --confirm --json   # back to the network's DNS
 oyst-cli hardening set webrtc-on --confirm --json     # webrtc-off removes it
 oyst-cli hardening set vpn-protect --confirm --json   # vpn-unprotect puts defaults back
 oyst-cli hardening set killswitch-on --confirm --json # killswitch-off removes it
+oyst-cli hardening set netid-on --confirm --json      # netid-off removes it
+oyst-cli hardening set announce-off --confirm --json  # announce-on puts it back
+oyst-cli hardening set browser-dns-on --confirm --json      # browser-dns-off removes it
+oyst-cli hardening set browser-privacy-on --confirm --json  # browser-privacy-off removes it
+oyst-cli config set firewall.self_test true           # opt-in "what the internet sees" row
 ```
 
 - Private DNS (`oyst_core/private_dns.py`): `/etc/systemd/resolved.conf.d/90-oysterav-dns.conf`
@@ -207,6 +212,44 @@ oyst-cli hardening set killswitch-on --confirm --json # killswitch-off removes i
   the network at boot) and NetworkManager dispatcher `90-oysterav-killswitch` (runs
   `oyst-helper net-fix killswitch-refresh` when a VPN comes up). `status leaks --json`
   reports `killswitch`.
+- DNS providers: Quad9 (blocks malware), AdGuard (blocks ads, trackers and phishing) and
+  Cloudflare (no blocking). Mullvad closed its public DNS on 2 November 2026: a drop-in that
+  still names it is a warning (lookups fail) with Quad9 offered.
+- What networks learn (`oyst_core/net_identity.py`): reads NetworkManager's merged config;
+  `netid-on` writes `/etc/NetworkManager/conf.d/50-oysterav-privacy.conf` (random scan
+  addresses, `wifi.cloned-mac-address=stable`, no DHCP hostname, `ipv6.ip6-privacy=2`; the
+  wired address is left alone) and runs `nmcli general reload conf`.
+- Announcing (`oyst_core/net_quiet.py`): `announce-off` writes
+  `/etc/systemd/resolved.conf.d/91-oysterav-quiet.conf` (`MulticastDNS=no`, `LLMNR=no`, and
+  whether Avahi was on) and disables Avahi; `announce-on` restores both.
+- Browser packs (`oyst_core/browser_privacy.py`): `browser-dns` makes Firefox
+  (`DNSOverHTTPS.Enabled: false`) and Chromium-family browsers (`DnsOverHttpsMode: off`)
+  use the system's DNS, offered only while private DNS is on. `browser-privacy` turns
+  Firefox telemetry and studies off and keeps tracking protection on; Chromium-family:
+  `MetricsReportingEnabled: false`, `UrlKeyedAnonymizedDataCollectionEnabled: false`,
+  `BlockThirdPartyCookies: true`. Safe Browsing is never touched.
+- Check-only rows: programs open to the network vs the firewall (`oyst_core/net_exposure.py`),
+  and whether the clock uses NTS (chrony) or plain NTP.
+- `firewall.self_test` (off by default): the check-up asks `am.i.mullvad.net/json` for the
+  public address and resolves `whoami.akamai.net` to show which DNS server answers, at most
+  once an hour (`oyst_core/net_selftest.py`).
+
+## App sandbox
+
+```bash
+oyst-cli sandbox run ~/Downloads/App.AppImage           # scan a copy, then run it sandboxed
+oyst-cli sandbox run ./setup.sh --network -- --flag     # with network; args after --
+oyst-cli sandbox run ./tool --dry-run --json            # what it would get
+oyst-cli sandbox clean                                  # delete every sandbox's home
+```
+
+The file is copied to `~/.local/share/oysterav/sandbox/NAME/app/`, the copy is scanned
+(`oyst-cli scan --ndjson`: exit 0 clean runs it, 1 threat and anything else delete it and
+refuse), then it runs under bubblewrap with its own home (`NAME/home`), `/usr` and `/etc`
+read-only, Wayland and the GPU, no network unless `--network`, no X11, session bus or sound,
+and a clean environment (`oyst_core/app_sandbox.py`). AppImages run with
+`APPIMAGE_EXTRACT_AND_RUN=1`. Dolphin offers it as "Open in a sandbox (oysterAV)". Windows apps
+belong in uQexec, and Flatpak apps are sandboxed already.
 
 ## Bootstrap roles
 

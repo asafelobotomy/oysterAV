@@ -320,6 +320,8 @@ def set_config_value(key: str, value: str, *, dry_run: bool = False) -> str | No
                 "ui.theme must be one of: " + ", ".join(sorted(UI_THEME_ID_SET)),
             )
         cfg.ui.theme = cast(UiThemeId, value)
+    elif key == "firewall.self_test":
+        cfg.firewall.self_test = _parse_bool(value)
     elif key == "firewall.managed_backend":
         raw = value.strip().lower()
         if raw in ("", "null", "none"):

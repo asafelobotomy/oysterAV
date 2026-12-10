@@ -58,8 +58,8 @@ var PATTERNS = {
     "quarantine-delete": [ENTRY],
     "preview-restore": [ENTRY],
     "preview-delete": [ENTRY],
-    "harden-set": ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"],
-    "preview-harden": ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"],
+    "harden-set": ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|adguard|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|netid-(on|off)|announce-(off|on)|browser-(dns|privacy)-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"],
+    "preview-harden": ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|adguard|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|netid-(on|off)|announce-(off|on)|browser-(dns|privacy)-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"],
     "service-set": [SERVICE, "^(on|off)$"],
     "preview-service": [SERVICE, "^(on|off)$"],
     "schedule-frequency": ["^(hourly|daily|weekly)$"],
@@ -83,7 +83,7 @@ var PATTERNS = {
     "preview-fw-zone-port": [FW_OP, FW_ZONE, FW_PORT_SPEC],
     "fw-zone-service": [FW_OP, FW_ZONE, FW_ZONE],
     "preview-fw-zone-service": [FW_OP, FW_ZONE, FW_ZONE],
-    "config-set": ["^(scan|clamav|quarantine|clamonacc|maldet_monitor|runtime|fangfrisch|rkhunter|lynis|ui)\\.[a-z_]{1,40}$", "^[^\\x00-\\x1f\\x7f]{0,600}$"]
+    "config-set": ["^(scan|clamav|quarantine|clamonacc|maldet_monitor|runtime|fangfrisch|rkhunter|lynis|ui|firewall)\\.[a-z_]{1,40}$", "^[^\\x00-\\x1f\\x7f]{0,600}$"]
 };
 
 function clip(value) {

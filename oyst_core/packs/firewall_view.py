@@ -218,6 +218,7 @@ def firewall_overview(*, checks: bool = True) -> dict[str, Any]:
     elif backend == "firewalld" and which("firewall-cmd") and active == "firewalld":
         out["zones"] = _firewalld_zones()
     if checks:
+        from oyst_core.net_exposure import exposure_checks
         from oyst_core.net_fw_checks import firewall_checks
         from oyst_core.net_leaks import leak_checks
         from oyst_core.net_privacy import privacy_checks, vpn_checks
@@ -226,12 +227,30 @@ def firewall_overview(*, checks: bool = True) -> dict[str, Any]:
         rows = [
             *firewall_checks(out, CHECK_ROOT),
             *privacy_checks(capture, CHECK_ROOT),
+            *exposure_checks(out),
             *leak_checks(capture, CHECK_ROOT),
             *vpn_checks(capture, CHECK_ROOT),
         ]
+        rows += _selftest_rows()
         out["checks"] = [asdict(c) for c in rows]
         out["blocked"] = blocked_summary(capture)
     return out
+
+
+def _selftest_rows() -> list[Any]:
+    """The opt-in "what the internet sees" row (config firewall.self_test)."""
+    from oyst_core.config import load_config
+
+    if not load_config().firewall.self_test:
+        return []
+    from oyst_core.net_leaks import is_vpn_iface
+    from oyst_core.net_selftest import cached_test, selftest_checks
+
+    try:
+        names = [p.name for p in Path("/sys/class/net").iterdir()]
+    except OSError:
+        names = []
+    return selftest_checks(cached_test(), vpn_up=any(is_vpn_iface(n) for n in names))
 
 
 __all__ = ["capture", "firewall_overview", "parse_zones", "ssh_in_use", "ufw_defaults"]

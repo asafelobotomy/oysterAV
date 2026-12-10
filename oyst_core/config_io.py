@@ -299,6 +299,7 @@ def _write_config(config: OysterConfig) -> None:
     backend = config.firewall.managed_backend
     if backend:
         lines.append(f"managed_backend = {_toml_str(backend)}")
+    lines.append(f"self_test = {'true' if config.firewall.self_test else 'false'}")
     lines.append("")
     lines.append("[ui]")
     lines.append(f"run_at_startup = {'true' if config.ui.run_at_startup else 'false'}")

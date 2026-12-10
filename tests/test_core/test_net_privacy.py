@@ -37,10 +37,10 @@ def test_dropin_is_strict_dot_for_every_name() -> None:
 
 
 def test_current_provider_only_from_our_file(tmp_path: Path) -> None:
-    _resolved(tmp_path, "mullvad")
-    assert pdns.current_provider(tmp_path) == "mullvad"
+    _resolved(tmp_path, "adguard")
+    assert pdns.current_provider(tmp_path) == "adguard"
     path = tmp_path / pdns.DROPIN.relative_to("/")
-    path.write_text("[Resolve]\n# provider: mullvad\n")
+    path.write_text("[Resolve]\n# provider: adguard\n")
     assert pdns.current_provider(tmp_path) == ""
 
 
@@ -226,9 +226,9 @@ def test_protect_row() -> None:
 def test_plans(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert npv.privacy_plan("dns-quad9", tmp_path)["would_refuse"]
     _resolved(tmp_path)
-    plan = npv.privacy_plan("dns-mullvad", tmp_path)
+    plan = npv.privacy_plan("dns-adguard", tmp_path)
     assert not plan["would_refuse"]
-    assert plan["changes"][0]["label"].startswith("Send lookups only to Mullvad")
+    assert plan["changes"][0]["label"].startswith("Send lookups only to AdGuard")
     assert npv.privacy_plan("dns-network", tmp_path)["would_refuse"]
     assert npv.privacy_plan("webrtc-on", tmp_path)["would_refuse"]
     assert npv.privacy_plan("killswitch-off", tmp_path)["would_refuse"]

@@ -153,8 +153,8 @@ PageHarness {
             pick.currentIndex = 1;
             root.press(root.named("fw-fix-dns-quad9"));
             tryVerify(() => root.runs("harden-set").length === 1);
-            compare(root.runs("harden-set")[0][2], ["dns-mullvad"]);
-            tryVerify(() => root.shown("Lookups now go only to Mullvad, encrypted.") !== null);
+            compare(root.runs("harden-set")[0][2], ["dns-adguard"]);
+            tryVerify(() => root.shown("Lookups now go only to AdGuard, encrypted.") !== null);
             root.press(root.named("fw-fix-killswitch-on"));
             tryVerify(() => root.runs("harden-set").length === 2);
             compare(root.runs("harden-set")[1][2], ["killswitch-on"]);

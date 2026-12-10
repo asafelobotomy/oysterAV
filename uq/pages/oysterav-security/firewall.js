@@ -126,7 +126,7 @@ var FW_FIXES = {
     "fw-defaults": "Use safe defaults",
     "ssh-limit": "Limit SSH",
     "dns-quad9": "Use private DNS",
-    "dns-mullvad": "Use private DNS",
+    "dns-adguard": "Use private DNS",
     "dns-cloudflare": "Use private DNS",
     "dns-network": "Use the network's DNS",
     "webrtc-on": "Stop browser IP leaks",
@@ -134,7 +134,15 @@ var FW_FIXES = {
     "vpn-protect": "Protect my VPNs",
     "vpn-unprotect": "Undo VPN protection",
     "killswitch-on": "Turn the kill switch on",
-    "killswitch-off": "Turn the kill switch off"
+    "killswitch-off": "Turn the kill switch off",
+    "netid-on": "Hide this computer",
+    "netid-off": "Undo network privacy",
+    "announce-off": "Stop announcing",
+    "announce-on": "Announce again",
+    "browser-dns-on": "Use private DNS in browsers",
+    "browser-dns-off": "Let browsers choose DNS",
+    "browser-privacy-on": "Block browser tracking",
+    "browser-privacy-off": "Remove the privacy policy"
 };
 /// What each fix says once it worked (the page's outcome line).
 var FW_DONE = {
@@ -146,20 +154,28 @@ var FW_DONE = {
     "vpn-protect": "Your VPNs now keep DNS inside, and their routes are checked first.",
     "vpn-unprotect": "Your VPNs are back to NetworkManager's defaults.",
     "killswitch-on": "The kill switch is on: only VPN traffic leaves this computer.",
-    "killswitch-off": "The kill switch is off."
+    "killswitch-off": "The kill switch is off.",
+    "netid-on": "Networks now learn less about this computer, from each network's next connection.",
+    "netid-off": "NetworkManager's own defaults are back, from each network's next connection.",
+    "announce-off": "This computer no longer announces itself on the network.",
+    "announce-on": "This computer announces itself on the network again.",
+    "browser-dns-on": "Browsers now use this computer's DNS. Restart them to apply it.",
+    "browser-dns-off": "Browsers choose their own DNS again. Restart them to apply it.",
+    "browser-privacy-on": "Browser telemetry is off and trackers are blocked. Restart browsers.",
+    "browser-privacy-off": "oysterAV's browser privacy policy is removed. Restart browsers."
 };
 /// Private DNS providers the chooser offers (`hardening set dns-ID`).
 var DNS_PROVIDERS = [
-    { id: "quad9", label: "Quad9" },
-    { id: "mullvad", label: "Mullvad" },
-    { id: "cloudflare", label: "Cloudflare" }
+    { id: "quad9", label: "Quad9 (blocks malware)" },
+    { id: "adguard", label: "AdGuard (blocks ads and trackers)" },
+    { id: "cloudflare", label: "Cloudflare (no blocking)" }
 ];
 
 function fwDone(action) {
     if (FW_DONE[action])
         return FW_DONE[action];
     var p = DNS_PROVIDERS.filter(function (d) { return "dns-" + d.id === action; })[0];
-    return p ? "Lookups now go only to " + p.label + ", encrypted." : "";
+    return p ? "Lookups now go only to " + p.label.split(" (")[0] + ", encrypted." : "";
 }
 
 /// What a finished fix says: the page's words, then oysterAV's notes (a VPN that is on takes the change
