@@ -100,6 +100,18 @@ def test_plain_rows_display_markup_literally() -> None:
     assert banner.get_use_markup() is False
 
 
+def test_plain_rows_never_parse_text_as_markup(capfd: pytest.CaptureFixture[str]) -> None:
+    """Text given to the constructor is not parsed before use_markup is off (no Gtk warning)."""
+    _require_display()
+    capfd.readouterr()
+    text = "/home/<redacted>/x \u2192 /usr/lib · 2026-12-10"
+    plain_rows.action_row(title=text, subtitle=text)
+    plain_rows.expander_row(title=text, subtitle=text)
+    plain_rows.switch_row(title=text, subtitle=text)
+    plain_rows.banner(title=text)
+    assert "from markup" not in capfd.readouterr().err
+
+
 def _scan_page() -> SimpleNamespace:
     return SimpleNamespace(
         client=MagicMock(),
