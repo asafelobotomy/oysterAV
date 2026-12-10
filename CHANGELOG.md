@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.19.1 - 2026-12-10
+
+### Documentation
+
+- *(changelog)* V0.19.0; pin release checksums
+
+
+### Other
+
+- The VPN kill switch lets Tailscale out (#122)
+
 ## 0.19.0 - 2026-12-10
 
 ### Documentation
