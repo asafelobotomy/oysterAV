@@ -34,7 +34,7 @@ def dropin_values(root: Path = Path("/")) -> dict[str, int]:
         other = _read(_sysctl_path(root, rule.also)) if rule.also else None
         if other is not None and other.isdigit():
             current = max(current, int(other))  # what the kernel actually uses
-        value = max(current, rule.want) if rule.at_least else min(current, rule.want)
+        value = rule.safe_value(current)
         out[rule.key] = value
         if rule.also and other is not None and other.lstrip("-").isdigit():
             out[rule.also] = value
@@ -65,7 +65,7 @@ def changed_keys(root: Path = Path("/")) -> list[tuple[str, int, int]]:
     out: list[tuple[str, int, int]] = []
     for rule in SYSCTL_RULES:
         now = _effective(rule, root)
-        if now is None or (now >= rule.want if rule.at_least else now <= rule.want):
+        if now is None or rule.good(now):
             continue
         for key in (rule.key, rule.also):
             raw = _read(_sysctl_path(root, key)) if key else None
@@ -75,17 +75,47 @@ def changed_keys(root: Path = Path("/")) -> list[tuple[str, int, int]]:
     return out
 
 
+def _extras(root: Path) -> list[dict[str, Any]]:
+    """Plan lines for the module blocklist and the core dump setting, when they'd change."""
+    from oyst_core.hardening_extra import COREDUMP, MODPROBE, coredump_storage, open_modules
+
+    out = []
+    left = open_modules(root)
+    if left:
+        out.append(
+            change(
+                f"Block {len(left)} rarely used kernel modules ({MODPROBE})",
+                group="Kernel modules",
+                detail="FireWire devices stop working; Undo brings them back after a reboot.",
+                reversible=True,
+            )
+        )
+    if coredump_storage(root) != "none":
+        out.append(
+            change(
+                f"Keep crash logs but not program memory ({COREDUMP})",
+                group="Crash dumps",
+                reversible=True,
+            )
+        )
+    return out
+
+
 def harden_plan(action: str, root: Path = Path("/")) -> dict[str, Any]:
+    from oyst_core.hardening_extra import COREDUMP, MODPROBE
+
     if action == "revert":
-        if not (root / DROPIN.relative_to("/")).is_file():
-            return refused("oysterAV's hardening file isn't there: nothing to undo.")
+        ours = [p for p in (DROPIN, MODPROBE, COREDUMP) if (root / p.relative_to("/")).is_file()]
+        if not ours:
+            return refused("oysterAV's hardening files aren't there: nothing to undo.")
         return plan_doc(
-            "Remove oysterAV's kernel hardening file. The settings go back at the next reboot.",
-            [change(f"Delete {DROPIN}", group="Kernel settings", reversible=True)],
+            "Remove oysterAV's hardening files. Kernel settings go back at the next reboot.",
+            [change(f"Delete {p}", group="Hardening", reversible=True) for p in ours],
         )
     todo = changed_keys(root)
-    if not todo:
-        return refused("Every kernel setting oysterAV checks is already hardened.")
+    extras = _extras(root)
+    if not todo and not extras:
+        return refused("Everything oysterAV's Harden button sets is already hardened.")
     changes = [
         change(
             f"{key}: {now} → {after}",
@@ -94,8 +124,12 @@ def harden_plan(action: str, root: Path = Path("/")) -> dict[str, Any]:
             reversible=key not in ONE_WAY,
         )
         for key, now, after in todo
-    ]
-    summary = f"Write {DROPIN} and apply {len(todo)} kernel setting(s) now. Asks for your password."
+    ] + extras
+    summary = (
+        f"Apply {len(todo)} kernel setting(s) now"
+        + (", block rare modules and keep crash memory off disk" if extras else "")
+        + ". Asks for your password."
+    )
     return plan_doc(summary, changes)
 
 

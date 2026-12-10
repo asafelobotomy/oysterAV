@@ -19,12 +19,17 @@ from oyst_core.net_privacy import FIXES as PRIVACY_FIXES
 ACTIONS = ["apply", "revert", "fw-defaults", "ssh-limit", *PRIVACY_FIXES]
 # The threat check-up's fixes: switch one of your start-up items off, or back on (check-up id).
 STARTUP = re.compile(r"^startup-(off|on)-[0-9a-f]{12}$")
+# Your own files and Flatpak overrides: no password, and each has an Undo.
+USER_FIX = re.compile(r"^(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12}$")
 
 
 def _action(_ctx: click.Context, _param: click.Parameter, value: str) -> str:
-    if value in ACTIONS or STARTUP.fullmatch(value):
+    if value in ACTIONS or STARTUP.fullmatch(value) or USER_FIX.fullmatch(value):
         return value
-    raise click.BadParameter(f"must be one of {', '.join(ACTIONS)} or startup-off|on-ID")
+    raise click.BadParameter(
+        f"must be one of {', '.join(ACTIONS)} or startup-off|on-ID, perm-fix|undo-ID, "
+        "flatpak-tight|undo-ID"
+    )
 
 
 @click.group("hardening")
@@ -60,6 +65,9 @@ def hardening_set_cmd(action: str, confirm: bool, dry_run: bool, json_mode: bool
     if STARTUP.fullmatch(action):
         _startup(action, dry_run=dry_run, json_mode=json_mode)
         return
+    if USER_FIX.fullmatch(action):
+        _user_fix(action, dry_run=dry_run, json_mode=json_mode)
+        return
     kernel = action in ("apply", "revert")
     if dry_run:
         doc = harden_plan(action) if kernel else net_fix_plan(action)
@@ -87,6 +95,32 @@ def _startup(action: str, *, dry_run: bool, json_mode: bool) -> None:
         doc.update(ok=True, dry_run=True, action=action)
     else:
         doc = disable(item_id) if off else restore(item_id)
+    emit(doc, json_mode=json_mode)
+    if not doc.get("ok") and not dry_run:
+        raise SystemExit(2)
+
+
+def _user_fix(action: str, *, dry_run: bool, json_mode: bool) -> None:
+    """Tighten a file of yours or a Flatpak's file access; the -undo twin puts it back."""
+    from oyst_core import flatpak_check, perm_check
+    from oyst_core.audit import SecurityAudit
+
+    kind, item_id = action.rsplit("-", 1)
+    undo = kind.endswith("undo")
+    if kind.startswith("perm"):
+        doc = (
+            perm_check.plan(item_id, undo=undo) if dry_run else perm_check.apply(item_id, undo=undo)
+        )
+    else:
+        doc = (
+            flatpak_check.plan(item_id, undo=undo)
+            if dry_run
+            else flatpak_check.apply(item_id, undo=undo)
+        )
+    if dry_run:
+        doc = {**doc, "dry_run": True, "action": action}
+    else:
+        SecurityAudit().log("user-fix", action, success=bool(doc.get("ok")))
     emit(doc, json_mode=json_mode)
     if not doc.get("ok") and not dry_run:
         raise SystemExit(2)

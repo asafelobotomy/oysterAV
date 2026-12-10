@@ -1,13 +1,53 @@
 {
   "ok": true,
-  "score": "23/30",
+  "score": "29/40",
   "counts": {
-    "ok": 23,
+    "ok": 29,
     "warn": 3,
-    "info": 4,
-    "unknown": 0
+    "info": 7,
+    "unknown": 1
   },
   "checks": [
+    {
+      "id": "disk",
+      "group": "Setup",
+      "title": "Disk encryption",
+      "state": "unknown",
+      "detail": "Can't read the mounts here.",
+      "fix": ""
+    },
+    {
+      "id": "idle_lock",
+      "group": "Setup",
+      "title": "Screen locks when idle",
+      "state": "ok",
+      "detail": "After 5 min.",
+      "fix": ""
+    },
+    {
+      "id": "firmware",
+      "group": "Boot and kernel",
+      "title": "Firmware updates",
+      "state": "info",
+      "detail": "fwupd isn't installed, so firmware security updates (BIOS, SSD, dock) aren't checked.",
+      "fix": "pacman -S fwupd, then fwupdmgr refresh and fwupdmgr update."
+    },
+    {
+      "id": "modules",
+      "group": "Boot and kernel",
+      "title": "Rare kernel modules blocked",
+      "state": "info",
+      "detail": "26 rarely used modules can still load (dccp, sctp, rds, tipc, n-hdlc, ax25\u2026). Each is old network or bus code with a history of kernel holes.",
+      "fix": "Harden blocks them (FireWire devices stop working)."
+    },
+    {
+      "id": "coredumps",
+      "group": "Setup",
+      "title": "Crash dumps",
+      "state": "info",
+      "detail": "A crashed program's memory is saved to disk, passwords and keys included.",
+      "fix": "Harden keeps the crash log but not the memory (Storage=none)."
+    },
     {
       "id": "mac",
       "group": "Access control",
@@ -150,6 +190,46 @@
       "title": "No core dumps from setuid programs",
       "state": "ok",
       "detail": "fs.suid_dumpable = 0. Crashing a privileged program can't leak its memory to a file.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:dev.tty.ldisc_autoload",
+      "group": "Kernel settings",
+      "title": "Line disciplines load only for admins",
+      "state": "ok",
+      "detail": "dev.tty.ldisc_autoload = 0. Users can't make the kernel load rarely used TTY modules, an old exploit path.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:dev.tty.legacy_tiocsti",
+      "group": "Kernel settings",
+      "title": "Typing into other terminals blocked",
+      "state": "ok",
+      "detail": "dev.tty.legacy_tiocsti = 0. A program can't push keystrokes into a terminal it shares, so a sandboxed or su'd program can't type commands into yours.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:vm.unprivileged_userfaultfd",
+      "group": "Kernel settings",
+      "title": "userfaultfd for admins only",
+      "state": "ok",
+      "detail": "vm.unprivileged_userfaultfd = 0. Takes away a tool kernel exploits use to win race conditions.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:kernel.sysrq",
+      "group": "Kernel settings",
+      "title": "Magic SysRq limited",
+      "state": "ok",
+      "detail": "kernel.sysrq = 176. Keeps the safe keys (sync, read-only remount, reboot) and drops the ones that dump memory, kill every program or change the console from the keyboard.",
+      "fix": ""
+    },
+    {
+      "id": "sysctl:kernel.perf_event_paranoid",
+      "group": "Kernel settings",
+      "title": "Performance counters limited",
+      "state": "ok",
+      "detail": "kernel.perf_event_paranoid = 2. Users can only profile their own programs, not the kernel or others.",
       "fix": ""
     },
     {

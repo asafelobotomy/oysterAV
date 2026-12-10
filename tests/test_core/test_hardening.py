@@ -20,6 +20,24 @@ def _by_id(data: dict) -> dict[str, dict]:
     return {c["id"]: c for c in data["checks"]}
 
 
+def _hardened_setup(root: Path) -> None:
+    """An encrypted disk, fwupd checking, rare modules blocked, no crash memory kept."""
+    from oyst_core.hardening_extra import coredump_text, modprobe_text
+
+    _put(root, "proc/self/mounts", "/dev/mapper/root / btrfs rw 0 0\n")
+    _put(root, "sys/class/block/dm-0/dm/uuid", "CRYPT-LUKS2-abc-root\n")
+    (root / "dev/mapper").mkdir(parents=True)
+    _put(root, "dev/dm-0", "")
+    (root / "dev/mapper/root").symlink_to("../dm-0")
+    _put(root, "proc/swaps", "Filename Type Size Used Priority\n/dev/zram0 partition 8 0 100\n")
+    _put(root, "usr/bin/fwupdmgr", "")
+    _put(root, "etc/systemd/system/timers.target.wants/fwupd-refresh.timer", "")
+    _put(root, "etc/modprobe.d/90-oysterav-hardening.conf", modprobe_text())
+    _put(root, "etc/systemd/coredump.conf.d/90-oysterav-hardening.conf", coredump_text())
+    _put(root, "etc/group", "wheel:x:998:me\ndocker:x:970:\n")
+    _put(root, "etc/passwd", "root:x:0:0::/root:/bin/bash\nme:x:1000:1000::/home/me:/bin/zsh\n")
+
+
 def test_hardened_machine_is_all_ok(tmp_path: Path) -> None:
     for rule in SYSCTL_RULES:
         _put(tmp_path, "proc/sys/" + rule.key.replace(".", "/"), f"{rule.want}\n")
@@ -33,7 +51,8 @@ def test_hardened_machine_is_all_ok(tmp_path: Path) -> None:
     (tmp_path / "proc/42").mkdir(parents=True)
     _put(tmp_path, "run/usbguard.pid", "43")
     (tmp_path / "proc/43").mkdir(parents=True)
-    data = assess_hardening(tmp_path)
+    _hardened_setup(tmp_path)
+    data = assess_hardening(tmp_path, home=tmp_path / "home", user="me")
     assert data["counts"]["warn"] == 0, [c for c in data["checks"] if c["state"] != "ok"]
     assert data["counts"]["ok"] == len(data["checks"])
     assert data["sysctl_fixes"] == []

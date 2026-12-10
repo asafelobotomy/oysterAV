@@ -30,7 +30,19 @@ def test_values_never_loosen_and_unknown_keys_are_skipped(tmp_path: Path) -> Non
     assert "kernel.yama.ptrace_scope = 3" in text
 
 
+def _extras_done(root: Path) -> None:
+    from oyst_core.hardening_extra import coredump_text, modprobe_text
+
+    for rel, text in (
+        ("etc/modprobe.d/90-oysterav-hardening.conf", modprobe_text()),
+        ("etc/systemd/coredump.conf.d/90-oysterav-hardening.conf", coredump_text()),
+    ):
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text)
+
+
 def test_plan_lists_only_weak_settings(tmp_path: Path) -> None:
+    _extras_done(tmp_path)
     _sysctl(tmp_path, "kernel.kptr_restrict", 0)
     _sysctl(tmp_path, "kernel.dmesg_restrict", 1)
     _sysctl(tmp_path, "net.ipv4.conf.all.rp_filter", 0)
@@ -40,6 +52,16 @@ def test_plan_lists_only_weak_settings(tmp_path: Path) -> None:
     assert [c["label"] for c in doc["changes"]] == ["kernel.kptr_restrict: 0 → 1"]
     _sysctl(tmp_path, "kernel.kptr_restrict", 2)
     assert hf.harden_plan("apply", tmp_path)["would_refuse"] is True
+    revert = hf.harden_plan("revert", tmp_path)  # the module and crash-dump files are ours
+    assert [c["label"].split("/")[-1] for c in revert["changes"]] == [
+        "90-oysterav-hardening.conf"
+    ] * 2
+
+
+def test_plan_adds_modules_and_crash_dumps(tmp_path: Path) -> None:
+    labels = [c["label"] for c in hf.harden_plan("apply", tmp_path)["changes"]]
+    assert labels[0].startswith("Block 26 rarely used kernel modules")
+    assert labels[1].startswith("Keep crash logs but not program memory")
     assert hf.harden_plan("revert", tmp_path)["would_refuse"] is True
 
 
@@ -51,6 +73,10 @@ def test_helper_writes_only_its_file_and_reverts_only_its_own(
     dropin = tmp_path / "90-oysterav-hardening.conf"
     calls: list[list[str]] = []
     monkeypatch.setattr(hs, "DROPIN", dropin)
+    modprobe = tmp_path / "modprobe.d/90-oysterav-hardening.conf"
+    coredump = tmp_path / "coredump.conf.d/90-oysterav-hardening.conf"
+    monkeypatch.setattr(hs.extra, "MODPROBE", modprobe)
+    monkeypatch.setattr(hs.extra, "COREDUMP", coredump)
     monkeypatch.setattr(hs, "dropin_text", lambda: hf.HEADER + "\nkernel.kptr_restrict = 1\n")
     monkeypatch.setattr(hs, "_sysctl", lambda args: calls.append(args) or 0)
     assert hs.run_sysctl_harden(["apply", "extra"]) == 2
@@ -58,8 +84,10 @@ def test_helper_writes_only_its_file_and_reverts_only_its_own(
     assert hs.run_sysctl_harden(["apply"]) == 0
     assert dropin.read_text(encoding="utf-8").endswith("kernel.kptr_restrict = 1\n")
     assert calls[-1] == ["-p", str(dropin)]
+    assert "install sctp /bin/false" in modprobe.read_text(encoding="utf-8")
+    assert "Storage=none" in coredump.read_text(encoding="utf-8")
     assert hs.run_sysctl_harden(["revert"]) == 0
-    assert not dropin.exists()
+    assert not dropin.exists() and not modprobe.exists() and not coredump.exists()
     assert calls[-1] == ["--system"]
     dropin.write_text("someone else's file\n", encoding="utf-8")
     assert hs.run_sysctl_harden(["revert"]) == 2
@@ -86,6 +114,7 @@ def test_cli_dry_run_and_helper_routing(monkeypatch: pytest.MonkeyPatch) -> None
 
 def test_default_twin_is_written_and_listed(tmp_path: Path) -> None:
     """send_redirects is OR'd with its default twin, so both go in the file and the plan."""
+    _extras_done(tmp_path)
     _sysctl(tmp_path, "net.ipv4.conf.all.send_redirects", 1)
     _sysctl(tmp_path, "net.ipv4.conf.default.send_redirects", 1)
     values = hf.dropin_values(tmp_path)

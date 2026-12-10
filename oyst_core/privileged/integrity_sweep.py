@@ -184,6 +184,9 @@ def stray_suid(
 def sweep() -> dict[str, Any]:
     doc: dict[str, Any] = {"at": datetime.now().isoformat(timespec="seconds"), "complete": True}
     doc["bpf_rootkit"] = bpf_rootkit()
+    from oyst_core.privileged import account_sweep
+
+    doc["accounts"] = account_sweep.sweep()
     if not os.path.exists(PACMAN):
         doc.update(supported=False, changed=[], notes=[], unowned=[], suid=[])
         return doc

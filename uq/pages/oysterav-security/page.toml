@@ -170,7 +170,8 @@ timeout_ms = 10000
 # The System tab's threat check-up: what starts on its own (autostart, services, shell files,
 # cron, preload), running programs from odd places, and the monthly rootkit check's result.
 # Read-only, no password; reads a few hundred small files. Fixes go through harden-set
-# (startup-off-ID moves one of your items aside, startup-on-ID puts it back).
+# (startup-off-ID moves one of your items aside, startup-on-ID puts it back; perm-fix-ID and
+# flatpak-tight-ID tighten a file of yours or a Flatpak's file access, -undo puts it back).
 [[command]]
 id = "check"
 argv = ["/usr/bin/oyst-cli", "check", "run", "--json"]
@@ -252,7 +253,7 @@ id = "preview-harden"
 argv = ["/usr/bin/oyst-cli", "hardening", "set", "--dry-run", "--json"]
 output = "json"
 timeout_ms = 20000
-args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|startup-(off|on)-[0-9a-f]{12})$' }]
+args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$' }]
 
 [[command]]
 id = "preview-service"
@@ -441,7 +442,7 @@ id = "harden-set"
 argv = ["/usr/bin/oyst-cli", "hardening", "set", "--confirm", "--json"]
 output = "json"
 timeout_ms = 120000
-args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|startup-(off|on)-[0-9a-f]{12})$' }]
+args = [{ name = "harden", pattern = '^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|mullvad|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$' }]
 confirm = "Change these security settings? oysterAV will ask for your password."
 preview = "preview-harden"
 

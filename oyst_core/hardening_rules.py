@@ -15,6 +15,20 @@ class SysctlRule:
     # The ``default`` twin the kernel combines with this one (it uses the larger value for an
     # interface); the Harden file sets both, or new interfaces would keep the old value.
     also: str = ""
+    # A bitmask of allowed functions (kernel.sysrq): good when no bit outside ``want`` is set
+    # and the value isn't 1, which means "everything".
+    mask: bool = False
+
+    def good(self, value: int) -> bool:
+        if self.mask:
+            return value != 1 and value & ~self.want == 0
+        return value >= self.want if self.at_least else value <= self.want
+
+    def safe_value(self, current: int) -> int:
+        """The value Harden writes: never looser than ``current``."""
+        if self.mask:
+            return self.want if current == 1 else current & self.want
+        return max(current, self.want) if self.at_least else min(current, self.want)
 
 
 # The kernel settings the KSPP and distro hardening guides agree on, limited to ones that don't
@@ -93,6 +107,42 @@ SYSCTL_RULES: tuple[SysctlRule, ...] = (
         "No core dumps from setuid programs",
         "Crashing a privileged program can't leak its memory to a file.",
         at_least=False,
+    ),
+    SysctlRule(
+        "dev.tty.ldisc_autoload",
+        0,
+        "Line disciplines load only for admins",
+        "Users can't make the kernel load rarely used TTY modules, an old exploit path.",
+        at_least=False,
+    ),
+    SysctlRule(
+        "dev.tty.legacy_tiocsti",
+        0,
+        "Typing into other terminals blocked",
+        "A program can't push keystrokes into a terminal it shares, so a sandboxed or su'd "
+        "program can't type commands into yours.",
+        at_least=False,
+    ),
+    SysctlRule(
+        "vm.unprivileged_userfaultfd",
+        0,
+        "userfaultfd for admins only",
+        "Takes away a tool kernel exploits use to win race conditions.",
+        at_least=False,
+    ),
+    SysctlRule(
+        "kernel.sysrq",
+        176,
+        "Magic SysRq limited",
+        "Keeps the safe keys (sync, read-only remount, reboot) and drops the ones that dump "
+        "memory, kill every program or change the console from the keyboard.",
+        mask=True,
+    ),
+    SysctlRule(
+        "kernel.perf_event_paranoid",
+        2,
+        "Performance counters limited",
+        "Users can only profile their own programs, not the kernel or others.",
     ),
     SysctlRule(
         "net.ipv4.tcp_syncookies",

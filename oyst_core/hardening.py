@@ -58,7 +58,7 @@ def check_sysctls(root: Path) -> list[Check]:
         other = _read(_sysctl_path(root, rule.also)) if rule.also else None
         if other is not None and other.isdigit():
             value = max(value, int(other))
-        good = value >= rule.want if rule.at_least else value <= rule.want
+        good = rule.good(value)
         out.append(
             Check(
                 id=f"sysctl:{rule.key}",
@@ -205,11 +205,26 @@ def check_cpu_mitigations(root: Path) -> Check:
     )
 
 
-def assess_hardening(root: Path = Path("/")) -> dict[str, Any]:
+def assess_hardening(
+    root: Path = Path("/"), *, home: Path | None = None, user: str | None = None
+) -> dict[str, Any]:
     """All checks plus counts. ``root`` is for tests (a fake filesystem tree)."""
+    from oyst_core import hardening_platform as plat
+    from oyst_core import hardening_setup as setup
     from oyst_core.hardening_services import check_auditd, check_usbguard  # uses Check, _read
 
+    optional = [
+        setup.check_idle_lock(home or Path.home()),
+        plat.check_ssh(root),
+        plat.check_microcode(root),
+    ]
     checks = [
+        setup.check_disk_encryption(root),
+        *setup.check_accounts(root, user),
+        *[c for c in optional if c is not None],
+        plat.check_firmware(root),
+        plat.check_modules(root),
+        plat.check_coredumps(root),
         check_mac(root),
         check_secure_boot(root),
         check_lockdown(root),
@@ -227,7 +242,8 @@ def assess_hardening(root: Path = Path("/")) -> dict[str, Any]:
         "checks": [asdict(c) for c in checks],
         "sysctl_fixes": sysctl_fixes,
         # oysterAV's own drop-in (oyst_core.hardening_fix), so the page can offer Undo.
-        "hardened_by_oysterav": (root / "etc/sysctl.d/90-oysterav-hardening.conf").is_file(),
+        "hardened_by_oysterav": (root / "etc/sysctl.d/90-oysterav-hardening.conf").is_file()
+        or (root / "etc/modprobe.d/90-oysterav-hardening.conf").is_file(),
     }
 
 

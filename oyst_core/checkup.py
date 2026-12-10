@@ -137,6 +137,8 @@ def run(*, scan: bool = False, online: bool = False, home: Path | None = None) -
     pkg_rows, packages = checkup_rows.package_rows(home, deep=scan, online=online)
     ext_rows, extensions = checkup_rows.browser_rows(home)
     rows += pkg_rows + checkup_rows.integrity_rows() + ext_rows
+    more, undo = checkup_rows.setup_rows(home, deep=scan)
+    rows += more
     for n, problem in enumerate(problems):
         rows.append(_row("virus", f"unscanned-{n}", "Couldn't be scanned", "info", problem))
     for path, threat in hits.items():
@@ -161,4 +163,5 @@ def run(*, scan: bool = False, online: bool = False, home: Path | None = None) -
         "extensions_total": extensions,
         "scanned": scanned,
         "switched_off": startup_fix.disabled(),
+        "undo": undo,
     }

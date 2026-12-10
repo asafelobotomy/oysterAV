@@ -6,6 +6,7 @@ Only what needs a look is listed; the rest is counted.
 
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -60,6 +61,29 @@ def integrity_rows(now: datetime | None = None) -> list[dict[str, Any]]:
     for path in doc.get("unowned") or []:
         detail = "A program in /usr/bin that no package owns (installed by hand or by a script)."
         rows.append(_row("integrity", f"unowned-{path}", str(path), "info", detail))
+    acc = doc.get("accounts") or {}
+    for name in acc.get("empty_passwords") or []:
+        detail = "This account signs in with no password at all."
+        rows.append(_row("integrity", f"nopw-{name}", f"Account {name}", "warn", detail))
+    for rule in acc.get("nopasswd") or []:
+        detail = f"sudo without a password: any program you run can become root. {rule}"
+        rows.append(
+            _row(
+                "integrity",
+                "sudo-" + hashlib.sha256(rule.encode()).hexdigest()[:12],
+                "sudo NOPASSWD",
+                "warn",
+                detail,
+            )
+        )
+    for svc in acc.get("exposed") or []:
+        detail = (
+            f"Listens on {', '.join(svc.get('ports') or [])} and systemd rates it "
+            f"{svc.get('score')} of 10 for exposure (little sandboxing)."
+        )
+        rows.append(
+            _row("integrity", f"exposed-{svc.get('unit')}", str(svc.get("unit")), "warn", detail)
+        )
     for path in doc.get("other_systems") or []:
         detail = "Another system's files (a chroot or container): its own programs weren't listed."
         rows.append(_row("integrity", f"other-{path}", str(path), "info", detail))
@@ -94,3 +118,41 @@ def browser_rows(home: Path) -> tuple[list[dict[str, Any]], int]:
 
 
 __all__ = ["browser_rows", "integrity_rows", "package_rows"]
+
+
+def setup_rows(home: Path, *, deep: bool = False) -> tuple[list[dict[str, Any]], list[dict]]:
+    """0.19.0: loose permissions, Flatpak access, exposed user services; and what can be undone."""
+    from oyst_core import flatpak_check, perm_check
+    from oyst_core.listening import EXPOSED, listeners
+
+    rows = []
+    for x in perm_check.scan(home, deep=deep)[:MAX_PER_GROUP]:
+        detail = f"{x.reason.capitalize()} (mode {x.mode:o}). Tighten sets {x.want:o}."
+        row = _row("permissions", f"perm-{x.id}", x.path, "warn", detail)
+        rows.append({**row, "action": f"perm-fix-{x.id}"})
+    for app in flatpak_check.scan(home)[:MAX_PER_GROUP]:
+        detail = "; ".join(app.reasons()).capitalize() + f" ({app.scope} install)."
+        row = _row("apps", f"flatpak-{app.id}", app.app_id, app.state, detail)
+        rows.append({**row, "action": f"flatpak-tight-{app.id}" if app.files else ""})
+    for svc in listeners(user_only=True):
+        if svc.score is not None and svc.score > EXPOSED:
+            detail = (
+                f"Your service listens on {', '.join(sorted(svc.ports))} with little sandboxing "
+                f"(systemd rates it {svc.score} of 10)."
+            )
+            rows.append(_row("services", f"exposed-{svc.unit}", svc.unit, "warn", detail))
+    undo = [
+        {"title": Path(r["path"]).name, "detail": r["path"], "action": f"perm-undo-{r['id']}"}
+        for r in perm_check.fixed_list()
+    ] + [
+        {
+            "title": a["app"],
+            "detail": "Flatpak access tightened",
+            "action": f"flatpak-undo-{a['id']}",
+        }
+        for a in flatpak_check.tightened()
+    ]
+    return rows, undo
+
+
+__all__ += ["setup_rows"]

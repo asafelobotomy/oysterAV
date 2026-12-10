@@ -237,7 +237,14 @@ def test_hardening_fixture_matches_a_default_desktop(
     (tmp_path / "sys/devices/system/cpu/vulnerabilities/meltdown").write_text("Not affected")
     (tmp_path / "run/systemd/units").mkdir(parents=True)
     real = hardening.assess_hardening
-    monkeypatch.setattr(hardening, "assess_hardening", lambda root=tmp_path: real(root))
+    home = tmp_path / "home"
+    (home / ".local/state/uq").mkdir(parents=True)
+    (home / ".local/state/uq/state.toml").write_text("[idle]\nlock = 300\n")
+    monkeypatch.setattr(
+        hardening,
+        "assess_hardening",
+        lambda root=tmp_path, **_: real(root, home=home, user="me"),
+    )
     result = CliRunner().invoke(cli, ["status", "hardening", "--json"])
     got = json.loads(result.output)
     path = FIXTURES / "hardening.json"

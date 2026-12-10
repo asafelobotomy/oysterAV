@@ -14,15 +14,17 @@ IOSchedulingClass=idle
 MemoryHigh=512M
 TimeoutStartSec=2h
 # Read-only, but it must see the real host: /tmp, /dev/shm and every home folder are walked
-# for stray SUID programs, so no PrivateTmp, PrivateDevices or ProtectHome=yes.
+# for stray SUID programs, so no PrivateTmp, PrivateDevices or ProtectHome=yes. It also lists
+# the host's listening sockets (/proc/net), so no PrivateNetwork; AF_UNIX only still means it
+# can't open a network connection. CAP_SYS_PTRACE is for reading /proc/PID/fd links (which
+# socket belongs to which service), nothing else.
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=read-only
 StateDirectory=oysterav
 StateDirectoryMode=0755
-PrivateNetwork=yes
 RestrictAddressFamilies=AF_UNIX
-CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_SYS_PTRACE
 ProtectKernelModules=yes
 ProtectKernelTunables=yes
 ProtectKernelLogs=yes

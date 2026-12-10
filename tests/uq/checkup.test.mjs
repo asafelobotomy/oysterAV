@@ -59,3 +59,24 @@ test("page.toml declares the check command and widens harden-set", () => {
   assert.ok(pattern.test("startup-on-0123456789ab"));
   assert.ok(!pattern.test("startup-off-0123456789abc"));
 });
+
+test("parseCheckup offers Tighten and Put back for permissions and Flatpak apps", () => {
+  const c = plain(reports.parseCheckup(ok({
+    rows: [
+      { group: "permissions", title: "/h/.ssh/id", state: "warn", action: "perm-fix-0123456789ab" },
+      { group: "apps", title: "org.x.App", state: "warn", action: "flatpak-tight-0123456789ab" },
+      { group: "apps", title: "evil", state: "warn", action: "flatpak-tight-; rm" },
+    ],
+    switched_off: [],
+    undo: [
+      { title: "id", detail: "/h/.ssh/id", action: "perm-undo-0123456789ab" },
+      { title: "bad", action: "startup-off-0123456789ab" },
+    ],
+    counts: { warn: 3 },
+  })));
+  assert.deepEqual(c.rows.map((r) => r.group), ["File permissions", "Flatpak apps", "Flatpak apps"]);
+  assert.deepEqual(c.rows.map((r) => r.action), ["perm-fix-0123456789ab", "flatpak-tight-0123456789ab", ""]);
+  assert.deepEqual(c.off.map((o) => o.action), ["perm-undo-0123456789ab"]);
+  for (const a of ["perm-fix-0123456789ab", "flatpak-undo-0123456789ab"])
+    assert.equal(core.argsProblem("harden-set", [a]), "");
+});
