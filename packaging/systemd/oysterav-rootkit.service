@@ -12,7 +12,8 @@ CPUWeight=idle
 Nice=19
 IOSchedulingClass=idle
 MemoryHigh=512M
-TimeoutStartSec=2h
+# It may first wait (up to 45 min) for start-up, the scheduled scan or a scrub to finish.
+TimeoutStartSec=4h
 # The checkers must see the real host: no PrivateTmp (they inspect /tmp and /dev/shm),
 # no ProtectKernelModules (rkhunter reads the module tree), no PrivateDevices, and no
 # PrivateNetwork (rkhunter's backdoor-port test must see the host's listening sockets).

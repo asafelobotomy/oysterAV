@@ -130,6 +130,14 @@ def test_the_scan_timer_is_a_system_unit_that_runs_as_the_user(systemd: FakeSyst
     assert f"User={getpass.getuser()}" in service
     assert "ExecStart=/usr/bin/oyst-cli schedule run --json" in service
     assert "OnCalendar=*-*-* 03:30:00" in timer
+    # uQ's background-job settings, in the system slice that is idle as a whole.
+    for line in (
+        "Slice=background.slice",
+        "CPUWeight=idle",
+        "OYST_SCAN_BACKGROUND=1",
+        "MemoryHigh=",
+    ):
+        assert line in service, line
     assert systemd.units[system_paths.SCAN_TIMER] == [True, True]
     # Someone disables it: the next guard run puts it back and says so.
     systemd.units[system_paths.SCAN_TIMER] = [False, False]

@@ -44,7 +44,12 @@ def _systemctl_probe(unit: str) -> dict[str, object]:
 
 
 def _freshclam_timer_unit() -> str:
-    """Pick the best available freshclam unit (Arch once-timer preferred when present)."""
+    """The freshclam unit in use: the one the guard keeps (an enabled daemon wins, as there),
+    else the Arch once-timer when present."""
+    if _unit_file_exists("clamav-freshclam.service") and _systemctl_probe(
+        "clamav-freshclam.service"
+    ).get("enabled"):
+        return "clamav-freshclam"
     for unit in (
         "clamav-freshclam-once.timer",
         "clamav-freshclam.timer",

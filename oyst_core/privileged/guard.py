@@ -17,6 +17,7 @@ from typing import Any
 from oyst_core import system_paths
 from oyst_core.config_models import ScheduleConfig
 from oyst_core.policy import Policy, load_policy, now_iso, read_guard_state
+from oyst_core.privileged import guard_upkeep
 from oyst_core.privileged.safe_write import write_text_nofollow
 from oyst_core.privileged.tamper_log import record
 
@@ -77,18 +78,7 @@ def _is(unit: str, what: str) -> bool:
 def unit_names() -> dict[str, str]:
     """The units this distro uses; an empty name means it has none."""
     clamd = "clamd@scan.service" if _has_unit("clamd@.service") else "clamav-daemon.service"
-    fresh = next(
-        (
-            u
-            for u in (
-                "clamav-freshclam-once.timer",
-                "clamav-freshclam.timer",
-                "clamav-freshclam.service",
-            )
-            if _has_unit(u)
-        ),
-        "",
-    )
+    fresh, _ = guard_upkeep.pick_updater(_has_unit, lambda u: _is(u, "is-enabled"))
     onacc = "clamav-clamonacc.service" if _has_unit("clamav-clamonacc.service") else ""
     return {"clamd": clamd if _has_unit(clamd) else "", "clamonacc": onacc, "freshclam": fresh}
 
@@ -150,9 +140,17 @@ Type=oneshot
 User={user.pw_name}
 Environment=XDG_RUNTIME_DIR={runtime}
 Environment=DBUS_SESSION_BUS_ADDRESS=unix:path={runtime}/bus
+Environment=OYST_SCAN_BACKGROUND=1
+# uQ's background-job settings, as the user-level scan has them: CPU only when nothing else
+# wants it, a soft memory budget, first to go when memory runs out.
+Slice=background.slice
+CPUWeight=idle
 Nice=19
 IOSchedulingClass=idle
 CPUSchedulingPolicy=idle
+MemoryHigh=1800M
+OOMScoreAdjust=300
+TimeoutStartSec=6h
 ExecStart=/usr/bin/oyst-cli schedule run --json
 """
     timer = f"""[Unit]
@@ -162,6 +160,7 @@ Description=oysterAV scheduled scan timer (kept on by the protection policy)
 OnCalendar={calendar}
 Persistent=true
 RandomizedDelaySec=5min
+AccuracySec=15min
 
 [Install]
 WantedBy=timers.target
@@ -213,6 +212,7 @@ def enforce(policy: Policy, *, apply: bool = False) -> tuple[list[str], list[str
             _stop(units["clamonacc"])
         return fixed, problems
     keep_running(units["freshclam"], fixed, problems, quiet=apply)
+    _one_updater(units["freshclam"], fixed)
     for timer in (ROOTKIT_TIMER, INTEGRITY_TIMER):  # read-only, idle: always on with protection
         if _has_unit(timer):
             keep_running(timer, fixed, problems, quiet=apply)
@@ -226,6 +226,21 @@ def enforce(policy: Policy, *, apply: bool = False) -> tuple[list[str], list[str
     elif realtime is False and apply and units["clamonacc"]:
         _stop(units["clamonacc"])
     return fixed, problems
+
+
+def _one_updater(kept: str, fixed: list[str]) -> None:
+    """Two system signature updaters on at once: keep ``kept``, turn the other off."""
+    _, extra = guard_upkeep.pick_updater(_has_unit, lambda u: _is(u, "is-enabled"))
+    for unit in extra:
+        if unit != kept and _sc("disable", "--now", unit)[0] == 0:
+            message = f"Two signature updaters were on; kept {kept}, turned off {unit}"
+            fixed.append(message)
+            record("guard.fixed", message, unit=unit)
+
+
+def _note_fixed(fixed: list[str], message: str) -> None:
+    fixed.append(message)
+    record("guard.fixed", message)
 
 
 def _stop(unit: str) -> None:
@@ -307,6 +322,15 @@ def run_guard(*, now: datetime | None = None) -> dict[str, Any]:
             problems.append(
                 f"{len(state['altered'])} oysterAV or ClamAV program files were changed"
             )
+        guard_upkeep.park_idle_clamd(
+            policy,
+            unit_names()["clamd"],
+            state,
+            previous,
+            enabled=lambda u: _is(u, "is-enabled"),
+            disable=lambda u: _sc("disable", "--now", u)[0] == 0,
+            note=lambda m: _note_fixed(fixed, m),
+        )
         state["fixed"] = fixed
         state["problems"] = problems
     else:

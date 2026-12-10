@@ -57,11 +57,25 @@ def _remove_legacy_units() -> list[str]:
     return removed
 
 
+def retire_user_scan() -> bool:
+    """The policy's system timer runs the scan: take the user units away, not just switch them
+    off (left behind, they were one ``enable`` from a second nightly scan). True when removed."""
+    base = _user_systemd_dir()
+    paths = [base / UNIT_TIMER, base / UNIT_SERVICE]
+    if not any(p.is_file() for p in paths):
+        return False
+    _run_user_systemctl(["disable", "--now", UNIT_TIMER])
+    for p in paths:
+        p.unlink(missing_ok=True)
+    _run_user_systemctl(["daemon-reload"])
+    return True
+
+
 def apply_schedule(*, smoke_test: bool = False) -> dict[str, object]:
     """Write oyst-scan units from ScheduleConfig and enable/disable per config."""
     locked = system_schedule()
     if locked is not None:  # the policy's system timer replaces the user one
-        _run_user_systemctl(["disable", "--now", UNIT_TIMER])
+        retire_user_scan()
         return locked
     try:
         sched = validate_schedule_config()
@@ -122,6 +136,7 @@ CPUSchedulingPolicy=idle
 MemoryHigh=1800M
 OOMScoreAdjust=300
 Environment=OYST_SCAN_BACKGROUND=1
+TimeoutStartSec=6h
 ExecStart={exec_cli} schedule run --json
 """,
         encoding="utf-8",
