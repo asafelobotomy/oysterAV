@@ -490,13 +490,41 @@ files, crontabs, system autostart, units, profile.d, cron.d, udev `RUN`, `ld.so.
 `authorized_keys`), the running programs, and the monthly rootkit check's result
 (`/var/lib/oysterav/rootkit.json`, written by `oysterav-rootkit.timer`). No password; a few hundred
 small files and one pass over `/proc`. `--scan` also hands the programs that matter (flagged items,
-start-up programs in places you can write to, deleted or memfd programs) to the scan engine.
+start-up programs in places you can write to, deleted or memfd programs) to the scan engine, and to
+the YARA rules when they are on.
+
+Since 0.18.0 it also reads:
+
+- **AUR packages** (`packages`): foreign packages (`pacman -Qmq`) against Arch's published lists
+  of the July 2025 and June 2026 AUR malware waves (`oyst_core/threat_data/aur_campaigns.json`,
+  refreshed by `scripts/refresh_aur_campaigns.py`). Built inside the attack window (from
+  `pacman.log`) is a warning, outside it a note. Also the June 2026 fake `~/.local/bin/sudo`, any
+  program named like a password prompt in a folder you can write to, and the npm packages that
+  carried the payload (bun's cache; npm's cache index with `--scan`). `--online` also asks the
+  AUR RPC who maintains each package now: a new maintainer is a warning, orphaned or gone a note.
+- **System files** (`integrity`): the last weekly sweep (`oysterav-integrity.timer`, root, idle,
+  mains power only; `/var/lib/oysterav/integrity.json`). `pacman -Qkk` compares every package
+  file's SHA-256 with the package's mtree; a changed program outside `/etc` is a warning. Also
+  SUID/SGID files no package owns, `hidden_*` eBPF maps, and unowned programs in `/usr/bin` (note).
+  Other system trees (chroots, container roots) are listed, not walked.
+- **Browser extensions** (`browser`): Firefox-family `extensions.json` and Chromium-family
+  `Preferences`. Side-loaded, unsigned or unpacked extensions are warnings; access to every
+  site is a note.
 
 | Piece | Behavior |
 |-------|----------|
-| JSON | `{"ok", "rows":[{"group","id","title","state","detail","action"}], "counts":{"warn","info"}, "startup_total", "process_total", "scanned", "switched_off":[{"id","name","source","kind","command"}]}`. Only rows that need a look; `state` is `warn` or `info`. |
+| JSON | `{"ok", "rows":[{"group","id","title","state","detail","action"}], "counts":{"warn","info"}, "startup_total", "process_total", "packages_total", "extensions_total", "scanned", "switched_off":[{"id","name","source","kind","command"}]}`. Only rows that need a look; `state` is `warn` or `info`. |
 | Fixes | `action` is `startup-off-<12 hex>` on your own warn items: `oyst-cli hardening set ACTION --dry-run|--confirm`. It moves the file aside (kept under `~/.local/share/oysterav/startup-off/`); `startup-on-<id>` puts it back. System items are never touched; they say how to remove them. |
 | uQ | System tab, "Threat check-up" card (`check` command; fixes through `harden-set`). |
+
+### Extra YARA rules (`oyst-cli yara on|off|update|status`)
+
+Off by default. `on` downloads YARA Forge's core set, keeps only rules about Linux threats (and the
+private rules they use), compiles them once with `yarac` into
+`~/.local/share/oysterav/yara/linux.yarc`, and sets `yara.enabled`. Quick and full scans then add
+the `yara` pack (two threads, files over 64 MB skipped, symlinks not followed); a match is a medium
+finding and is never quarantined automatically. `quarantine allow` silences a misfiring rule.
+"Update all" refreshes the rules while they are on; a failed download keeps the old rules.
 
 ---
 

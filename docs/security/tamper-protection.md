@@ -40,12 +40,16 @@ signatures are fresh; oysterAV's and ClamAV's program files are the ones the
 package manager installed (checked once a day). What it put right goes to
 `/var/lib/oysterav/tamper.jsonl`, which the desktop shows. It also keeps the monthly rootkit
 check (`oysterav-rootkit.timer`: rkhunter, chkrootkit and unhide quick on mains power, result in
-`/var/lib/oysterav/rootkit.json`) switched on.
+`/var/lib/oysterav/rootkit.json`) and the weekly integrity check (`oysterav-integrity.timer`:
+`pacman -Qkk` hashes, stray SUID programs, eBPF rootkit maps, on mains power; result in
+`/var/lib/oysterav/integrity.json`) switched on.
 
 The guard runs sandboxed at idle priority: read-only system apart from its own state, the
 policy and unit drop-ins in `/etc/systemd/system`; read-only homes; no network (it talks to
 systemd over the system bus). The rootkit unit is deliberately looser: it keeps the real
 `/tmp`, `/dev`, network sockets and kernel module tree in view, because the checkers inspect them.
+The integrity unit only reads: read-only system and homes (but the real `/tmp` and `/dev/shm`, which
+it walks), no network, and only the capabilities to read every file.
 
 **The policy** (`/etc/oysterav/policy.toml`, root-owned, world-readable). Turning
 protection on copies today's values of the protection settings into it. From

@@ -324,7 +324,7 @@ function prefProblem(row, text) {
 // ---- Threat check-up ----------------------------------------------------------------------------------------------
 
 var CHECK_STATES = { warn: "Look at this", info: "Note" };
-var CHECK_GROUPS = { virus: "Virus scan", startup: "Starts on its own", processes: "Running now", rootkit: "Rootkit check" };
+var CHECK_GROUPS = { virus: "Virus scan", startup: "Starts on its own", processes: "Running now", rootkit: "Rootkit check", packages: "AUR packages", integrity: "System files", browser: "Browser extensions" };
 var CHECK_ACTION = /^startup-off-[0-9a-f]{12}$/;
 var CHECK_ID = /^[0-9a-f]{12}$/;
 
@@ -347,7 +347,7 @@ function parseCheckup(result) {
     });
     var counts = isObject(out.counts) ? out.counts : {};
     var warn = Number(counts.warn) || 0;
-    var looked = plural(Number(out.startup_total) || 0, "start-up item", "start-up items") + " and " + plural(Number(out.process_total) || 0, "running program", "running programs") + " checked";
+    var looked = plural(Number(out.startup_total) || 0, "start-up item", "start-up items") + ", " + plural(Number(out.process_total) || 0, "running program", "running programs") + ", " + plural(Number(out.packages_total) || 0, "AUR package", "AUR packages") + " and " + plural(Number(out.extensions_total) || 0, "browser extension", "browser extensions") + " checked";
     var summary = warn > 0 ? looked + ": " + plural(warn, "needs", "need") + " a look." : looked + ": nothing looks like malware.";
     return { ok: true, problem: "", rows: rows, off: off, summary: summary, warn: warn };
 }

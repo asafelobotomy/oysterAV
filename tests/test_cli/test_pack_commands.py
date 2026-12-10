@@ -22,6 +22,7 @@ def test_all_packs_have_status_cli() -> None:
         "firewall": ["firewall", "status", "--json"],
         "fail2ban": ["fail2ban", "status", "--json"],
         "unhide": ["unhide", "status", "--json"],
+        "yara": ["yara", "status", "--json"],
     }
     for pack in get_registry().names():
         assert pack in status_commands, f"missing status CLI mapping for {pack}"

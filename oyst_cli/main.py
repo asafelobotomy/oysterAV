@@ -47,6 +47,7 @@ from oyst_cli.commands.terminal_cmd import terminal_group
 from oyst_cli.commands.updates_cmd import updates_group
 from oyst_cli.commands.version_cmd import version_cmd
 from oyst_cli.commands.virusevent_cmd import virusevent_group
+from oyst_cli.commands.yara_cmd import yara_group
 from oyst_core import __version__
 from oyst_core.logging_util import setup_logging
 from oyst_core.serve import SCHEMA_VERSION, RpcServer
@@ -114,6 +115,7 @@ def _register_commands() -> None:
     cli.add_command(status_group)
     cli.add_command(hardening_group)
     cli.add_command(check_group)
+    cli.add_command(yara_group)
     cli.add_command(history_group)
     cli.add_command(scan_cmd)
     cli.add_command(job_group)

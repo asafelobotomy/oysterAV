@@ -219,6 +219,9 @@ def collect_harden_steps(argv: Sequence[str]) -> list[dict[str, Any]]:
                     restart_clam_stack(clamd_unit, None, sockets=sockets)
             steps.append(helper_realtime.apply(argv, _run_cmd, _build_systemctl_argv))
 
+    if _has_bool(argv, "checks-on"):
+        steps.append(_enable_check_timers())
+
     if do_rkh:
         try:
             tests = [t for t in (rkh_raw or "").split(",") if t.strip()]
@@ -237,6 +240,19 @@ def collect_harden_steps(argv: Sequence[str]) -> list[dict[str, Any]]:
             )
 
     return steps
+
+
+def _enable_check_timers() -> dict[str, Any]:
+    """systemctl enable --now for the rootkit and integrity timers. Fixed names, not taken from
+    argv, so the generic ``systemctl`` allowlist (which could also disable them) stays as is."""
+    failed = []
+    for timer in ("oysterav-rootkit.timer", "oysterav-integrity.timer"):
+        rc, out = _run_cmd(["systemctl", "enable", "--now", timer])
+        if rc != 0:
+            failed.append(f"{timer}: {out.strip()[:120]}")
+    if failed:
+        return _step("harden-checks", ok=False, message="; ".join(failed), soft_fail=True)
+    return _step("harden-checks", ok=True, message="rootkit and integrity checks on")
 
 
 def run_setup_harden(argv: Sequence[str]) -> int:

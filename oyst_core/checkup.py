@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from oyst_core import checkup_scan, process_check, startup_fix, startup_items
+from oyst_core import checkup_rows, checkup_scan, process_check, startup_fix, startup_items
 from oyst_core.startup_rules import TEMP_DIRS
 
 ROOTKIT_STALE = timedelta(days=45)
@@ -121,7 +121,7 @@ def scan_targets(
     return sorted(set(targets))
 
 
-def run(*, scan: bool = False, home: Path | None = None) -> dict[str, Any]:
+def run(*, scan: bool = False, online: bool = False, home: Path | None = None) -> dict[str, Any]:
     home = home or Path.home()
     items = startup_items.snapshot(home)
     procs = process_check.snapshot(home=home)
@@ -134,6 +134,9 @@ def run(*, scan: bool = False, home: Path | None = None) -> dict[str, Any]:
         labels = {f"/proc/{p.pid}/exe": f"{p.program} (process {p.pid})" for p in procs}
         hits, problems = checkup_scan.scan(targets, labels)
     rows = startup_rows(items) + process_rows(procs) + rootkit_rows()
+    pkg_rows, packages = checkup_rows.package_rows(home, deep=scan, online=online)
+    ext_rows, extensions = checkup_rows.browser_rows(home)
+    rows += pkg_rows + checkup_rows.integrity_rows() + ext_rows
     for n, problem in enumerate(problems):
         rows.append(_row("virus", f"unscanned-{n}", "Couldn't be scanned", "info", problem))
     for path, threat in hits.items():
@@ -154,6 +157,8 @@ def run(*, scan: bool = False, home: Path | None = None) -> dict[str, Any]:
         "counts": counts,
         "startup_total": len(items),
         "process_total": len(procs),
+        "packages_total": packages,
+        "extensions_total": extensions,
         "scanned": scanned,
         "switched_off": startup_fix.disabled(),
     }

@@ -35,6 +35,22 @@ def _copy_proc(target: str, folder: Path, n: int) -> tuple[str | None, str]:
     return str(dest), ""
 
 
+def _yara(paths: list[str], problems: list[str]) -> list:
+    """Extra YARA findings when the opt-in rules are on (``oyst-cli yara on``)."""
+    from oyst_core import yara_rules
+    from oyst_core.config_io import load_config
+    from oyst_core.models import PartialScanError
+    from oyst_core.packs.yara import YaraPack
+
+    if not (load_config().yara.enabled and yara_rules.ready()):
+        return []
+    try:
+        return YaraPack().scan_list(paths)
+    except PartialScanError as exc:
+        problems.append(str(exc)[:300])
+        return list(exc.findings)
+
+
 def scan(targets: list[str], labels: dict[str, str] | None = None) -> tuple[dict, list[str]]:
     """({label: threat}, [problems]). ``labels`` names ``/proc`` targets for people."""
     if not targets:
@@ -67,6 +83,7 @@ def scan(targets: list[str], labels: dict[str, str] | None = None) -> tuple[dict
         except PartialScanError as exc:
             found = exc.findings
             problems.append(str(exc)[:300])
+        found += _yara(paths, problems)
         return {back.get(f.path, f.path): f.threat_name for f in found}, problems
     finally:
         shutil.rmtree(folder, ignore_errors=True)

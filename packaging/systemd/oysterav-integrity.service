@@ -1,0 +1,40 @@
+[Unit]
+Description=oysterAV weekly integrity check (package files, stray SUID programs, eBPF rootkit maps)
+Documentation=https://github.com/asafelobotomy/oysterAV/blob/main/docs/security/tamper-protection.md
+# Reads every package file once: only on mains power. A skipped run waits for the next firing.
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/oysterav/oyst-helper integrity-sweep
+Slice=background.slice
+CPUWeight=idle
+Nice=19
+IOSchedulingClass=idle
+MemoryHigh=512M
+TimeoutStartSec=2h
+# Read-only, but it must see the real host: /tmp, /dev/shm and every home folder are walked
+# for stray SUID programs, so no PrivateTmp, PrivateDevices or ProtectHome=yes.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+StateDirectory=oysterav
+StateDirectoryMode=0755
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@mount @swap @reboot @raw-io @module @clock @cpu-emulation @debug @obsolete
+UMask=0022

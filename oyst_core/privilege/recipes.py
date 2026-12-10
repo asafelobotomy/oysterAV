@@ -178,6 +178,7 @@ def build_harden_plan(
         "harden-disable-cache": "Re-scan files every time on ClamAV older than 1.5",
         "harden-realtime": "Turn on real-time protection for Downloads and new programs",
         "harden-rkhunter-defaults": "Turn off rkhunter's noisiest test",
+        "harden-checks": "Turn on the monthly rootkit and weekly integrity checks",
         "firewall-ensure": "Turn on the firewall",
         "harden": "Apply safe ClamAV, rkhunter and firewall settings",
     }

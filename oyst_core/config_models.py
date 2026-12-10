@@ -167,6 +167,11 @@ class ScheduleConfig(BaseModel):
     full_every_days: int = Field(default=7, ge=0, le=90)
 
 
+class YaraConfig(BaseModel):
+    # Opt-in Linux YARA rules (YARA Forge core, compiled once) added to quick and full scans.
+    enabled: bool = False
+
+
 class SetupConfig(BaseModel):
     completed: bool = False
     completed_at: str | None = None
@@ -247,6 +252,7 @@ class OysterConfig(BaseModel):
     runtime: RuntimeConfig = Field(default_factory=RuntimeConfig)
     firewall: FirewallConfig = Field(default_factory=FirewallConfig)
     ui: UiConfig = Field(default_factory=UiConfig)
+    yara: YaraConfig = Field(default_factory=YaraConfig)
 
     def vault_path(self) -> Path:
         # Lazy import via façade so monkeypatches on oyst_core.config.data_dir apply.

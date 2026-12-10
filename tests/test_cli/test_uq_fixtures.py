@@ -250,8 +250,8 @@ def test_hardening_fixture_matches_a_default_desktop(
 def test_check_fixture_matches_a_fake_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """check.json: `check run` on a home with a hidden autostart program and one item oysterAV
     switched off, an empty system, no processes and no rootkit run yet."""
-    from oyst_core import checkup, startup_fix, startup_items
-    from oyst_core.privileged import rootkit_sweep
+    from oyst_core import aur_check, checkup, startup_fix, startup_items
+    from oyst_core.privileged import integrity_sweep, rootkit_sweep
 
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))
@@ -271,6 +271,8 @@ def test_check_fixture_matches_a_fake_home(tmp_path: Path, monkeypatch: pytest.M
     )
     monkeypatch.setattr(checkup.process_check, "snapshot", lambda home=None: [])
     monkeypatch.setattr(rootkit_sweep, "read_result", lambda: None)
+    monkeypatch.setattr(integrity_sweep, "read_result", lambda: None)
+    monkeypatch.setattr(aur_check, "foreign_packages", lambda: None)
     old = next(i for i in real(home, root=tmp_path / "root") if i.name.startswith("Old helper"))
     assert startup_fix.disable(old.id)["ok"]
     result = CliRunner().invoke(cli, ["check", "run", "--json"])

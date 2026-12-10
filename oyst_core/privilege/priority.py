@@ -38,6 +38,7 @@ _HARDEN_ORDER: tuple[str, ...] = (
     "harden-disable-cache",
     "harden-realtime",
     "harden-rkhunter-defaults",
+    "harden-checks",
     "firewall-ensure",
 )
 

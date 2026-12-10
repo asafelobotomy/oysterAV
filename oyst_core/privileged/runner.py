@@ -42,6 +42,8 @@ ALLOWED_COMMANDS = frozenset(
         "fail2ban-client",
         "unhide",
         "unhide-linux",
+        "yara",
+        "yarac",
         "systemctl",
         "pgrep",
         "pkill",

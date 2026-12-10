@@ -68,6 +68,9 @@ REBUILDABLE_HOME_DIRS = (
     ".npm/_cacache",
     ".gradle/caches",
     ".m2/repository",
+    # GutCheck's shallow clones of the owner's repos (hooks off, re-fetched on demand); the
+    # clones people see are scanned by GutCheck itself right after cloning.
+    ".config/GutCheck/remote-cache",
 )
 
 

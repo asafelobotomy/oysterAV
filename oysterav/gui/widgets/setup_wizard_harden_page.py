@@ -50,6 +50,12 @@ HARDEN_STEPS: tuple[tuple[str, str, str, str], ...] = (
         "Quieter rootkit checks",
         "Turns off the rkhunter test that raises the most false alarms",
     ),
+    (
+        "harden_checks",
+        "harden-checks",
+        "Background threat checks",
+        "A monthly rootkit check and a weekly check of every system file, at idle on mains power",
+    ),
 )
 
 

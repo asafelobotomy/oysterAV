@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from typing import Any
 
 from oyst_core.audit import SecurityAudit
@@ -34,6 +35,7 @@ _STEP_ORDER = (
     "harden-restart-stack",
     "harden-realtime",
     "harden-rkhunter-defaults",
+    "harden-checks",
     "firewall-ensure",
 )
 
@@ -253,6 +255,18 @@ def _prepare_realtime(argv: list[str], local: list[dict[str, Any]]) -> None:
     argv.extend(args)
 
 
+CHECK_TIMERS = ("oysterav-rootkit.timer", "oysterav-integrity.timer")
+
+
+def _prepare_checks(argv: list[str], local: list[dict[str, Any]]) -> None:
+    """The background checks (monthly rootkit, weekly integrity) on by default."""
+    units = Path("/usr/lib/systemd/system")
+    if not all((units / t).is_file() for t in CHECK_TIMERS):
+        local.append(_step("harden-checks", ok=True, skipped=True, message="units not installed"))
+        return
+    argv.append("--checks-on")
+
+
 def prepare_harden_argv(
     *,
     with_firewall: bool = False,
@@ -286,6 +300,8 @@ def prepare_harden_argv(
         _prepare_realtime(argv, local)
     if _want("harden-rkhunter-defaults"):
         _prepare_rkhunter(argv, local)
+    if _want("harden-checks"):
+        _prepare_checks(argv, local)
     backend = (firewall_backend or "").strip().lower()
     want_fw = _want("firewall-ensure") or backend in {"ufw", "firewalld", "none"}
     if want_fw and (with_firewall or firewall_backend):

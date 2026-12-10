@@ -279,6 +279,8 @@ def set_config_value(key: str, value: str, *, dry_run: bool = False) -> str | No
         if value not in ("inherit", "auto", "clamd", "clamscan"):
             raise KeyError("schedule.backend must be inherit|auto|clamd|clamscan")
         cfg.schedule.backend = cast(ScheduleBackend, value)
+    elif key == "yara.enabled":
+        cfg.yara.enabled = _parse_bool(value)
     elif key == "ui.run_at_startup":
         cfg.ui.run_at_startup = _parse_bool(value)
     elif key == "ui.start_minimized":

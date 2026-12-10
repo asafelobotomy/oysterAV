@@ -3,11 +3,11 @@
   "rows": [
     {
       "group": "startup",
-      "id": "35cf09e0f5f5",
+      "id": "96d8e81220de",
       "title": "Updater (updater.desktop)",
       "state": "warn",
       "detail": "Its program sits in a hidden folder; added in the last 3 days. autostart: /home/user/.config/autostart/updater.desktop",
-      "action": "startup-off-35cf09e0f5f5"
+      "action": "startup-off-96d8e81220de"
     },
     {
       "group": "rootkit",
@@ -16,18 +16,28 @@
       "state": "info",
       "detail": "Hasn't run yet. It runs once a month on mains power (oysterav-rootkit.timer), or run one from Check for rootkits.",
       "action": ""
+    },
+    {
+      "group": "integrity",
+      "id": "integrity",
+      "title": "Weekly integrity check",
+      "state": "info",
+      "detail": "Hasn't run yet. It checks every package file once a week on mains power (oysterav-integrity.timer).",
+      "action": ""
     }
   ],
   "counts": {
     "warn": 1,
-    "info": 1
+    "info": 2
   },
   "startup_total": 1,
   "process_total": 0,
+  "packages_total": 0,
+  "extensions_total": 0,
   "scanned": 0,
   "switched_off": [
     {
-      "id": "50a6234cf2d4",
+      "id": "95c441a3e32c",
       "source": "/home/user/.config/autostart/old.desktop",
       "kind": "autostart",
       "name": "Old helper (old.desktop)",
