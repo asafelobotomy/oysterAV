@@ -25,29 +25,39 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 
-def _plain(kwargs: dict[str, Any]) -> dict[str, Any]:
+# Text properties set only after ``use_markup`` is off: GObject does not set construct
+# properties in the order given, so a title or subtitle passed to the constructor can
+# still be parsed as markup first ("Failed to set text ... from markup" for a ``<``).
+_TEXT_PROPS = ("title", "subtitle")
+
+
+def _plain(cls: Any, kwargs: dict[str, Any]) -> Any:
+    text = {k: kwargs.pop(k) for k in _TEXT_PROPS if k in kwargs}
     kwargs["use_markup"] = False
-    return kwargs
+    widget = cls(**kwargs)
+    for name, value in text.items():
+        widget.set_property(name, value)
+    return widget
 
 
 def action_row(**kwargs: Any) -> Adw.ActionRow:
-    return Adw.ActionRow(**_plain(kwargs))
+    return _plain(Adw.ActionRow, kwargs)
 
 
 def expander_row(**kwargs: Any) -> Adw.ExpanderRow:
-    return Adw.ExpanderRow(**_plain(kwargs))
+    return _plain(Adw.ExpanderRow, kwargs)
 
 
 def switch_row(**kwargs: Any) -> Adw.SwitchRow:
-    return Adw.SwitchRow(**_plain(kwargs))
+    return _plain(Adw.SwitchRow, kwargs)
 
 
 def combo_row(**kwargs: Any) -> Adw.ComboRow:
-    return Adw.ComboRow(**_plain(kwargs))
+    return _plain(Adw.ComboRow, kwargs)
 
 
 def entry_row(**kwargs: Any) -> Adw.EntryRow:
-    return Adw.EntryRow(**_plain(kwargs))
+    return _plain(Adw.EntryRow, kwargs)
 
 
 def wheel_scrolls_page(widget: Gtk.Widget, _dx: float, dy: float) -> bool:
@@ -71,7 +81,7 @@ def spin_row(**kwargs: Any) -> Adw.SpinRow:
     GTK gives the wheel to the number box, so scrolling a page with the pointer passing over the
     row changed the setting.
     """
-    row = Adw.SpinRow(**_plain(kwargs))
+    row = _plain(Adw.SpinRow, kwargs)
     wheel = Gtk.EventControllerScroll.new(Gtk.EventControllerScrollFlags.VERTICAL)
     wheel.set_propagation_phase(Gtk.PropagationPhase.CAPTURE)
     wheel.connect("scroll", lambda _c, dx, dy: wheel_scrolls_page(row, dx, dy))
@@ -80,11 +90,11 @@ def spin_row(**kwargs: Any) -> Adw.SpinRow:
 
 
 def preferences_row(**kwargs: Any) -> Adw.PreferencesRow:
-    return Adw.PreferencesRow(**_plain(kwargs))
+    return _plain(Adw.PreferencesRow, kwargs)
 
 
 def banner(**kwargs: Any) -> Adw.Banner:
-    return Adw.Banner(**_plain(kwargs))
+    return _plain(Adw.Banner, kwargs)
 
 
 def escape_markup(text: object) -> str:
