@@ -48,6 +48,7 @@ SettingsTab {
         SettingRow {
             settingId: "status"
             label: tab.summary !== null && tab.summary.ok ? tab.summary.title : "Status unavailable"
+            iconName: "security-high"
             highlight: tab.host ? tab.host.highlight : ""
             visible: tab.summary !== null
             Layout.fillWidth: true

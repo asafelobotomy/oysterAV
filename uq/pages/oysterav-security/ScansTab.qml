@@ -44,6 +44,7 @@ SettingsTab {
         SettingRow {
             settingId: "scan"
             label: "Scan with"
+            iconName: "system-search"
             highlight: tab.host ? tab.host.highlight : ""
             Layout.fillWidth: true
 
@@ -107,6 +108,7 @@ SettingsTab {
         SettingRow {
             settingId: "rootkit"
             label: "Look for hidden malware in the system"
+            iconName: "edit-find"
             highlight: tab.host ? tab.host.highlight : ""
             Layout.fillWidth: true
 

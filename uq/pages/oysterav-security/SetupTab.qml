@@ -48,6 +48,7 @@ SettingsTab {
         SettingRow {
             settingId: "setup"
             label: tab.needed ? "Security isn't set up yet" : "Security is set up"
+            iconName: "security-high"
             highlight: tab.host ? tab.host.highlight : ""
             visible: tab.host !== undefined && tab.host !== null && tab.host.summary !== null
             Layout.fillWidth: true

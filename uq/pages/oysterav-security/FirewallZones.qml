@@ -28,6 +28,7 @@ SettingsCard {
     SettingRow {
         settingId: "firewall-rules"
         label: "Zone"
+        iconName: "network-workgroup"
         highlight: card.owner.host ? card.owner.host.highlight : ""
         visible: card.owner.zone !== null
         Layout.fillWidth: true
@@ -75,6 +76,7 @@ SettingsCard {
     }
     SettingRow {
         label: "Open a port"
+        iconName: "network-connect"
         visible: card.owner.zone !== null
         enabled: card.owner.usable
         Layout.fillWidth: true
@@ -97,6 +99,7 @@ SettingsCard {
     }
     SettingRow {
         label: "Open a service"
+        iconName: "network-server"
         visible: card.owner.zone !== null
         enabled: card.owner.usable
         Layout.fillWidth: true

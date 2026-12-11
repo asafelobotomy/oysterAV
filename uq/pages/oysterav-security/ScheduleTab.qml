@@ -45,6 +45,7 @@ SettingsTab {
             objectName: "schedule-enabled"
             settingId: "schedule"
             label: "Scan on a schedule"
+            iconName: "chronometer"
             highlight: tab.host ? tab.host.highlight : ""
             value: tab.sched !== null && tab.sched.ok && tab.sched.enabled
             enabled: tab.usable
@@ -65,6 +66,7 @@ SettingsTab {
         }
         SettingRow {
             label: "How often"
+            iconName: "view-refresh"
             enabled: tab.usable
             Layout.fillWidth: true
 
@@ -85,6 +87,7 @@ SettingsTab {
         }
         SettingRow {
             label: "On"
+            iconName: "view-calendar"
             visible: tab.sched !== null && tab.sched.ok && tab.sched.frequency === "weekly"
             enabled: tab.usable
             Layout.fillWidth: true
@@ -99,6 +102,7 @@ SettingsTab {
         }
         SettingRow {
             label: "At (24-hour, HH:MM)"
+            iconName: "clock"
             visible: tab.sched !== null && tab.sched.ok && tab.sched.frequency !== "hourly"
             enabled: tab.usable
             Layout.fillWidth: true
@@ -128,6 +132,7 @@ SettingsTab {
         }
         SettingRow {
             label: "What to run"
+            iconName: "system-search"
             enabled: tab.usable
             Layout.fillWidth: true
 
@@ -141,6 +146,7 @@ SettingsTab {
         }
         SettingRow {
             label: "Quarantine what it finds"
+            iconName: "security-medium"
             enabled: tab.usable
             Layout.fillWidth: true
 
