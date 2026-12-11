@@ -6,6 +6,7 @@ import os
 import socket
 import threading
 from collections.abc import Iterator
+from contextlib import nullcontext
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -248,15 +249,16 @@ def test_command_talks_to_private_socket(engine_home: Path) -> None:
 
 # --- pack integration -------------------------------------------------------------
 
+_SESSION = "oyst_core.packs.clamav_scan.clamd_engine.session"
+
 
 def test_scan_paths_uses_engine_and_skips_excluded(fake_clamd: FakeClamd, tree: Path) -> None:
     pack = ClamAVPack()
     seen: list[tuple[int, int | None]] = []
     with (
         patch.object(pack, "ensure_ignore_sigs"),
-        patch("oyst_core.packs.clamav_scan.clamd_engine.ensure", return_value=str(fake_clamd.path)),
+        patch(_SESSION, side_effect=lambda *a, **k: nullcontext(str(fake_clamd.path))),
         patch("oyst_core.packs.clamav_scan.clamd_engine.after_scan") as after,
-        patch("oyst_core.packs.clamav_scan.clamd_engine.in_use", return_value=MagicMock()),
         patch(
             "oyst_core.packs.clamav_scan.clamscan_exclude_regexes",
             return_value=["/node_modules(/|$)"],
@@ -275,9 +277,8 @@ def test_engine_errors_make_scan_partial(fake_clamd: FakeClamd, tree: Path) -> N
     pack = ClamAVPack()
     with (
         patch.object(pack, "ensure_ignore_sigs"),
-        patch("oyst_core.packs.clamav_scan.clamd_engine.ensure", return_value=str(fake_clamd.path)),
+        patch(_SESSION, side_effect=lambda *a, **k: nullcontext(str(fake_clamd.path))),
         patch("oyst_core.packs.clamav_scan.clamd_engine.after_scan"),
-        patch("oyst_core.packs.clamav_scan.clamd_engine.in_use", return_value=MagicMock()),
         pytest.raises(PartialScanError, match="couldn't be scanned") as exc,
     ):
         pack.scan_paths([str(tree), str(tree / "gone")], backend="engine")
@@ -288,7 +289,7 @@ def test_engine_unavailable_falls_back_to_one_clamscan_run() -> None:
     pack = ClamAVPack()
     with (
         patch.object(pack, "ensure_ignore_sigs"),
-        patch("oyst_core.packs.clamav_scan.clamd_engine.ensure", return_value=None),
+        patch(_SESSION, side_effect=lambda *a, **k: nullcontext(None)),
         patch.object(pack, "scan", return_value=CommandResult(0, "", "")) as scan,
     ):
         assert pack.scan_paths(["/a", "/b", "/c"], backend="engine") == []

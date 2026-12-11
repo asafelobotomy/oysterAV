@@ -11,6 +11,7 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
+from oyst_core import side_check
 from oyst_core.config import load_config
 from oyst_core.models import Finding, FindingSeverity, PartialScanError, ScanProfile
 from oyst_core.packs import clamd_engine
@@ -182,34 +183,36 @@ class ClamavScanMixin:
         """Scan through oysterAV's warm multi-threaded clamd; None when it can't start."""
         self.ensure_ignore_sigs()
         regexes = clamscan_exclude_regexes()
-        sock = clamd_engine.ensure(self.scan_limit_flags(profile), regexes)
-        if sock is None:
-            return None
-        on_file: Callable[[], None] | None = None
-        if on_progress is not None:
-            total = count_walk(paths, regexes)
-            seen = [0]
-            on_progress(0, total)
-
-            def on_file() -> None:
-                seen[0] += 1
-                on_progress(seen[0], total)
-
+        limits = self.scan_limit_flags(profile)
         targets = [str(Path(p).expanduser().resolve()) for p in paths]
-        try:
-            with clamd_engine.in_use(background=os.environ.get("OYST_SCAN_BACKGROUND") == "1"):
-                res = scan_session(
-                    sock,
-                    targets,
-                    regexes,
-                    timeout=SCAN_TIMEOUT_SEC,
-                    should_cancel=should_cancel,
-                    on_file=on_file,
-                )
-        except OSError:
+        background = os.environ.get("OYST_SCAN_BACKGROUND") == "1"
+        total = count_walk(paths, regexes) if on_progress is not None else None
+        # A side check beside a scheduled scan can lose the engine when that scan's unit ends
+        # (a plain clamd dies with it): it asks once more, which starts a fresh engine.
+        tries = 2 if side_check.active() else 1
+        res: SessionResult | None = None
+        for _ in range(tries):
+            on_file = _file_counter(on_progress, total)
+            try:
+                with clamd_engine.session(limits, regexes, background=background) as sock:
+                    if sock is None:
+                        return None
+                    res = scan_session(
+                        sock,
+                        targets,
+                        regexes,
+                        timeout=SCAN_TIMEOUT_SEC,
+                        should_cancel=should_cancel,
+                        on_file=on_file,
+                    )
+            except OSError:
+                return None
+            finally:
+                clamd_engine.after_scan()
+            if not (res.stopped == "lost" and not res.found):
+                break
+        if res is None:
             return None
-        finally:
-            clamd_engine.after_scan()
         return self._engine_findings(res)
 
     def _engine_findings(self, res: SessionResult) -> list[Finding]:
@@ -237,3 +240,19 @@ class ClamavScanMixin:
         if problems:
             raise PartialScanError("clamav reported errors: " + "; ".join(problems), findings)
         return findings
+
+
+def _file_counter(
+    on_progress: Callable[[int, int | None], None] | None, total: int | None
+) -> Callable[[], None] | None:
+    """Per-file progress for the engine session (counts from 0 on every try)."""
+    if on_progress is None:
+        return None
+    seen = [0]
+    on_progress(0, total)
+
+    def on_file() -> None:
+        seen[0] += 1
+        on_progress(seen[0], total)
+
+    return on_file
