@@ -13,6 +13,7 @@ from pathlib import Path
 from oyst_core.privileged.helper_validate import resolve_trusted_argv
 from oyst_core.privileged.safe_write import write_text_nofollow
 from oyst_core.privileged.validators import validate_unit
+from oyst_core.unit_files import list_argv, listed
 
 FDPASS_DROPIN_NAME = "oysterav-fdpass.conf"
 # Only clamonacc units may receive the clamonacc ExecStart drop-in.
@@ -169,7 +170,7 @@ def build_fdpass_dropin_body(vendor_argv: list[str] | None) -> str:
 
 def _unit_file_listed(unit: str) -> bool:
     try:
-        cmd = resolve_trusted_argv(["systemctl", "list-unit-files", unit])
+        cmd = resolve_trusted_argv(list_argv(unit))
         proc = subprocess.run(
             cmd,
             check=False,
@@ -179,10 +180,7 @@ def _unit_file_listed(unit: str) -> bool:
         )
     except (OSError, ValueError):
         return False
-    if proc.returncode != 0:
-        return False
-    needle = unit if "@" not in unit else unit.split("@", 1)[0]
-    return needle in (proc.stdout or "")
+    return proc.returncode == 0 and listed(proc.stdout or "", unit)
 
 
 def validate_fdpass_unit(unit: str) -> str:

@@ -15,6 +15,7 @@ from oyst_core.privileged.helper_clamd import DENIED_INCLUDE_PREFIXES
 from oyst_core.privileged.runner import run_command
 from oyst_core.privileged.systemctl_route import run_systemctl_helper
 from oyst_core.runtime.manifest import is_full_mode
+from oyst_core.unit_files import list_argv, listed
 
 
 def _allowed_include_path(path: str) -> bool:
@@ -99,18 +100,12 @@ class ClamonaccPack(Pack):
 
     def _systemd_unit(self) -> str | None:
         """Return distro unit name when clamav-clamonacc is available."""
-        for unit in ("clamav-clamonacc.service", "clamav-clamonacc"):
-            try:
-                res = run_command(["systemctl", "list-unit-files", unit], timeout=15)
-            except (ValueError, OSError):
-                continue
-            if res.returncode != 0:
-                continue
-            for line in (res.stdout or "").splitlines():
-                first = line.split(None, 1)[0] if line.strip() else ""
-                if first in ("clamav-clamonacc.service", "clamav-clamonacc"):
-                    return "clamav-clamonacc"
-        return None
+        try:
+            res = run_command(list_argv("clamav-clamonacc"), timeout=15)
+        except (ValueError, OSError):
+            return None
+        ok = res.returncode == 0 and listed(res.stdout or "", "clamav-clamonacc")
+        return "clamav-clamonacc" if ok else None
 
     def is_running(self) -> bool:
         unit = self._systemd_unit()

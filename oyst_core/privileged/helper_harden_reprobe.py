@@ -10,6 +10,7 @@ from typing import Any
 
 from oyst_core.privileged.helper_clamd import _parse_flag
 from oyst_core.privileged.helper_validate import resolve_trusted_argv
+from oyst_core.unit_files import list_argv, listed
 
 # Only names validate_unit() allowlists: Debian/Arch ship clamav-daemon,
 # Fedora/RHEL ship clamd@.service (instance clamd@scan). A bare "clamd" would
@@ -33,7 +34,7 @@ def _secure_env() -> dict[str, str]:
 
 def _unit_listed(unit: str) -> bool:
     try:
-        cmd = resolve_trusted_argv(["systemctl", "list-unit-files", unit])
+        cmd = resolve_trusted_argv(list_argv(unit))
         proc = subprocess.run(
             cmd,
             check=False,
@@ -43,14 +44,7 @@ def _unit_listed(unit: str) -> bool:
         )
     except (OSError, ValueError):
         return False
-    if proc.returncode != 0:
-        return False
-    needle = unit if "@" not in unit else unit.split("@", 1)[0]
-    for line in (proc.stdout or "").splitlines():
-        first = line.split(None, 1)[0] if line.strip() else ""
-        if first in (unit, f"{unit}.service") or (needle and needle in first):
-            return True
-    return False
+    return proc.returncode == 0 and listed(proc.stdout or "", unit)
 
 
 def probe_clamd_unit() -> str | None:

@@ -54,6 +54,11 @@ def realtime_args() -> tuple[list[str], str]:
         args.append(f"--rt-conf={conf}")
     if isinstance(user, str) and user.strip():
         args.append(f"--rt-user={user.strip()}")
+    from oyst_core.packs.clamonacc import ClamonaccPack
+
+    unit = ClamonaccPack()._systemd_unit()
+    if unit:
+        args.append(f"--rt-unit={unit}")
     return args, ""
 
 
