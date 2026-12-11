@@ -52,6 +52,7 @@ SettingsTab {
 
                     host: tab.host
                     def: modelData
+                    iconName: card.iconName
                     settingId: card.index === 0 && index === 0 ? "preferences" : ""
                     Layout.fillWidth: true
                 }

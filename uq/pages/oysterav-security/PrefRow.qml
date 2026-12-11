@@ -13,6 +13,8 @@ ColumnLayout {
     property var host
     /// {key, label, help, kind, choices, min, value} from Reports.parseConfig.
     property var def
+    /// The row's icon (its card's, as the settings come without one).
+    property string iconName: ""
     property string settingId: ""
     readonly property string shown: Reports.prefText(row.def)
     readonly property string noteKey: "pref:" + row.def.key
@@ -36,6 +38,7 @@ ColumnLayout {
     SettingRow {
         settingId: row.settingId
         label: row.def.label
+        iconName: row.iconName
         highlight: row.host ? row.host.highlight : ""
         enabled: !!row.host && !row.host.busy
         Layout.fillWidth: true

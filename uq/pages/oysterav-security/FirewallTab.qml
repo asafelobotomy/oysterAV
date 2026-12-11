@@ -116,6 +116,7 @@ SettingsTab {
         SettingRow {
             settingId: "firewall"
             label: "Firewall"
+            iconName: "security-high"
             highlight: tab.host ? tab.host.highlight : ""
             visible: tab.ready
             enabled: tab.ready && tab.fw.backend !== "none" && !tab.fw.conflict && !tab.host.busy
@@ -147,6 +148,7 @@ SettingsTab {
         }
         SettingRow {
             label: "Firewall program"
+            iconName: "applications-system"
             visible: tab.ready && (tab.fw.bothInstalled || tab.fw.conflict)
             enabled: tab.ready && !tab.host.busy
             Layout.fillWidth: true

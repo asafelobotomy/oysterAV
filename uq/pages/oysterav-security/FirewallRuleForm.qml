@@ -23,6 +23,7 @@ ColumnLayout {
     }
     SettingRow {
         label: "Do"
+        iconName: "dialog-ok"
         Layout.fillWidth: true
 
         UqComboBox {
@@ -34,6 +35,7 @@ ColumnLayout {
     }
     SettingRow {
         label: "Port"
+        iconName: "network-connect"
         Layout.fillWidth: true
 
         QQC2.TextField {
@@ -54,6 +56,7 @@ ColumnLayout {
     }
     SettingRow {
         label: "From"
+        iconName: "network-server"
         Layout.fillWidth: true
 
         QQC2.TextField {

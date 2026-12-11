@@ -58,6 +58,7 @@ SettingsCard {
         settingId: "updates"
         visible: card.report !== null && card.report.ok
         label: "Status"
+        iconName: "system-software-update"
         highlight: card.host ? card.host.highlight : ""
         Layout.fillWidth: true
 
