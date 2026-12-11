@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.21.0 - 2026-12-11
+
+### Documentation
+
+- *(changelog)* V0.20.5; pin release checksums
+
+
+### Other
+
+- 0.21.0 — app file checks run beside long scans (#130)
+
 ## 0.20.5 - 2026-12-11
 
 ### Other
