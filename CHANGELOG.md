@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.20.3 - 2026-12-11
+
+### Documentation
+
+- *(changelog)* V0.20.2; pin release checksums
+
+
+### Other
+
+- Setup turns real-time protection on with Arch's ClamAV (#126)
+
 ## 0.20.2 - 2026-12-10
 
 ### Documentation
