@@ -14,6 +14,7 @@ from oyst_core.packs.clamonacc import ClamonaccPack
 from oyst_core.privileged.helper import run_privileged_helper
 from oyst_core.privileged.helper_clamd import DENIED_INCLUDE_PREFIXES, FDPASS_DROPIN_NAME
 from oyst_core.privileged.runner import run_command
+from oyst_core.unit_files import list_argv, listed
 from oyst_core.virusevent import (
     install_wrapper,
     recommended_virus_event_command,
@@ -95,13 +96,10 @@ def ensure_fdpass(*, confirm: bool = False) -> dict[str, object]:
 def _clamd_unit() -> str | None:
     for unit in ("clamav-daemon", "clamd@scan"):
         try:
-            listed = run_command(["systemctl", "list-unit-files", unit], timeout=15)
+            res = run_command(list_argv(unit), timeout=15)
         except (ValueError, OSError):
             continue
-        if listed.returncode != 0:
-            continue
-        needle = unit if "@" not in unit else unit.split("@", 1)[0]
-        if needle in (listed.stdout or ""):
+        if res.returncode == 0 and listed(res.stdout or "", unit):
             return unit
     return None
 

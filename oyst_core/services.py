@@ -8,6 +8,7 @@ from oyst_core.audit import SecurityAudit
 from oyst_core.config import set_config_value
 from oyst_core.privileged.runner import run_command
 from oyst_core.privileged.systemctl_route import run_systemctl_helper
+from oyst_core.unit_files import list_argv, listed
 
 ServiceName = Literal[
     "clamd",
@@ -66,25 +67,16 @@ def _freshclam_timer_unit() -> str:
 
 def _unit_file_exists(unit: str) -> bool:
     try:
-        res = run_command(["systemctl", "list-unit-files", unit], timeout=15)
-        if res.returncode != 0:
-            return False
-        # Match the unit as a whole token (avoid clamav-freshclam matching once.timer lines)
-        for line in (res.stdout or "").splitlines():
-            first = line.split(None, 1)[0] if line.strip() else ""
-            if first == unit:
-                return True
+        res = run_command(list_argv(unit), timeout=15)
+        # Whole first column only (clamav-freshclam must not match the once.timer row)
+        return res.returncode == 0 and listed(res.stdout or "", unit)
     except (ValueError, OSError):
         return False
     return False
 
 
 def _clamonacc_systemd_unit() -> str | None:
-    for unit in ("clamav-clamonacc", "clamav-clamonacc.service"):
-        probe = unit if unit.endswith(".service") else f"{unit}.service"
-        if _unit_file_exists(probe) or _unit_file_exists(unit):
-            return "clamav-clamonacc"
-    return None
+    return "clamav-clamonacc" if _unit_file_exists("clamav-clamonacc") else None
 
 
 def _systemctl_set(unit: str, *, on: bool, boot: bool) -> tuple[bool, str]:

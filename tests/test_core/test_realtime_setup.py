@@ -45,6 +45,10 @@ def test_realtime_args_flags() -> None:
     with (
         patch("oyst_core.packs.clamd_onaccess.probe_onaccess_prevention", return_value=probe),
         patch.object(realtime_defaults, "watch_paths", return_value=["/home/me/Downloads"]),
+        patch(
+            "oyst_core.packs.clamonacc.ClamonaccPack._systemd_unit",
+            return_value="clamav-clamonacc",
+        ),
     ):
         args, skip = realtime_defaults.realtime_args()
     assert skip == ""
@@ -52,6 +56,7 @@ def test_realtime_args_flags() -> None:
         "--rt-include=/home/me/Downloads",
         "--rt-conf=/etc/clamav/clamd.conf",
         "--rt-user=clamav",
+        "--rt-unit=clamav-clamonacc",
     ]
 
 
