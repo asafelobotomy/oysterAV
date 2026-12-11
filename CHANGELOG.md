@@ -2,6 +2,25 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.20.5 - 2026-12-11
+
+### Other
+
+- 0.20.5 — Settings page looks like uQ's own (#129)
+
+## 0.20.4 - 2026-12-11
+
+### Documentation
+
+- *(changelog)* V0.20.3; pin release checksums
+
+
+### Other
+
+- Settings page: an icon on every row (#127)
+
+- 0.20.4 — Settings page looks like uQ's own (#128)
+
 ## 0.20.3 - 2026-12-11
 
 ### Documentation
