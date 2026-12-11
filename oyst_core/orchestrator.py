@@ -8,6 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from oyst_core import side_check
 from oyst_core.config import load_config
 from oyst_core.events import EventLog
 from oyst_core.finding_status import MALWARE_PACKS, scan_is_clean
@@ -96,16 +97,27 @@ class JobOrchestrator(OrchestratorHelpersMixin):
         job_id: str | None = None,
     ) -> tuple[ScanResult, ExitCode]:
         job_id = job_id or str(uuid.uuid4())
+        side = False
         if not self.events.acquire_job_lock(job_id):
-            result = ScanResult(
-                job_id=job_id,
-                profile=profile,
-                paths=[],
-                started_at=datetime.now(),
+            # A long job is running. A plain virus look at named paths (an app checking what
+            # it saved) runs beside it instead of waiting; anything else waits its turn.
+            side_paths, side_audit = self._split_path_and_audit_packs(profile, packs)
+            side = side_check.eligible(
+                paths=paths, quarantine=quarantine, path_packs=side_paths, audit_packs=side_audit
             )
-            result.pack_errors.append(PackError(pack="orchestrator", error="job already running"))
-            return result, ExitCode.JOB_BUSY
+            if not side:
+                result = ScanResult(
+                    job_id=job_id,
+                    profile=profile,
+                    paths=[],
+                    started_at=datetime.now(),
+                )
+                busy = PackError(pack="orchestrator", error="job already running")
+                result.pack_errors.append(busy)
+                return result, ExitCode.JOB_BUSY
 
+        cancelled = side_check.never if side else self.events.cancel_requested
+        token = side_check.mark(side)
         try:
             pack_names, audit_names = self._split_path_and_audit_packs(profile, packs)
             # Privileged integrity/audit first (one concert), then local malware packs.
@@ -139,7 +151,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
             done = 0
 
             if privileged:
-                if self.events.cancel_requested():
+                if cancelled():
                     return self._cancel_result(result, job_id, on_progress)
                 # Skip packs that are not installed.
                 installed_priv: list[str] = []
@@ -182,7 +194,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                     )
 
             for idx, name in enumerate(local_path):
-                if self.events.cancel_requested():
+                if cancelled():
                     return self._cancel_result(result, job_id, on_progress)
                 pack = self.registry.get(name)
                 if pack is None:
@@ -222,7 +234,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                 )
                 scan_kwargs: dict[str, Any] = {"backend": backend, "profile": profile.value}
                 if getattr(pack, "supports_cancel", False):
-                    scan_kwargs["should_cancel"] = self.events.cancel_requested
+                    scan_kwargs["should_cancel"] = cancelled
                 if getattr(pack, "supports_progress", False):
                     scan_kwargs["on_progress"] = self._pack_progress(
                         job_id, name, pct, ((done + idx + 1) / total) * 100, on_progress
@@ -232,7 +244,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                     result.findings.extend(findings)
                 except PartialScanError as exc:
                     result.findings.extend(exc.findings)
-                    if self.events.cancel_requested():
+                    if cancelled():
                         return self._cancel_result(result, job_id, on_progress)
                     result.pack_errors.append(PackError(pack=name, error=str(exc)))
                 except Exception as exc:  # noqa: BLE001 — pack boundary
@@ -281,7 +293,9 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                     code = ExitCode.ERROR
             return result, code
         finally:
-            self.events.release_job_lock(job_id)
+            side_check.unmark(token)
+            if not side:
+                self.events.release_job_lock(job_id)
 
     def _cancel_result(
         self,

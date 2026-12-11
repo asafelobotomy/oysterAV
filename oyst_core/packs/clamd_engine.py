@@ -22,6 +22,7 @@ import time
 from collections.abc import Iterator
 from pathlib import Path
 
+from oyst_core import side_check
 from oyst_core.config import load_config
 from oyst_core.config_io import data_dir
 from oyst_core.packs import engine_unit
@@ -32,6 +33,8 @@ from oyst_core.runtime.resolver import resolve_tool
 
 HOST_DB_DIR = Path("/var/lib/clamav")
 START_TIMEOUT_S = 300
+# A main scan that needs other settings waits this long for side checks to finish.
+SHARE_WAIT_S = 600
 # Unix socket paths are capped at 108 bytes; a deep $HOME falls back to clamscan.
 _SUN_PATH_MAX = 107
 
@@ -174,32 +177,102 @@ def stop() -> bool:
     return True
 
 
-def ensure(limits: list[str], exclude_regexes: list[str]) -> str | None:
-    """Socket path of a warm engine matching this scan's settings, else None."""
+def _restart(conf: str, want: str) -> bool:
+    """Stop whatever runs and start an engine on ``conf`` (caller holds start + busy locks)."""
+    stop()
+    conf_path = engine_dir() / "clamd.conf"
+    conf_path.write_text(conf, encoding="utf-8")
+    conf_path.chmod(0o600)
+    binary = clamd_binary()
+    if binary is None:
+        return False
+    if engine_unit.start(binary, conf_path, engine_dir()):
+        if not engine_unit.wait_ready(running, START_TIMEOUT_S):
+            engine_unit.stop_unit()
+            return False
+    elif not _start_plain(binary, conf_path):
+        return False
+    (engine_dir() / "fingerprint").write_text(want + "\n", encoding="utf-8")
+    return True
+
+
+def _try_exclusive(fd: int) -> bool:
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    return True
+
+
+def _running_conf() -> str:
+    try:
+        return (engine_dir() / "clamd.conf").read_text(encoding="utf-8")
+    except OSError:
+        return ""
+
+
+def _ready_for(conf: str, want: str, busy_fd: int) -> bool:
+    """Make the engine fit ``conf`` without ever restarting it under another scan."""
+    stamp = engine_dir() / "fingerprint"
+    have = stamp.read_text(encoding="utf-8").strip() if stamp.is_file() else ""
+    if have == want and running():
+        return True
+    if _try_exclusive(busy_fd):  # nobody is scanning: restart on exactly these settings
+        return _restart(conf, want)
+    # Another scan is using the engine. Newer signatures or a deeper look than asked are fine.
+    if running() and side_check.covers(_running_conf(), conf):
+        return True
+    if side_check.active():
+        return False  # this one check goes the slow way (clamscan); the long scan runs on
+    # A main scan: whatever holds the engine now is a short side check. Wait, then restart.
+    deadline = time.monotonic() + SHARE_WAIT_S
+    while time.monotonic() < deadline:
+        time.sleep(0.5)
+        if _try_exclusive(busy_fd):
+            return _restart(conf, want)
+    return False
+
+
+@contextlib.contextmanager
+def session(
+    limits: list[str], exclude_regexes: list[str], *, background: bool = False
+) -> Iterator[str | None]:
+    """Socket of a warm engine for one scan (None when it can't start), kept busy until the
+    block ends so no other scan restarts it and the idle reaper leaves it alone.
+    ``background`` (scheduled scans): the engine only gets CPU nobody else wants."""
     if not available():
-        return None
+        yield None
+        return
     conf = build_conf(limits, exclude_regexes)
     want = fingerprint(conf)
-    stamp = engine_dir() / "fingerprint"
-    with _flock("start.lock"):
-        have = stamp.read_text(encoding="utf-8").strip() if stamp.is_file() else ""
-        if have == want and running():
-            return str(socket_path())
-        stop()
-        conf_path = engine_dir() / "clamd.conf"
-        conf_path.write_text(conf, encoding="utf-8")
-        conf_path.chmod(0o600)
-        binary = clamd_binary()
-        if binary is None:
-            return None
-        if engine_unit.start(binary, conf_path, engine_dir()):
-            if not engine_unit.wait_ready(running, START_TIMEOUT_S):
-                engine_unit.stop_unit()
-                return None
-        elif not _start_plain(binary, conf_path):
-            return None
-        stamp.write_text(want + "\n", encoding="utf-8")
-    return str(socket_path())
+    busy_fd = os.open(engine_dir() / "busy.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        with _flock("start.lock"):
+            ready = _ready_for(conf, want, busy_fd)
+            if ready:
+                fcntl.flock(busy_fd, fcntl.LOCK_SH)  # also turns our exclusive hold into shared
+        if not ready:
+            yield None
+            return
+        touch()
+        # A side check never changes the weight: the scan it runs beside owns it.
+        toggle = background and not side_check.active()
+        if toggle:
+            engine_unit.set_background(True)
+        try:
+            yield str(socket_path())
+        finally:
+            if toggle:
+                engine_unit.set_background(False)
+            touch()
+    finally:
+        os.close(busy_fd)
+
+
+def ensure(limits: list[str], exclude_regexes: list[str]) -> str | None:
+    """Socket path of a warm engine matching these settings, else None (not held busy)."""
+    with session(limits, exclude_regexes) as sock:
+        return sock
 
 
 @contextlib.contextmanager

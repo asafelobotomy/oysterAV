@@ -476,7 +476,7 @@ contract they rely on; it needs no running GUI and no extra flag.
 | Exit 0 | Clean (`clean: true`, no `pack_errors`) |
 | Exit 1 | Threats found: `findings` names the file (`path`) and `threat_name` |
 | Exit 2 | Error: no `result`, or `pack_errors` set; the first stderr line is the reason to show |
-| Exit 3 | Job busy: another oysterAV job is running. Callers **wait and ask again** (they use 5 s, about 60 times) rather than fail |
+| Exit 3 | Job busy: another oysterAV job is running and this one can't run beside it. Callers **wait and ask again** (they use 5 s, about 60 times) rather than fail. Since 0.21.0 a plain check of named paths (no `--quarantine`, only the ClamAV/YARA packs, which is what these callers send) runs **beside** a long job instead, so they rarely see it |
 | Exit 5 | Required pack (ClamAV) missing |
 | Clean vs unknown | Only an exit-0 `clean: true` answer is "clean". Anything else is "threat" or "could not check", never silently treated as clean |
 | Quarantine | **Never automatic from these callers.** They do not pass `--quarantine`; they show the verdict and leave the file where it is. What to do with it is chosen in oysterAV (Quarantine tab, `oyst-cli quarantine add`) |
@@ -485,6 +485,15 @@ contract they rely on; it needs no running GUI and no extra flag.
 Each of those apps keeps its own setting (off, warn or block; or on and off) for what to do
 with a verdict, and says plainly when oysterAV is not installed. A change to the lines or
 exit codes above breaks them, so treat it as a contract change.
+
+**Side checks (0.21.0, `oyst_core/side_check.py`).** While a long job (a scheduled scan) holds the
+job lock, such a check shares the long job's warm scan engine. It never restarts the engine (it
+reuses it when the engine looks at least as deep as the check asks, else checks its paths with
+clamscan once), never changes the engine's CPU weight (beside a scheduled scan it gets idle CPU
+too), never touches the job lock or its progress, and the long job's Cancel does not stop it. If
+the long job's unit ends and takes a plain clamd with it mid-check, the check asks once more.
+A long scan that needs other engine settings waits for running side checks (up to 10 min) before
+it restarts the engine.
 
 ## Threat check-up (`oyst-cli check run`)
 
