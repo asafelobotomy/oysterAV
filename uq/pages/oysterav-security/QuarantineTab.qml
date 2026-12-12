@@ -35,7 +35,7 @@ SettingsTab {
     SettingsCard {
         title: "Quarantined files"
         iconName: "security-medium"
-        help: "Infected files the scanners moved out of the way. Restore puts one back where it was found; delete removes it for good. Both ask for an administrator's password when the files are in the system vault."
+        help: "Infected files the scanners moved out of the way. Restore puts one back where it was found; delete removes it for good. Both ask for an administrator's password when the files are in the system vault. The vault check makes sure every entry still has its file and no file is left without one."
         wide: true
         Layout.fillWidth: true
         actions: [
@@ -74,6 +74,7 @@ SettingsTab {
                 SettingRow {
                     settingId: row.index === 0 ? "quarantine" : ""
                     label: row.modelData.name + " · " + row.modelData.threat
+                    iconName: "security-medium"
                     highlight: tab.host.highlight
                     Layout.fillWidth: true
 
@@ -105,25 +106,30 @@ SettingsTab {
                 }
             }
         }
-    }
 
-    SettingsCard {
-        title: "The vault"
-        iconName: "folder-locked"
-        help: "Checks that every entry still has its file, and that no file is left without an entry."
-        Layout.fillWidth: true
+        // The vault check sits under the list it is about.
+        RowLayout {
+            spacing: 8
+            Layout.topMargin: 8
+            Layout.fillWidth: true
 
+            UqLabel {
+                text: "Vault check"
+                font.bold: true
+            }
+            UqLabel {
+                objectName: "vault-line"
+                visible: tab.vault !== null && tab.vault.ok
+                text: tab.vault !== null ? tab.vault.text : ""
+                opacity: 0.7
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+        }
         Loading {
             loading: tab.vault === null
             problem: tab.vault !== null && !tab.vault.ok ? tab.vault.problem : ""
             what: "the vault"
-            Layout.fillWidth: true
-        }
-        UqLabel {
-            objectName: "vault-line"
-            visible: tab.vault !== null && tab.vault.ok
-            text: tab.vault !== null ? tab.vault.text : ""
-            wrapMode: Text.Wrap
             Layout.fillWidth: true
         }
         RowLayout {

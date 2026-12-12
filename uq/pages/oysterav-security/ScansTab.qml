@@ -70,6 +70,13 @@ SettingsTab {
                 icon.name: "document-open-folder"
                 onClicked: folderDialog.open()
             }
+            QQC2.Button {
+                objectName: "scan-button"
+                text: "Scan"
+                icon.name: "system-search"
+                enabled: !!tab.host && !tab.host.busy && tab.folder !== "" && Logic.argsProblem("scan-folder", [tab.profile, tab.folder]) === ""
+                onClicked: tab.host.scanFolder(tab.profile, tab.folder)
+            }
         }
         UqLabel {
             objectName: "folder-plan"
@@ -78,13 +85,6 @@ SettingsTab {
             opacity: 0.7
             wrapMode: Text.Wrap
             Layout.fillWidth: true
-        }
-        QQC2.Button {
-            objectName: "scan-button"
-            text: "Scan"
-            icon.name: "system-search"
-            enabled: !!tab.host && !tab.host.busy && tab.folder !== "" && Logic.argsProblem("scan-folder", [tab.profile, tab.folder]) === ""
-            onClicked: tab.host.scanFolder(tab.profile, tab.folder)
         }
         UqLabel {
             text: "Settings stops a scan after 10 minutes. Scan very large folders from oysterAV itself."
@@ -164,6 +164,7 @@ SettingsTab {
 
                 settingId: row.index === 0 ? "history" : ""
                 label: row.modelData.title + " · " + row.modelData.when
+                iconName: row.modelData.threat ? "security-low" : (row.modelData.problem ? "dialog-warning" : "security-high")
                 highlight: tab.host ? tab.host.highlight : ""
                 Layout.fillWidth: true
 

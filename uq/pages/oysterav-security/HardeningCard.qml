@@ -13,6 +13,10 @@ SettingsCard {
 
     property var host
     property var report: null
+    /// Checks that pass are folded away until asked for, so what needs attention isn't lost among 40 rows.
+    property bool showAll: false
+    readonly property var shown: card.report !== null && card.report.ok ? card.report.rows.filter(r => card.showAll || r.state !== "ok") : []
+    readonly property int passing: card.report !== null && card.report.ok ? card.report.rows.length - card.report.rows.filter(r => r.state !== "ok").length : 0
 
     function load() {
         if (!card.host || !card.host.ctx)
@@ -81,7 +85,7 @@ SettingsCard {
         font.bold: true
     }
     Repeater {
-        model: card.report !== null && card.report.ok ? card.report.rows : []
+        model: card.shown
 
         ColumnLayout {
             id: row
@@ -95,6 +99,7 @@ SettingsCard {
             SettingRow {
                 settingId: row.index === 0 ? "hardening" : ""
                 label: row.modelData.title
+                iconName: row.modelData.state === "ok" ? "security-high" : (row.modelData.state === "warn" ? "security-low" : "security-medium")
                 highlight: card.host ? card.host.highlight : ""
                 Layout.fillWidth: true
 
@@ -117,5 +122,12 @@ SettingsCard {
                 Layout.fillWidth: true
             }
         }
+    }
+    QQC2.Button {
+        objectName: "hardening-show-all"
+        visible: card.passing > 0
+        text: card.showAll ? "Hide the checks that pass" : "Show the " + card.passing + " checks that pass"
+        icon.name: card.showAll ? "go-up" : "go-down"
+        onClicked: card.showAll = !card.showAll
     }
 }

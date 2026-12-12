@@ -34,7 +34,7 @@ SettingsCard {
     }
 
     title: "Apps going online"
-    iconName: "network-transmit-receive"
+    iconName: "network-connect"
     help: "OpenSnitch decides, app by app, which programs may connect out. The firewall above guards what comes in."
     wide: true
     Layout.fillWidth: true
@@ -97,7 +97,7 @@ SettingsCard {
         enabled: card.usable
         Layout.fillWidth: true
 
-        QQC2.ComboBox {
+        UqComboBox {
             objectName: "apps-mode"
             model: ["Let them go online", "Block them"]
             currentIndex: card.ready && card.apps.mode === "block" ? 1 : 0

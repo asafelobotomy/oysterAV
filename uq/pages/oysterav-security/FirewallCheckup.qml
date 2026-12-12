@@ -27,7 +27,7 @@ SettingsCard {
         card.host.write("fw:checkup", "harden-set", [action], () => card.owner.after(), result => Fw.fwOutcome(result, action));
     }
 
-    title: "Check-up"
+    title: "Firewall check-up"
     iconName: "security-medium"
     help: "Whether the firewall is set up the safe way for a desktop, whether lookups and browsers keep your addresses private, and, while a VPN is on, whether anything goes around it."
     visible: card.fw !== null && card.checks.length > 0
@@ -61,6 +61,7 @@ SettingsCard {
             SettingRow {
                 settingId: row.index === 0 ? "firewall-checkup" : ""
                 label: row.modelData.title
+                iconName: row.modelData.state === "ok" ? "security-high" : (row.modelData.state === "warn" ? "security-low" : "security-medium")
                 highlight: card.host ? card.host.highlight : ""
                 Layout.fillWidth: true
 
@@ -87,7 +88,7 @@ SettingsCard {
                 visible: row.modelData.button
                 spacing: 8
 
-                QQC2.ComboBox {
+                UqComboBox {
                     id: provider
 
                     objectName: "fw-dns-provider"

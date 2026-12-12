@@ -28,15 +28,25 @@ PageHarness {
             verify(root.named("switch-quarantine.auto") !== null);
             verify(root.named("choice-scan.backend") !== null);
             verify(root.named("field-scan.max_files") !== null);
-            verify(root.named("field-clamonacc.paths") !== null);
+            verify(root.named("field-scan.exclude_dirs") !== null);
+            verify(root.named("field-clamonacc.paths") === null, "on-access settings are on the Protection tab");
+            verify(root.named("switch-clamonacc.enabled") === null, "the Protection tab's switch is the only one");
+            verify(root.named("switch-maldet_monitor.enabled") === null);
             verify(root.shown("Default scan") !== null);
             verify(root.shown("Quarantine") !== null, "cards are by topic");
+        }
+
+        function test_on_access_settings_sit_beside_their_switch() {
+            root.tab("Protection");
+            tryVerify(() => root.named("field-clamonacc.paths") !== null);
+            compare(root.named("field-clamonacc.paths").text, "~/Downloads, ~/Desktop");
+            verify(root.named("switch-clamonacc.prevention") !== null);
+            compare(root.shown("Scans while logged out"), null, "that one is on the Schedule tab");
         }
 
         function test_the_values_are_those_in_the_file() {
             openPrefs();
             compare(root.named("field-scan.max_files").text, "10000");
-            compare(root.named("field-clamonacc.paths").text, "~/Downloads, ~/Desktop");
             compare(root.named("choice-scan.backend").currentIndex, 0);
             compare(root.named("switch-quarantine.auto").checked, false);
         }
@@ -75,7 +85,8 @@ PageHarness {
         }
 
         function test_a_list_is_sent_comma_separated() {
-            openPrefs();
+            root.tab("Protection");
+            tryVerify(() => root.named("field-clamonacc.paths") !== null);
             root.type(root.named("field-clamonacc.paths"), " ~/Downloads , /srv/share ,");
             tryVerify(() => root.runs("config-set").length === 1);
             compare(root.runs("config-set")[0][2], ["clamonacc.paths", "~/Downloads,/srv/share"]);
@@ -108,17 +119,20 @@ PageHarness {
         }
 
         function test_system_shows_the_hardening_checks_with_fixes() {
-            root.tab("System");
+            root.tab("Hardening");
             tryVerify(() => root.named("hardening-summary") !== null && root.named("hardening-summary").visible);
             compare(root.named("hardening-summary").text, "29 of 40 checks pass, 3 need attention.");
             verify(root.shown("App confinement (AppArmor or SELinux)") !== null);
             verify(root.shown("Kernel pointers hidden") !== null);
             verify(root.showing("Fix: kernel.kptr_restrict = 1") !== null);
+            compare(root.shown("Kernel log restricted"), null, "checks that pass are folded away");
+            root.press(root.named("hardening-show-all"));
+            tryVerify(() => root.shown("Kernel log restricted") !== null);
             compare(root.runs("hardening").length, 1);
         }
 
         function test_harden_writes_the_sysctl_file_and_reads_again() {
-            root.tab("System");
+            root.tab("Hardening");
             tryVerify(() => root.named("harden-apply") !== null && root.named("harden-apply").visible);
             verify(root.named("harden-revert") === null || !root.named("harden-revert").visible, "nothing to undo yet");
             root.press(root.named("harden-apply"));
@@ -129,7 +143,7 @@ PageHarness {
         }
 
         function test_system_shows_waiting_updates_and_known_issues() {
-            root.tab("System");
+            root.tab("Hardening");
             tryVerify(() => root.named("updates-summary") !== null && root.named("updates-summary").visible);
             verify(root.named("updates-summary").text.indexOf("The last full update was 12 days ago.") > 0);
             verify(root.shown("clamav") !== null);
@@ -140,13 +154,13 @@ PageHarness {
 
         function test_a_failed_update_check_says_so() {
             root.fakeCtx.commands.updates = { code: 2, error: "exit code 2", output: null };
-            root.tab("System");
+            root.tab("Hardening");
             tryVerify(() => root.showing("the update check") !== null);
         }
 
         function test_a_failed_hardening_read_says_so() {
             root.fakeCtx.commands.hardening = { code: 2, error: "exit code 2", output: null };
-            root.tab("System");
+            root.tab("Hardening");
             tryVerify(() => root.showing("the hardening checks") !== null);
         }
 

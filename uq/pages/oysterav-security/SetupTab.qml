@@ -13,6 +13,8 @@ SettingsTab {
     readonly property var setup: tab.host ? tab.host.setup : null
     readonly property bool needed: !!tab.host && tab.host.setupNeeded
     readonly property bool usable: !!tab.host && !tab.host.busy
+    /// Set up, but something setup installs has gone missing since (a scanner, the helper).
+    readonly property bool unfinished: !tab.needed && tab.setup !== null && tab.setup.ok && tab.setup.lines.length > 0
 
     function autoload() {
         if (tab.visible && tab.host && tab.host.setup === null)
@@ -28,7 +30,7 @@ SettingsTab {
     }
 
     title: "Setup"
-    iconName: tab.needed ? "dialog-warning" : "dialog-ok-apply"
+    iconName: tab.needed || tab.unfinished ? "dialog-warning" : "dialog-ok-apply"
     onVisibleChanged: tab.autoload()
     Component.onCompleted: tab.autoload()
 
@@ -47,7 +49,7 @@ SettingsTab {
         }
         SettingRow {
             settingId: "setup"
-            label: tab.needed ? "Security isn't set up yet" : "Security is set up"
+            label: tab.needed ? "Security isn't set up yet" : (tab.unfinished ? "Set up, with things to finish" : "Security is set up")
             iconName: "security-high"
             highlight: tab.host ? tab.host.highlight : ""
             visible: tab.host !== undefined && tab.host !== null && tab.host.summary !== null
@@ -58,7 +60,7 @@ SettingsTab {
                 width: 14
                 height: 14
                 radius: 7
-                color: tab.needed ? tab.host.errorColor() : tab.host.successColor()
+                color: tab.needed ? tab.host.errorColor() : (tab.unfinished ? tab.host.warningColor() : tab.host.successColor())
             }
         }
         UqLabel {
@@ -69,7 +71,8 @@ SettingsTab {
             Layout.fillWidth: true
         }
         Repeater {
-            model: tab.setup !== null && tab.setup.ok ? tab.setup.lines : []
+            // Once setup has run, "hasn't been run" from an older record only contradicts the row above.
+            model: tab.setup !== null && tab.setup.ok ? tab.setup.lines.filter(l => tab.needed || l.indexOf("First-time setup") !== 0) : []
 
             UqLabel {
                 required property var modelData

@@ -3,6 +3,7 @@
 import QtQuick
 import QtQuick.Layouts
 import org.uq.settings
+import "logic.js" as Logic
 import "reports.js" as Reports
 
 SettingsTab {
@@ -29,8 +30,9 @@ SettingsTab {
             Layout.fillWidth: true
         }
     }
+    // On-access scanning's settings are on the Protection tab, beside its switch.
     Repeater {
-        model: tab.prefs !== null && tab.prefs.ok ? tab.prefs.groups : []
+        model: tab.prefs !== null && tab.prefs.ok ? tab.prefs.groups.map(g => ({ title: g.title, rows: g.rows.filter(r => Logic.PREFS_ELSEWHERE.indexOf(r.key) < 0) })).filter(g => g.rows.length > 0) : []
 
         SettingsCard {
             id: card
@@ -40,7 +42,6 @@ SettingsTab {
 
             title: card.modelData.title
             iconName: Reports.groupIcon(card.modelData.title)
-            wide: true
             Layout.fillWidth: true
 
             Repeater {
@@ -63,7 +64,6 @@ SettingsTab {
         title: "Where these are kept"
         iconName: "document-properties"
         visible: tab.prefs !== null && tab.prefs.ok
-        wide: true
         Layout.fillWidth: true
 
         UqLabel {

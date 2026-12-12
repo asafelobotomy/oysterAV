@@ -13,21 +13,26 @@ var APP_ID = "io.github.asafelobotomy.OysterAV.desktop";
 var PROFILES = ["quick", "full"];
 var PROFILE_LABELS = { quick: "Quick (ClamAV)", full: "Full (ClamAV and maldet)", integrity: "Rootkit check", suite: "Everything" };
 var FREQUENCIES = ["hourly", "daily", "weekly"];
+var FREQUENCY_LABELS = { hourly: "Every hour", daily: "Every day", weekly: "Every week" };
 var WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 var WEEKDAY_LABELS = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
 var SCHEDULE_PROFILES = ["quick", "full", "integrity", "suite"];
 var QUARANTINE_MODES = ["auto", "on", "off"];
+// Preferences shown on the Protection tab, beside on-access scanning, instead of under Preferences.
+// clamonacc.enabled and maldet_monitor.enabled are the Protection switches themselves, so they show nowhere else.
+var ON_ACCESS_KEYS = ["clamonacc.prevention", "clamonacc.paths", "clamonacc.exclude_paths"];
+var PREFS_ELSEWHERE = ["clamonacc.enabled", "clamonacc.prevention", "clamonacc.paths", "clamonacc.exclude_paths", "maldet_monitor.enabled"];
 var QUARANTINE_LABELS = { auto: "As in preferences", on: "Always", off: "Never" };
 
 // What each service is for, in the order the Protection tab lists them.
 var SERVICES = [
-    { name: "protection", label: "Tamper protection", help: "Keeps the scanners on, locks the protection settings and guards the quarantine. Turning it off asks for an administrator's password and is recorded." },
-    { name: "clamd", label: "Background virus scanner", help: "Keeps the virus definitions loaded, so scans start at once." },
-    { name: "clamonacc", label: "On-access scanning", help: "Scans a file when it is opened, in the folders set under Preferences." },
-    { name: "freshclam-timer", label: "Signature updates", help: "Fetches new virus signatures in the background." },
-    { name: "maldet-monitor", label: "Linux Malware Detect monitor", help: "Watches for new files with maldet." },
-    { name: "fail2ban", label: "Fail2ban", help: "Blocks addresses that keep failing to log in." },
-    { name: "schedule-linger", label: "Scans while logged out", help: "Lets scheduled scans run when you aren't signed in." }
+    { name: "protection", icon: "security-high", label: "Tamper protection", help: "Keeps the scanners on, locks the protection settings and guards the quarantine. Turning it off asks for an administrator's password and is recorded." },
+    { name: "clamd", icon: "system-search", label: "Background virus scanner", help: "Keeps the virus definitions loaded, so scans start at once." },
+    { name: "clamonacc", icon: "document-open", label: "On-access scanning", help: "Scans a file when it is opened, in the folders set below." },
+    { name: "freshclam-timer", icon: "system-software-update", label: "Signature updates", help: "Fetches new virus signatures in the background." },
+    { name: "maldet-monitor", icon: "document-new", label: "Linux Malware Detect monitor", help: "Watches for new files with maldet." },
+    { name: "fail2ban", icon: "dialog-password", label: "Fail2ban", help: "Blocks addresses that keep failing to log in." },
+    { name: "schedule-linger", icon: "system-log-out", label: "Scans while logged out", help: "Lets scheduled scans run when you aren't signed in." }
 ];
 
 // The patterns of page.toml, so a bad value is refused here with a sentence instead of by uQ with a
@@ -187,10 +192,13 @@ function bytesText(n) {
 // ---- Status --------------------------------------------------------------------------------------
 
 /// `status summary --json`: {ok, problem, state: ok|warning|threat, title, reasons, scanning, lastScan, sigText, sigStale, quarantined, open}.
+// The summary's own checks (`checks` in `status summary --deep`), by id, as the Overview names them.
+var CHECK_LABELS = { firewall: "Firewall", protection: "Tamper protection", boot_guard: "Boot files" };
+
 function parseSummary(result) {
     var env = envelope(result);
     if (!env.ok || !isObject(env.output))
-        return { ok: false, problem: env.ok ? "oysterAV printed no status." : env.error, state: "", title: "Status unavailable", reasons: [], scanning: false, lastScan: "never", sigText: "", sigStale: false, quarantined: 0, open: 0, setupDone: true };
+        return { ok: false, problem: env.ok ? "oysterAV printed no status." : env.error, state: "", title: "Status unavailable", reasons: [], scanning: false, lastScan: "never", sigText: "", sigStale: false, quarantined: 0, open: 0, checks: [], setupDone: true };
     var d = env.output;
     var state = d.state === "ok" || d.state === "threat" ? d.state : "warning";
     var reasons = Array.isArray(d.reasons) ? d.reasons.slice(0, 20).map(clip) : [];
@@ -206,6 +214,9 @@ function parseSummary(result) {
         sigStale: d.signatures_stale === true,
         quarantined: Number(d.quarantine_count) || 0,
         open: Number(d.open_findings) || 0,
+        checks: Array.isArray(d.checks) ? d.checks.slice(0, 10).filter(isObject).map(function (c) {
+            return { id: clip(c.id || ""), label: CHECK_LABELS[c.id] || clip(c.id || ""), state: c.state === "ok" ? "ok" : "warn", detail: clip(c.detail || "") };
+        }) : [],
         // Only an explicit false gates the page: an older oyst-cli that doesn't say is taken as set up.
         setupDone: d.setup_completed !== false
     };
