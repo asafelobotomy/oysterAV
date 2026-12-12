@@ -39,6 +39,7 @@ def test_maldet_scan_argv() -> None:
             "oyst_core.packs.maldet.run_command",
             return_value=CommandResult(0, "ok", ""),
         ) as run,
+        patch("oyst_core.packs.maldet.maldet_exclude_regex", return_value=""),
     ):
         ok, _ = pack.scan("/tmp/scanme")
     assert ok is True

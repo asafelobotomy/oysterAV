@@ -7,6 +7,7 @@ import textwrap
 from pathlib import Path
 
 from oyst_core.config import data_dir, load_config
+from oyst_core.mail_sigs import fangfrisch_disabled_lines, remove_mail_only_files
 from oyst_core.models import PackStatus, PackTier
 from oyst_core.packs.base import Pack
 from oyst_core.privileged.runner import run_command
@@ -138,6 +139,9 @@ class FangfrischPack(Pack):
             section = f"[{name}]\nenabled = yes"
             if name in _HTTPS_PREFIXES:
                 section += f"\nprefix = {_HTTPS_PREFIXES[name]}"
+            if name == "sanesecurity":
+                # Mail-filter rules flag harmless files on disk (oyst_core.mail_sigs).
+                section += "\n" + "\n".join(fangfrisch_disabled_lines())
             sections.append(section)
         return "\n\n".join(sections) + "\n"
 
@@ -172,6 +176,7 @@ class FangfrischPack(Pack):
                 return False, f"initdb required before refresh: {msg}"
         else:
             self.ensure_config()
+        remove_mail_only_files(self._local_directory())
         res = run_command(
             [path, "--conf", str(self._conf_path()), "refresh"],
             timeout=1800,

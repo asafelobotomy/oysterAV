@@ -329,14 +329,15 @@ class QuarantineVault(VaultUpkeep):
         SecurityAudit().log("quarantine.restore", str(entry_id), success=True, data=audit_data)
         return restored
 
-    def delete(self, entry_id: int, *, reason: str = "") -> None:
-        """Delete for good. Dropping the row drops the key: what is left is ciphertext."""
+    def delete(self, entry_id: int, *, reason: str = "", wipe: bool = False) -> None:
+        """Delete for good. Dropping the row drops the key: what is left is ciphertext.
+        ``wipe`` (or quarantine.secure_wipe) also overwrites that ciphertext first."""
         entry = self.get(entry_id)
         if not entry:
             raise KeyError(entry_id)
         vault = self._contained_vault_path(entry.vault_path)
         if vault.exists():
-            if load_config().quarantine.secure_wipe:
+            if wipe or load_config().quarantine.secure_wipe:
                 secure_wipe(vault)
             vault.unlink(missing_ok=True)
         with self._connect() as conn:

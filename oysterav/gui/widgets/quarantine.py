@@ -56,12 +56,16 @@ class QuarantinePage:
         self.delete_btn = make_button("Delete", destructive=True)
         self.delete_btn.set_sensitive(False)
         self.delete_btn.connect("clicked", self._on_delete)
+        self.purge_btn = make_button("Delete all…", destructive=True)
+        self.purge_btn.set_sensitive(False)
+        self.purge_btn.connect("clicked", self._on_delete_all)
         self.verify_btn = make_button("Check stored files")
         self.verify_btn.connect("clicked", self._on_verify)
         toolbar.append(self.refresh_btn)
         toolbar.append(self.add_btn)
         toolbar.append(self.restore_btn)
         toolbar.append(self.delete_btn)
+        toolbar.append(self.purge_btn)
         toolbar.append(self.verify_btn)
         toolbar.append(Gtk.Box(hexpand=True))
         root.append(toolbar)
@@ -138,6 +142,7 @@ class QuarantinePage:
         self._selected_id = None
         self.restore_btn.set_sensitive(False)
         self.delete_btn.set_sensitive(False)
+        self.purge_btn.set_sensitive(bool(entries))
 
         if not entries:
             self.empty_page.set_visible(True)
@@ -333,6 +338,35 @@ class QuarantinePage:
             f"Delete {path} for good? It cannot be brought back.",
             "Delete",
             do_delete,
+        )
+
+    def _on_delete_all(self, *_args: object) -> None:
+        count = len(self._entries)
+        if not count:
+            return
+
+        def done(result: dict[str, Any]) -> bool:
+            failed = result.get("failed") or []
+            deleted = len(result.get("deleted") or [])
+            if failed:
+                self.refresh()
+                return self._after_action(
+                    f"Deleted {deleted}; {len(failed)} could not be deleted", error=True
+                )
+            return self._after_action(f"Deleted all {deleted} quarantined files")
+
+        def do_delete_all() -> None:
+            run_in_thread(
+                self.client.quarantine_delete_all,
+                done,
+                lambda msg: self._after_action(f"Delete all failed: {msg}", error=True),
+            )
+
+        self._confirm(
+            "Delete every quarantined file?",
+            f"All {count} files are overwritten and deleted for good. They cannot be brought back.",
+            "Delete all",
+            do_delete_all,
         )
 
     def _on_verify(self, *_args: object) -> None:

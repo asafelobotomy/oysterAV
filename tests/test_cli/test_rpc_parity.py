@@ -37,6 +37,7 @@ RPC_TO_CLI: dict[str, list[str]] = {
     "quarantine.list": ["quarantine", "list", "--json"],
     "quarantine.restore": ["quarantine", "restore", "--help"],
     "quarantine.delete": ["quarantine", "delete", "--help"],
+    "quarantine.delete_all": ["quarantine", "delete", "--help"],
     "quarantine.verify": ["quarantine", "verify", "--json"],
     "quarantine.add": ["quarantine", "add", "--help"],
     "desktop.status": ["desktop", "status", "--json"],

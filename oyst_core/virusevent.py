@@ -14,6 +14,7 @@ from pathlib import Path
 from oyst_core.audit import SecurityAudit
 from oyst_core.config import data_dir, load_config
 from oyst_core.events import EventLog
+from oyst_core.mail_sigs import is_mail_only
 from oyst_core.packs.clamd_onaccess import discover_clamd_conf_paths
 from oyst_core.quarantine import QuarantineVault
 from oyst_core.quarantine_allow import is_allowed
@@ -225,6 +226,11 @@ def handle_virusevent(
             "quarantine.allowed.skip", filename, success=True, data={"threat": virus}
         )
         return {"ok": True, "allowed": True, "path": filename, "threat": virus}
+    if is_mail_only(virus):  # a mail-filter rule (host DB): not a threat to a file on disk
+        SecurityAudit().log(
+            "quarantine.mail_rule.skip", filename, success=True, data={"threat": virus}
+        )
+        return {"ok": True, "mail_rule": True, "path": filename, "threat": virus}
     events = EventLog()
     events.log(
         "virusevent",

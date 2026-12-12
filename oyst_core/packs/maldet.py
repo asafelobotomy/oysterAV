@@ -22,6 +22,7 @@ from oyst_core.packs.maldet_parse import (
 from oyst_core.privileged.helper import run_privileged_helper
 from oyst_core.privileged.runner import run_command, which
 from oyst_core.runtime.manifest import is_full_mode, runtime_maldet_prefix
+from oyst_core.scan_excludes import maldet_exclude_regex
 
 MALDET_PATHS = ["/usr/local/sbin/maldet", "/usr/sbin/maldet", "/usr/bin/maldet"]
 MALDET_CONF = Path("/usr/local/maldetect/conf.maldet")
@@ -122,7 +123,11 @@ class MaldetPack(Pack):
         binary = self._binary()
         if not binary:
             return False, "maldet not installed"
-        res = run_command([binary, "-a", str(Path(path).expanduser())], timeout=7200)
+        argv = [binary]
+        exclude = maldet_exclude_regex()
+        if exclude:  # the folders ClamAV skips (caches, vault, its own signatures)
+            argv += ["-x", exclude]
+        res = run_command([*argv, "-a", str(Path(path).expanduser())], timeout=7200)
         return res.returncode == 0, res.stdout + res.stderr
 
     def parse_findings(self, output: str) -> list[Finding]:

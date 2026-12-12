@@ -95,6 +95,7 @@ Item {
             "quarantine-add": ok({ id: 2, sha256: "x" }),
             "quarantine-restore": ok({ ok: true, entry_id: 1, dest: "/home/user/Downloads/bad.exe" }),
             "quarantine-delete": ok({ ok: true, entry_id: 1 }),
+            "quarantine-purge": ok({ ok: true, entry_id: "all", deleted: 2, failed: [], strays: 0 }),
             "quarantine-reconcile": ok({ ok: true, orphans: [], deleted: [] }),
             "schedule-enable": ok({ ok: true }),
             "schedule-disable": ok({ ok: true }),
@@ -120,7 +121,7 @@ Item {
     FakeContext {
         id: fake
         commands: root.answers()
-        confirmed: ["quarantine-add", "quarantine-restore", "quarantine-delete", "quarantine-reconcile", "service-set", "rootkit-check", "schedule-disable", "schedule-run", "setup-run", "setup-run-basic", "fw-turn", "fw-use", "fw-policy", "fw-rule-add", "fw-rule-remove", "fw-rule-change", "fw-zone-port", "fw-zone-service", "harden-set", "fw-apps"]
+        confirmed: ["quarantine-add", "quarantine-restore", "quarantine-delete", "quarantine-purge", "quarantine-reconcile", "service-set", "rootkit-check", "schedule-disable", "schedule-run", "setup-run", "setup-run-basic", "fw-turn", "fw-use", "fw-policy", "fw-rule-add", "fw-rule-remove", "fw-rule-change", "fw-zone-port", "fw-zone-service", "harden-set", "fw-apps"]
         events: ({
             "scan-folder": root.threatEvents(),
             "rootkit-check": root.cleanEvents()

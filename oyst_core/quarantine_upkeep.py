@@ -6,6 +6,7 @@ import contextlib
 import os
 import re
 import sqlite3
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -54,8 +55,39 @@ class VaultUpkeep:
     def list_entries(self) -> list[QuarantineEntry]:  # pragma: no cover
         raise NotImplementedError
 
-    def delete(self, entry_id: int, *, reason: str = "") -> None:  # pragma: no cover
+    def delete(  # pragma: no cover
+        self, entry_id: int, *, reason: str = "", wipe: bool = False
+    ) -> None:
         raise NotImplementedError
+
+    def delete_all(self, ids: list[int] | None = None) -> dict[str, Any]:
+        """Purge: every entry (or ``ids``) overwritten, unlinked and its key dropped, then the
+        stray files with no entry. Returns what went and what could not."""
+        targets = ids if ids is not None else [e.id for e in self.list_entries()]
+        deleted: list[int] = []
+        failed: list[int] = []
+        for entry_id in targets:
+            try:
+                self.delete(entry_id, reason="purge all", wipe=True)
+                deleted.append(entry_id)
+            except (KeyError, OSError, ValueError):
+                failed.append(entry_id)
+        strays: list[str] = []
+        for stray in self.list_orphans():
+            with contextlib.suppress(OSError, ValueError):
+                path = self._contained_vault_path(Path(stray))
+                # A file younger than a minute may be an add that has no row yet.
+                if path.is_file() and time.time() - path.stat().st_mtime > 60:
+                    secure_wipe(path)
+                    path.unlink()
+                    strays.append(str(path))
+        SecurityAudit().log(
+            "quarantine.purge_all",
+            str(len(deleted)),
+            success=not failed,
+            data={"failed": failed, "strays": len(strays)},
+        )
+        return {"ok": not failed, "deleted": deleted, "failed": failed, "strays": len(strays)}
 
     def _key(self, entry_id: int) -> bytes | None:
         with self._connect() as conn:

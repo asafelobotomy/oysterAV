@@ -35,7 +35,7 @@ SettingsTab {
     SettingsCard {
         title: "Quarantined files"
         iconName: "security-medium"
-        help: "Infected files the scanners moved out of the way. Restore puts one back where it was found; delete removes it for good. Both ask for an administrator's password when the files are in the system vault. The vault check makes sure every entry still has its file and no file is left without one."
+        help: "Infected files the scanners moved out of the way. Restore puts one back where it was found; delete removes it for good, and Delete all empties the quarantine in one go (each file is overwritten first). Both ask for an administrator's password when the files are in the system vault. The vault check makes sure every entry still has its file and no file is left without one."
         wide: true
         Layout.fillWidth: true
         actions: [
@@ -43,6 +43,14 @@ SettingsTab {
                 text: "Refresh"
                 icon.name: "view-refresh"
                 onClicked: tab.after()
+            },
+            QQC2.Button {
+                objectName: "purge"
+                text: "Delete all…"
+                icon.name: "edit-delete"
+                visible: tab.list !== null && tab.list.ok && tab.list.rows.length > 1
+                enabled: !tab.host.busy
+                onClicked: tab.host.write("purge", "quarantine-purge", ["all"], tab.after, "Deleted every quarantined file.")
             }
         ]
 
@@ -50,6 +58,11 @@ SettingsTab {
             loading: tab.list === null
             problem: tab.list !== null && !tab.list.ok ? tab.list.problem : ""
             what: "the quarantine"
+            Layout.fillWidth: true
+        }
+        Outcome {
+            host: tab.host
+            noteKey: "purge"
             Layout.fillWidth: true
         }
         UqLabel {

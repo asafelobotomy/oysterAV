@@ -59,6 +59,7 @@ REBUILDABLE_HOME_DIRS = (
     ".cache/pip-audit",
     ".cache/uv",
     ".cache/go-build",
+    ".cache/sccache",
     ".cache/yarn",
     ".cache/pnpm",
     ".cache/mesa_shader_cache",
@@ -121,6 +122,25 @@ def clamscan_exclude_regexes() -> list[str]:
         if p and Path(p).is_absolute()
     ]
     return out + rebuildable_exclude_regexes()
+
+
+def maldet_exclude_regex() -> str:
+    """One whole-path ERE for ``maldet -x`` (LMD runs ``find -regextype posix-egrep -not
+    -regex``): the same folders ClamAV skips, configured, default and rebuildable."""
+
+    def esc(text: str) -> str:
+        return "".join(f"\\{ch}" if ch in _ERE_SPECIAL else ch for ch in text)
+
+    roots = [str(Path(p).expanduser()) for p in merged_clamav_exclude_dirs()]
+    if load_config().scan.skip_rebuildable:
+        home = str(Path.home())
+        roots.extend(f"{home}/{rel}" for rel in REBUILDABLE_HOME_DIRS)
+    parts = [f"{esc(r.rstrip('/'))}(/.*)?" for r in roots if r and Path(r).is_absolute()]
+    names = rebuildable_dir_names()
+    if names:
+        parts.append(f".*/({'|'.join(esc(n) for n in names)})(/.*)?")
+        parts.append(".*" + RUST_TARGET_REGEX.replace("(/|$)", "(/.*)?"))
+    return "|".join(f"({p})" for p in parts)
 
 
 def maldet_ignore_paths_value() -> str:

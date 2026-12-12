@@ -39,6 +39,7 @@ var SERVICES = [
 // code. tests/uq/logic.test.mjs checks they are the same.
 var FOLDER = "^/[^\\x00-\\x1f\\x7f]*$";
 var ENTRY = "^[1-9][0-9]{0,8}$";
+var ENTRY_OR_ALL = "^([1-9][0-9]{0,8}|all)$"; // delete: one entry, or "all" (Delete all)
 var THREAT = "^[A-Za-z0-9][A-Za-z0-9._:/+() -]{0,199}$";
 var SERVICE = "^(clamd|clamonacc|freshclam-timer|fail2ban|maldet-monitor|schedule-linger|protection)$";
 // The firewall's values (oyst-cli firewall ...). A port is one number or a range "1714:1764"; a source is
@@ -62,9 +63,10 @@ var PATTERNS = {
     "quarantine-add": [THREAT, FOLDER],
     "preview-quarantine-add": [THREAT, FOLDER],
     "quarantine-restore": [ENTRY],
-    "quarantine-delete": [ENTRY],
+    "quarantine-delete": [ENTRY_OR_ALL],
+    "quarantine-purge": [ENTRY_OR_ALL],
     "preview-restore": [ENTRY],
-    "preview-delete": [ENTRY],
+    "preview-delete": [ENTRY_OR_ALL],
     "harden-set": ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|adguard|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|netid-(on|off)|announce-(off|on)|browser-(dns|privacy)-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"],
     "preview-harden": ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|adguard|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|netid-(on|off)|announce-(off|on)|browser-(dns|privacy)-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"],
     "service-set": [SERVICE, "^(on|off)$"],

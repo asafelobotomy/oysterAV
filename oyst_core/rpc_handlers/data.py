@@ -52,6 +52,14 @@ def handle_quarantine_delete(params: dict[str, Any], _ctx: RpcContext) -> Any:
     return True
 
 
+def handle_quarantine_delete_all(params: dict[str, Any], _ctx: RpcContext) -> Any:
+    """Empty the quarantine for good (one administrator prompt for the system vault)."""
+    vault = open_vault(QuarantineVault)
+    if opt_bool(params, "dry_run"):
+        return {"ok": True, "dry_run": True, "count": len(vault.list_entries())}
+    return vault.delete_all()
+
+
 def handle_quarantine_verify(_params: dict[str, Any], _ctx: RpcContext) -> Any:
     vault = open_vault(QuarantineVault)
     bad = vault.verify()

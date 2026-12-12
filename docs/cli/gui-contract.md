@@ -130,6 +130,7 @@ Scan pack result dialog reuses the same finding presentation and actions.
 | **Refresh** | `quarantine.list` | `oyst-cli quarantine list --json` |
 | **Restore** | `quarantine.restore` | `oyst-cli quarantine restore <id> --confirm [--json]` |
 | **Delete** | `quarantine.delete` | `oyst-cli quarantine delete <id> --confirm [--json]` |
+| **Delete all…** | `quarantine.delete_all` | `oyst-cli quarantine delete all --confirm [--json]` (every file overwritten, then deleted; one administrator prompt for the system vault) |
 | **Verify vault** | `quarantine.verify` | `oyst-cli quarantine verify --json` |
 | **Add file** (file chooser) | `quarantine.add` | `oyst-cli quarantine add <path>` |
 
@@ -350,6 +351,7 @@ RPC methods invoked from GTK widgets (via `OystClient`) have CLI commands. Dashb
 | `quarantine.list` | `oyst-cli quarantine list --json` |
 | `quarantine.restore` | `oyst-cli quarantine restore <id> --confirm` |
 | `quarantine.delete` | `oyst-cli quarantine delete <id> --confirm` |
+| `quarantine.delete_all` | `oyst-cli quarantine delete all --confirm` |
 | `quarantine.verify` | `oyst-cli quarantine verify --json` |
 | `quarantine.add` | `oyst-cli quarantine add --confirm` |
 | `pack.doctor` | `oyst-cli doctor --json` |
