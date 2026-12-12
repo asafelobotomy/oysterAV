@@ -2,6 +2,22 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.22.0 - 2026-12-12
+
+### Documentation
+
+- *(changelog)* V0.21.0; pin release checksums
+
+
+### Features
+
+- *(firewall)* Apps going online — OpenSnitch in the Security page (#131)
+
+
+### Other
+
+- 0.22.0 — Apps going online: OpenSnitch in the Security page (#132)
+
 ## 0.21.0 - 2026-12-11
 
 ### Documentation
