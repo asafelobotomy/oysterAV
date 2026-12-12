@@ -2,6 +2,22 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.24.0 - 2026-12-12
+
+### Bug Fixes
+
+- *(quarantine)* No more false-positive pile-ups; Delete all (#135)
+
+
+### Documentation
+
+- *(changelog)* V0.23.0; pin release checksums
+
+
+### Other
+
+- 0.24.0 — no false-positive quarantine pile-ups; Delete all (#136)
+
 ## 0.23.0 - 2026-12-12
 
 ### Documentation
