@@ -2,6 +2,22 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.23.0 - 2026-12-12
+
+### Documentation
+
+- *(changelog)* V0.22.0; pin release checksums
+
+
+### Features
+
+- *(uq)* Tidy the Security page: no blank halves, no duplicates, Hardening tab (#133)
+
+
+### Other
+
+- 0.23.0 — tidier Security page: Hardening tab, no blank halves or duplicates (#134)
+
 ## 0.22.0 - 2026-12-12
 
 ### Documentation
