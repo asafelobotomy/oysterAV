@@ -36,8 +36,14 @@ SettingsTab {
         title: "Security status"
         iconName: tab.stateIcon()
         help: "Read from oysterAV's last scan, its signature files and the quarantine. Looking never starts a scan."
-        wide: true
         Layout.fillWidth: true
+        actions: [
+            QQC2.Button {
+                text: "Refresh"
+                icon.name: "view-refresh"
+                onClicked: tab.host.reloadAll()
+            }
+        ]
 
         Loading {
             loading: tab.summary === null
@@ -48,7 +54,7 @@ SettingsTab {
         SettingRow {
             settingId: "status"
             label: tab.summary !== null && tab.summary.ok ? tab.summary.title : "Status unavailable"
-            iconName: "security-high"
+            iconName: tab.stateIcon()
             highlight: tab.host ? tab.host.highlight : ""
             visible: tab.summary !== null
             Layout.fillWidth: true
@@ -71,32 +77,52 @@ SettingsTab {
                 Layout.fillWidth: true
             }
         }
-        UqLabel {
-            visible: tab.summary !== null && tab.summary.ok
-            text: tab.summary !== null ? Logic.summaryLine(tab.summary) : ""
-            opacity: 0.7
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
+        QQC2.Button {
+            text: "Scan a folder…"
+            icon.name: "system-search"
+            onClicked: tab.host.showScans()
         }
-        RowLayout {
-            spacing: 8
+    }
 
+    // One line per part of oysterAV's protection, each opening the tab that changes it.
+    SettingsCard {
+        title: "At a glance"
+        iconName: "view-list-details"
+        help: "Each row opens the tab where it is changed."
+        visible: tab.summary !== null && tab.summary.ok
+        Layout.fillWidth: true
+
+        SettingRow {
+            label: "Last scan"
+            iconName: "system-search"
+            Layout.fillWidth: true
+
+            UqLabel {
+                text: tab.summary !== null ? tab.summary.lastScan : ""
+                opacity: 0.7
+            }
+            QQC2.Button {
+                text: "Scans"
+                icon.name: "go-next"
+                onClicked: tab.host.showTab("scans")
+            }
+        }
+        SettingRow {
+            label: "Virus signatures"
+            iconName: "system-software-update"
+            Layout.fillWidth: true
+
+            UqLabel {
+                objectName: "signatures-age"
+                text: tab.summary !== null ? tab.summary.sigText : ""
+                color: tab.summary !== null && tab.summary.sigStale ? tab.host.warningColor() : tab.host.mutedColor()
+            }
             QQC2.Button {
                 objectName: "update-signatures"
-                text: "Update signatures"
+                text: "Update"
                 icon.name: "view-refresh"
                 enabled: !!tab.host && !tab.host.busy
                 onClicked: tab.host.write("update", "update-signatures", [], () => tab.host.loadSummary(), "Signatures updated.")
-            }
-            QQC2.Button {
-                text: "Scan a folder…"
-                icon.name: "system-search"
-                onClicked: tab.host.showScans()
-            }
-            QQC2.Button {
-                text: "Refresh"
-                icon.name: "view-refresh"
-                onClicked: tab.host.reloadAll()
             }
         }
         Outcome {
@@ -104,6 +130,45 @@ SettingsTab {
             noteKey: "update"
             bar: true
             Layout.fillWidth: true
+        }
+        SettingRow {
+            label: "Quarantine"
+            iconName: "security-medium"
+            Layout.fillWidth: true
+
+            UqLabel {
+                text: tab.summary !== null ? Logic.plural(tab.summary.quarantined, "file", "files") : ""
+                opacity: 0.7
+            }
+            QQC2.Button {
+                text: "Quarantine"
+                icon.name: "go-next"
+                onClicked: tab.host.showTab("quarantine")
+            }
+        }
+        Repeater {
+            model: tab.summary !== null && tab.summary.ok ? tab.summary.checks : []
+
+            SettingRow {
+                required property var modelData
+
+                label: modelData.label
+                iconName: modelData.state === "ok" ? "security-high" : "security-low"
+                Layout.fillWidth: true
+
+                UqLabel {
+                    text: modelData.detail
+                    color: modelData.state === "ok" ? tab.host.successColor() : tab.host.warningColor()
+                    elide: Text.ElideRight
+                    Layout.maximumWidth: 260
+                }
+                QQC2.Button {
+                    visible: modelData.id === "firewall" || modelData.id === "protection"
+                    text: modelData.id === "firewall" ? "Firewall" : "Protection"
+                    icon.name: "go-next"
+                    onClicked: tab.host.showTab(modelData.id)
+                }
+            }
         }
     }
 

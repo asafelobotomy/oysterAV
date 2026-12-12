@@ -18,7 +18,10 @@ PageHarness {
             const page = root.pageLoader.item;
             tryVerify(() => root.shown("Threat found") !== null);
             verify(root.showing("• 1 unresolved finding in the last scan") !== null);
-            verify(root.showing("Last scan 2026-11-16 09:30. Signatures: missing. 1 file in quarantine.") !== null);
+            verify(root.shown("2026-11-16 09:30") !== null, "the last scan, at a glance");
+            compare(root.named("signatures-age").text, "missing");
+            verify(root.shown("1 file") !== null);
+            verify(root.shown("Firewall") !== null && root.showing("ufw is on") !== null, "the summary's own checks");
             compare(page.summary.state, "threat");
             // the first reads of an opened page: status, the job, and the followed config only
             compare(root.runs("summary").length, 1);
@@ -33,7 +36,7 @@ PageHarness {
             root.open();
             tryVerify(() => root.shown("Protected") !== null);
             compare(root.showing("• "), null, "no reasons to list");
-            verify(root.showing("Signatures: 5 hours old") !== null);
+            compare(root.named("signatures-age").text, "5 hours old");
         }
 
         function test_a_failed_read_says_so_and_keeps_the_page() {

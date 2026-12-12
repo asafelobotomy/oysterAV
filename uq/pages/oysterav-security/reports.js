@@ -157,6 +157,7 @@ function parseServices(result) {
         var installed = !(isObject(d.details) && d.details.installed === false);
         return {
             name: s.name,
+            icon: s.icon || "",
             label: s.label,
             help: s.help,
             running: d.running === true,
@@ -285,10 +286,34 @@ function parseConfig(result) {
     return { ok: true, problem: "", path: clip(env.output.path || ""), groups: order.map(function (g) { return { title: g, rows: groups[g] }; }), byKey: byKey };
 }
 
-var GROUP_ICONS = { Scanning: "system-search", Quarantine: "security-medium", Protection: "security-high", Updates: "system-software-update", "System scans": "utilities-system-monitor", "Security news": "internet-news-reader", App: "preferences-system" };
+var GROUP_ICONS = { Scanning: "system-search", Quarantine: "security-medium", Protection: "security-high", Updates: "system-software-update", "System scans": "utilities-system-monitor", "Security news": "news-subscribe", App: "preferences-system" };
 
 function groupIcon(title) {
     return GROUP_ICONS[title] || "configure";
+}
+
+// What a choice reads as, by key: the values themselves are oysterAV's config words.
+var CHOICE_LABELS = {
+    "scan.profile": PROFILE_LABELS,
+    "scan.backend": { auto: "Automatic", clamd: "oysterAV's engine (clamd)", clamscan: "clamscan" },
+    "scan.clamav_profile": { full: "Every file", "linux-only": "Linux files only" },
+    "scan.apply_limits_to": { quick: "Quick scans", all: "Every scan" },
+    "runtime.mode": { full: "oysterAV's own copies", lite: "Your distribution's packages" },
+    "ui.theme": { uq: "uQ (follows the theme)", system: "System" }
+};
+
+/// The words a choice row shows for each of its values (an unknown value reads with a capital).
+function choiceLabels(row) {
+    var known = CHOICE_LABELS[row && row.key] || {};
+    // A plain loop: in QML the choices can arrive as a list Array.isArray doesn't recognise.
+    var out = [];
+    var choices = row && row.choices ? row.choices : [];
+    for (var i = 0; i < (choices.length || 0); ++i) {
+        var c = String(choices[i]);
+        var words = c.replace(/-/g, " ");
+        out.push(known[c] || words.charAt(0).toUpperCase() + words.slice(1));
+    }
+    return out;
 }
 
 /// The text a row shows for its value: a list is comma-separated, a choice is its text.

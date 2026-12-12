@@ -57,7 +57,7 @@ ColumnLayout {
             id: choice
             objectName: "choice-" + row.def.key
             visible: row.def.kind === "choice"
-            model: row.def.choices
+            model: Reports.choiceLabels(row.def)
             currentIndex: row.def.choices.indexOf(row.shown)
             onActivated: index => row.commit(row.def.choices[index])
         }

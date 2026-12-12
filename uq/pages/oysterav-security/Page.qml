@@ -63,21 +63,13 @@ SettingsPage {
         return (c && c[name]) || fallback;
     }
 
-    function errorColor() {
-        return page.colorOf("error", "red");
-    }
+    function errorColor() { return page.colorOf("error", "red"); }
 
-    function mutedColor() {
-        return page.colorOf("text_muted", "gray");
-    }
+    function mutedColor() { return page.colorOf("text_muted", "gray"); }
 
-    function successColor() {
-        return page.colorOf("success", "green");
-    }
+    function successColor() { return page.colorOf("success", "green"); }
 
-    function warningColor() {
-        return page.colorOf("warning", "orange");
-    }
+    function warningColor() { return page.colorOf("warning", "orange"); }
 
     function noteFor(key) {
         return page.notes[key] || null;
@@ -110,33 +102,19 @@ SettingsPage {
     // The tab shown can be one that has just gone: land on Setup while it is needed, Overview once it is done.
     onSetupNeededChanged: page.show(page.setupNeeded ? setupTab : overview)
 
-    function loadSetup() {
-        page.load("setup", "setup-status", Logic.parseSetup);
-    }
+    function loadSetup() { page.load("setup", "setup-status", Logic.parseSetup); }
 
-    function loadSummary() {
-        page.load("summary", "summary", Logic.parseSummary);
-    }
+    function loadSummary() { page.load("summary", "summary", Logic.parseSummary); }
 
-    function loadHistory() {
-        page.load("history", "history", Reports.parseHistory);
-    }
+    function loadHistory() { page.load("history", "history", Reports.parseHistory); }
 
-    function loadQuarantine() {
-        page.load("quarantine", "quarantine-list", Reports.parseQuarantine);
-    }
+    function loadQuarantine() { page.load("quarantine", "quarantine-list", Reports.parseQuarantine); }
 
-    function loadVerify() {
-        page.load("verify", "quarantine-verify", Reports.parseVerify);
-    }
+    function loadVerify() { page.load("verify", "quarantine-verify", Reports.parseVerify); }
 
-    function loadSchedule() {
-        page.load("schedule", "schedule-status", Reports.parseSchedule);
-    }
+    function loadSchedule() { page.load("schedule", "schedule-status", Reports.parseSchedule); }
 
-    function loadServices() {
-        page.load("services", "services", Reports.parseServices);
-    }
+    function loadServices() { page.load("services", "services", Reports.parseServices); }
 
     function loadSystem() {
         page.load("doctor", "doctor", Reports.parseDoctor);
@@ -153,13 +131,9 @@ SettingsPage {
         }));
     }
 
-    function loadFirewall() {
-        page.load("firewall", "firewall", Fw.parseFirewall);
-    }
+    function loadFirewall() { page.load("firewall", "firewall", Fw.parseFirewall); }
 
-    function loadSignatures() {
-        page.load("signatures", "signatures", r => Logic.envelope(r));
-    }
+    function loadSignatures() { page.load("signatures", "signatures", r => Logic.envelope(r)); }
 
     /// Everything a finished scan or a change may have moved.
     function reloadAll() {
@@ -297,6 +271,13 @@ SettingsPage {
         page.show(scans);
     }
 
+    /// Opens another tab by name (the Overview's "at a glance" rows).
+    function showTab(name) {
+        const tabs = { scans: scans, quarantine: quarantineTab, protection: protectionTab, firewall: firewallTab, setup: setupTab };
+        if (tabs[name])
+            page.show(tabs[name]);
+    }
+
     function openApp() {
         page.openProblem = "";
         page.ctx.openApp(Logic.APP_ID, page.guard(result => {
@@ -368,6 +349,7 @@ SettingsPage {
     }
 
     QuarantineTab {
+        id: quarantineTab
         host: page
         available: !page.setupNeeded
     }
@@ -378,11 +360,18 @@ SettingsPage {
     }
 
     ProtectionTab {
+        id: protectionTab
         host: page
         available: !page.setupNeeded
     }
 
     FirewallTab {
+        id: firewallTab
+        host: page
+        available: !page.setupNeeded
+    }
+
+    HardeningTab {
         host: page
         available: !page.setupNeeded
     }

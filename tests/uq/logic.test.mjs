@@ -406,3 +406,16 @@ test("manifest: setup runs ask first and show a plan, and the basic form leaves 
   assert.ok(!command("setup-run").argv.includes("--skip-harden"));
   assert.deepEqual(plain(command("setup-status").argv.slice(1)), ["setup", "status", "--json"]);
 });
+
+test("preferences: a choice reads in words, not oysterAV's config words", () => {
+  const Reports = loadLogic(new URL("../../uq/pages/oysterav-security/reports.js", import.meta.url));
+  assert.deepEqual(Array.from(Reports.choiceLabels({ key: "scan.backend", choices: ["auto", "clamd", "clamscan"] })), ["Automatic", "oysterAV's engine (clamd)", "clamscan"]);
+  assert.deepEqual(Array.from(Reports.choiceLabels({ key: "scan.profile", choices: ["quick", "full"] })), ["Quick (ClamAV)", "Full (ClamAV and maldet)"]);
+  assert.deepEqual(Array.from(Reports.choiceLabels({ key: "ui.theme", choices: ["gruvbox-dark-hard"] })), ["Gruvbox dark hard"]);
+});
+
+test("overview: the summary's own checks are named", () => {
+  const Logic = loadLogic(new URL("../../uq/pages/oysterav-security/logic.js", import.meta.url));
+  const s = Logic.parseSummary({ code: 0, output: { state: "ok", checks: [{ id: "firewall", state: "ok", detail: "ufw is on" }, { id: "boot_guard", state: "warning", detail: "x" }] } });
+  assert.deepEqual(s.checks.map((c) => [c.label, c.state]), [["Firewall", "ok"], ["Boot files", "warn"]]);
+});

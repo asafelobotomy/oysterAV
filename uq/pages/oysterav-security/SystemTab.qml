@@ -1,5 +1,5 @@
-// The System tab: which scanners are installed, how hardened the system is, whether oysterAV's polkit
-// helper is ready, and the audit log of what ran with elevated rights.
+// The System tab: which scanners are installed, whether oysterAV's polkit helper is ready, and the audit
+// log of what ran with elevated rights. How hardened the system is has its own tab (HardeningTab.qml).
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -24,7 +24,6 @@ SettingsTab {
         title: "Scanners"
         iconName: "utilities-system-monitor"
         help: "The tools oysterAV drives. Missing ones are skipped, and the scan says so."
-        wide: true
         Layout.fillWidth: true
         actions: [
             QQC2.Button {
@@ -55,6 +54,7 @@ SettingsTab {
                 SettingRow {
                     settingId: row.index === 0 ? "system" : ""
                     label: row.modelData.name + " · " + row.modelData.tier
+                    iconName: row.modelData.ok ? "dialog-ok-apply" : "dialog-warning"
                     highlight: tab.host.highlight
                     Layout.fillWidth: true
 
@@ -72,18 +72,6 @@ SettingsTab {
                 }
             }
         }
-    }
-
-    CheckupCard {
-        host: tab.host
-    }
-
-    UpdatesCard {
-        host: tab.host
-    }
-
-    HardeningCard {
-        host: tab.host
     }
 
     SettingsCard {
@@ -110,7 +98,6 @@ SettingsTab {
         title: "Audit log"
         iconName: "view-list-text"
         help: "What oysterAV did with elevated rights or changed in its settings, newest first."
-        wide: true
         Layout.fillWidth: true
 
         Loading {
@@ -134,6 +121,7 @@ SettingsTab {
                 required property var modelData
 
                 label: entry.modelData.title
+                iconName: entry.modelData.failed ? "dialog-error" : "view-list-text"
                 Layout.fillWidth: true
 
                 UqLabel {

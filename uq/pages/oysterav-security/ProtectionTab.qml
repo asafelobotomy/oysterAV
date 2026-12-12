@@ -29,7 +29,6 @@ SettingsTab {
         title: "Real-time protection"
         iconName: "preferences-system-privacy"
         help: "Background services that keep this computer protected between scans."
-        wide: true
         Layout.fillWidth: true
         actions: [
             QQC2.Button {
@@ -52,7 +51,8 @@ SettingsTab {
             Layout.fillWidth: true
         }
         Repeater {
-            model: tab.list !== null && tab.list.ok ? tab.list.rows : []
+            // "Scans while logged out" belongs to the schedule, so the Schedule tab shows it.
+            model: tab.list !== null && tab.list.ok ? tab.list.rows.filter(r => r.name !== "schedule-linger") : []
 
             ColumnLayout {
                 id: row
@@ -67,6 +67,7 @@ SettingsTab {
                 SettingRow {
                     settingId: row.index === 0 ? "protection" : ""
                     label: row.modelData.label
+                    iconName: row.modelData.icon
                     highlight: tab.host.highlight
                     enabled: row.modelData.installed && !tab.host.busy
                     Layout.fillWidth: true
@@ -111,11 +112,26 @@ SettingsTab {
                 }
             }
         }
-        UqLabel {
-            text: "The folders on-access scanning watches, and whether it blocks infected files, are under Preferences."
-            opacity: 0.7
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
+    }
+
+    // On-access scanning's own settings sit beside its switch, not under Preferences.
+    SettingsCard {
+        title: "On-access scanning"
+        iconName: "document-open"
+        help: "Which folders are scanned as files in them are opened, and what happens to an infected one."
+        Layout.fillWidth: true
+
+        Repeater {
+            model: Logic.ON_ACCESS_KEYS.map(k => tab.host ? tab.host.pref(k) : null).filter(d => d !== null)
+
+            PrefRow {
+                required property var modelData
+
+                host: tab.host
+                def: modelData
+                iconName: "document-open"
+                Layout.fillWidth: true
+            }
         }
     }
 }

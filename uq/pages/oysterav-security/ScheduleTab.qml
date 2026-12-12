@@ -12,10 +12,19 @@ SettingsTab {
     property var host
     readonly property var sched: tab.host ? tab.host.schedule : null
     readonly property bool usable: tab.sched !== null && tab.sched.ok && !!tab.host && !tab.host.busy
+    /// The "Scans while logged out" service (systemd linger), from the services read; null until it answers.
+    readonly property var linger: {
+        const list = tab.host ? tab.host.services : null;
+        return list && list.ok ? (list.rows.filter(r => r.name === "schedule-linger")[0] || null) : null;
+    }
 
     function autoload() {
-        if (tab.visible && tab.host && tab.host.schedule === null)
+        if (!tab.visible || !tab.host)
+            return;
+        if (tab.host.schedule === null)
             tab.host.loadSchedule();
+        if (tab.host.services === null)
+            tab.host.loadServices();
     }
 
     /// Writes one schedule setting, then reads the schedule again so the controls show what was saved.
@@ -33,7 +42,22 @@ SettingsTab {
         help: "oysterAV scans on its own at these times, without the app open."
         wide: true
         Layout.fillWidth: true
+        actions: [
+            QQC2.Button {
+                objectName: "schedule-run"
+                text: "Run now"
+                icon.name: "media-playback-start"
+                enabled: !!tab.host && !tab.host.busy
+                onClicked: tab.host.write("schedule:run", "schedule-run", [], () => tab.host.reloadAll(), Reports.scheduleRunOutcome)
+            }
+        ]
 
+        Outcome {
+            host: tab.host
+            noteKey: "schedule:run"
+            bar: true
+            Layout.fillWidth: true
+        }
         Loading {
             loading: tab.sched === null
             problem: tab.sched !== null && !tab.sched.ok ? tab.sched.problem : ""
@@ -73,7 +97,7 @@ SettingsTab {
             UqComboBox {
                 id: frequencyBox
                 objectName: "frequencyBox"
-                model: Logic.FREQUENCIES
+                model: Logic.FREQUENCIES.map(f => Logic.FREQUENCY_LABELS[f])
                 currentIndex: tab.sched !== null && tab.sched.ok ? Logic.FREQUENCIES.indexOf(tab.sched.frequency) : -1
                 onActivated: index => tab.set("frequency", Logic.FREQUENCIES[index])
             }
@@ -163,32 +187,26 @@ SettingsTab {
             noteKey: "schedule:profile"
             Layout.fillWidth: true
         }
+        SwitchRow {
+            objectName: "schedule-linger"
+            label: "Scans while logged out"
+            iconName: "system-log-out"
+            visible: tab.linger !== null && tab.linger.installed
+            value: tab.linger !== null && tab.linger.running
+            enabled: !!tab.host && !tab.host.busy
+            onChosen: isOn => tab.host.write("service:schedule-linger", "service-set", ["schedule-linger", isOn ? "on" : "off"], () => tab.host.loadServices(), isOn ? "Scheduled scans run while you're logged out too." : "Scheduled scans run only while you're logged in.")
+            Layout.fillWidth: true
+        }
         UqLabel {
             objectName: "linger-warning"
             visible: tab.sched !== null && tab.sched.ok && tab.sched.enabled && tab.sched.lingerOff
-            text: "Scans only run while you're logged in. Turn on \"Scans while logged out\" under Protection to run them any time."
+            text: "Scans only run while you're logged in. Turn on \"Scans while logged out\" to run them any time."
             wrapMode: Text.Wrap
             Layout.fillWidth: true
         }
-    }
-
-    SettingsCard {
-        title: "Run it now"
-        iconName: "media-playback-start"
-        help: "Runs one scan with the schedule's profile and folders, once."
-        Layout.fillWidth: true
-
-        QQC2.Button {
-            objectName: "schedule-run"
-            text: "Run the scheduled scan now"
-            icon.name: "media-playback-start"
-            enabled: !!tab.host && !tab.host.busy
-            onClicked: tab.host.write("schedule:run", "schedule-run", [], () => tab.host.reloadAll(), Reports.scheduleRunOutcome)
-        }
         Outcome {
             host: tab.host
-            noteKey: "schedule:run"
-            bar: true
+            noteKey: "service:schedule-linger"
             Layout.fillWidth: true
         }
     }

@@ -19,7 +19,7 @@ ColumnLayout {
         Layout.fillWidth: true
 
         UqLabel {
-            text: "Always allowed"
+            text: "Must stay online"
             font.bold: true
             Layout.fillWidth: true
         }
@@ -44,7 +44,7 @@ ColumnLayout {
             required property var modelData
 
             label: modelData.label
-            iconName: "emblem-checked"
+            iconName: modelData.state === "ok" ? "emblem-checked" : "dialog-warning"
             Layout.fillWidth: true
 
             UqLabel {
@@ -108,7 +108,7 @@ ColumnLayout {
     }
 
     UqLabel {
-        text: "Rules"
+        text: "App rules"
         font.bold: true
         Layout.topMargin: 8
     }

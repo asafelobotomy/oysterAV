@@ -179,11 +179,6 @@ SettingsTab {
         }
     }
 
-    FirewallCheckup {
-        owner: tab
-        Layout.fillWidth: true
-    }
-
     SettingsCard {
         title: "Default rules"
         iconName: "view-filter"
@@ -207,6 +202,7 @@ SettingsTab {
                 SettingRow {
                     settingId: dir.index === 0 ? "firewall-defaults" : ""
                     label: dir.modelData.label
+                    iconName: "view-filter"
                     highlight: tab.host ? tab.host.highlight : ""
                     enabled: tab.usable
                     Layout.fillWidth: true
@@ -246,7 +242,7 @@ SettingsTab {
     }
 
     SettingsCard {
-        title: "Rules"
+        title: "Port rules"
         iconName: "view-list-details"
         help: "Exceptions to the default rules, checked from the top. Allow lets a port in; Block keeps it out; Limit lets it in but shuts out an address that connects six times in 30 seconds."
         visible: tab.ufw
@@ -304,6 +300,7 @@ SettingsTab {
                 SettingRow {
                     settingId: rule.index === 0 ? "firewall-rules" : ""
                     label: rule.modelData.title
+                    iconName: "view-list-details"
                     highlight: tab.host ? tab.host.highlight : ""
                     Layout.fillWidth: true
 
@@ -345,6 +342,11 @@ SettingsTab {
     }
 
     FirewallZones {
+        owner: tab
+        Layout.fillWidth: true
+    }
+
+    FirewallCheckup {
         owner: tab
         Layout.fillWidth: true
     }
