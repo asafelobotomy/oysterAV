@@ -14,7 +14,7 @@ name = "Security"
 icon = "preferences-system-privacy"
 category = "apps"
 qml = "Page.qml"
-keywords = ["oysterav", "antivirus", "virus", "malware", "clamav", "scan", "quarantine", "rootkit", "firewall", "signatures", "ufw", "firewalld", "ports"]
+keywords = ["oysterav", "antivirus", "virus", "malware", "clamav", "scan", "quarantine", "rootkit", "firewall", "signatures", "ufw", "firewalld", "ports", "opensnitch"]
 
 [[setting]]
 id = "setup"
@@ -70,6 +70,11 @@ keywords = ["allow port", "block port", "open port", "ufw rule", "exceptions", "
 id = "firewall-checkup"
 label = "Firewall check-up"
 keywords = ["vpn", "leak", "dns leak", "ipv6", "kill switch", "tunnelvision", "blocked", "ssh", "safe defaults"]
+
+[[setting]]
+id = "firewall-apps"
+label = "Apps going online"
+keywords = ["opensnitch", "app firewall", "outgoing", "block app", "allow app", "per-app", "connections"]
 
 [[setting]]
 id = "firewall-defaults"
@@ -377,40 +382,13 @@ output = "json"
 timeout_ms = 30000
 confirm = "Turn off scheduled scans?"
 
+# One schedule setting at a time (`schedule change KEY VALUE`), applied to the timer at once.
 [[command]]
-id = "schedule-frequency"
-argv = ["/usr/bin/oyst-cli", "schedule", "set", "--apply", "--json", "--frequency"]
+id = "schedule-change"
+argv = ["/usr/bin/oyst-cli", "schedule", "change", "--json"]
 output = "json"
 timeout_ms = 30000
-args = [{ name = "frequency", pattern = '^(hourly|daily|weekly)$' }]
-
-[[command]]
-id = "schedule-time"
-argv = ["/usr/bin/oyst-cli", "schedule", "set", "--apply", "--json", "--time"]
-output = "json"
-timeout_ms = 30000
-args = [{ name = "time", pattern = '^([01][0-9]|2[0-3]):[0-5][0-9]$' }]
-
-[[command]]
-id = "schedule-weekday"
-argv = ["/usr/bin/oyst-cli", "schedule", "set", "--apply", "--json", "--weekday"]
-output = "json"
-timeout_ms = 30000
-args = [{ name = "weekday", pattern = '^(mon|tue|wed|thu|fri|sat|sun)$' }]
-
-[[command]]
-id = "schedule-profile"
-argv = ["/usr/bin/oyst-cli", "schedule", "set", "--apply", "--json", "--profile"]
-output = "json"
-timeout_ms = 30000
-args = [{ name = "scheduled_profile", pattern = '^(quick|full|integrity|suite)$' }]
-
-[[command]]
-id = "schedule-quarantine"
-argv = ["/usr/bin/oyst-cli", "schedule", "set", "--apply", "--json", "--quarantine"]
-output = "json"
-timeout_ms = 30000
-args = [{ name = "quarantine", pattern = '^(auto|on|off)$' }]
+args = [{ name = "schedule_key", pattern = '^(frequency|time|weekday|profile|quarantine)$' }, { name = "schedule_value", pattern = '^(hourly|daily|weekly|([01][0-9]|2[0-3]):[0-5][0-9]|mon|tue|wed|thu|fri|sat|sun|quick|full|integrity|suite|auto|on|off)$' }]
 
 # Starts one scan with the schedule's settings, now. Settings stops it after 10 minutes.
 [[command]]
@@ -592,3 +570,31 @@ timeout_ms = 120000
 args = [{ name = "op", pattern = '^(add|remove)$' }, { name = "zone", pattern = '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }, { name = "fw_service", pattern = '^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$' }]
 confirm = "Change which services are open in this zone?"
 preview = "preview-fw-zone-service"
+
+# ---- Apps going online (OpenSnitch) ------------------------------------------------------------
+# OpenSnitch is the per-app firewall. The read needs no password: oysterAV stands in for
+# OpenSnitch's window for a second or two to get its rules and recent connections. Each change is
+# one positional CHANGE (on, off, mode-watch, mode-block, essentials, app-allow:/PATH,
+# app-block:/PATH, rule-on|off|delete:NAME) through oysterAV's helper: one password prompt.
+[[command]]
+id = "firewall-apps"
+argv = ["/usr/bin/oyst-cli", "firewall", "apps", "overview", "--json"]
+output = "json"
+timeout_ms = 30000
+watch = { files = ["/etc/opensnitchd/default-config.json"] }
+
+[[command]]
+id = "preview-fw-apps"
+argv = ["/usr/bin/oyst-cli", "firewall", "apps", "change", "--dry-run", "--json"]
+output = "json"
+timeout_ms = 30000
+args = [{ name = "change", pattern = '^(on|off|mode-(watch|block)|essentials|app-(allow|block):/[^\x00-\x1f\x7f]{1,300}|rule-(on|off|delete):[A-Za-z0-9][A-Za-z0-9 ._+@:()-]{0,119})$' }]
+
+[[command]]
+id = "fw-apps"
+argv = ["/usr/bin/oyst-cli", "firewall", "apps", "change", "--confirm", "--json"]
+output = "json"
+timeout_ms = 120000
+args = [{ name = "change", pattern = '^(on|off|mode-(watch|block)|essentials|app-(allow|block):/[^\x00-\x1f\x7f]{1,300}|rule-(on|off|delete):[A-Za-z0-9][A-Za-z0-9 ._+@:()-]{0,119})$' }]
+confirm = "Change which apps can go online? oysterAV will ask for your password."
+preview = "preview-fw-apps"

@@ -403,6 +403,33 @@ oyst-cli firewall zone service remove public kdeconnect --confirm --json
 These guard SSH (port 22) only while it is in use: an SSH server unit is active, or the command runs in
 an SSH session. On a desktop with no SSH server, turning the firewall on adds no rule for port 22.
 
+### Apps going online (OpenSnitch)
+
+The firewall above decides what comes in; OpenSnitch decides which apps may connect out. `overview`
+needs no password: OpenSnitch keeps its rules in root-only files and tells them only to its window, so
+oysterAV listens on the window's socket (`unix:///tmp/osui.sock`) for a second or two, takes the
+daemon's settings, rules and recent connections, and closes (`oyst_core/snitch_peek.py`). It does
+nothing while OpenSnitch's own window is open. Connections a rule blocked are kept in
+`~/.local/state/oysterav/opensnitch-blocked.json`. Changes go through `oyst-helper net-fix snitch-...`.
+
+```bash
+oyst-cli firewall apps overview --json                     # state, rules, recently blocked, essentials
+oyst-cli firewall apps change on|off --confirm --json      # start/stop opensnitchd (and at boot)
+oyst-cli firewall apps change mode-block --confirm --json  # block every app no rule allows
+oyst-cli firewall apps change mode-watch --confirm --json  # let apps out unless a rule blocks them
+oyst-cli firewall apps change essentials --confirm --json  # allow network, updates, Claude, Tailscale, VPN
+oyst-cli firewall apps change app-allow:/usr/bin/foo --confirm --json   # or app-block:/PATH
+oyst-cli firewall apps change rule-off:NAME --confirm --json            # rule-on|off|delete:NAME
+```
+
+"Block them" is a catch-all deny rule (`zz-oysterav-block-the-rest`), not OpenSnitch's
+`DefaultAction: deny`: a connection a rule blocks is listed (one the default drops isn't), and the
+default also drops traffic with no app behind it, like kernel WireGuard (Proton VPN). oysterAV's allow
+rules carry "precedence" so they win over the catch-all; turning it on gives your own allow rules
+precedence too. There are no pop-ups: a blocked app shows under Recently blocked with Allow beside it.
+OpenSnitch reloads a rule file only on a write event, so the helper appends a newline after each
+atomic write.
+
 ## Schedule
 
 Config-driven systemd user timer (`oyst-scan.timer`). Scan semantics live in `[schedule]` config; the timer only holds the calendar.
@@ -412,6 +439,7 @@ oyst-cli schedule show              # config + derived OnCalendar
 oyst-cli schedule status --json     # config + live systemd state / next run
 oyst-cli schedule set --profile quick --frequency daily --time 02:00 --enabled
 oyst-cli schedule set --packs clamav,rkhunter --paths ~/Downloads --apply
+oyst-cli schedule change time 03:15 --json             # one setting, applied at once (uQ Settings uses this)
 oyst-cli schedule apply             # write/reload units from config
 oyst-cli schedule run --json        # one scan from schedule config (timer target)
 oyst-cli schedule enable            # set enabled + apply

@@ -19,8 +19,8 @@ SettingsTab {
     }
 
     /// Writes one schedule setting, then reads the schedule again so the controls show what was saved.
-    function set(key, command, value) {
-        tab.host.write("schedule:" + key, command, [value], () => tab.host.loadSchedule(), "Saved.");
+    function set(key, value) {
+        tab.host.write("schedule:" + key, "schedule-change", [key, value], () => tab.host.loadSchedule(), "Saved.");
     }
 
     title: "Schedule"
@@ -75,7 +75,7 @@ SettingsTab {
                 objectName: "frequencyBox"
                 model: Logic.FREQUENCIES
                 currentIndex: tab.sched !== null && tab.sched.ok ? Logic.FREQUENCIES.indexOf(tab.sched.frequency) : -1
-                onActivated: index => tab.set("frequency", "schedule-frequency", Logic.FREQUENCIES[index])
+                onActivated: index => tab.set("frequency", Logic.FREQUENCIES[index])
             }
         }
         UqLabel {
@@ -97,7 +97,7 @@ SettingsTab {
                 objectName: "weekdayBox"
                 model: Logic.WEEKDAYS.map(d => Logic.WEEKDAY_LABELS[d])
                 currentIndex: tab.sched !== null && tab.sched.ok ? Logic.WEEKDAYS.indexOf(tab.sched.weekday) : -1
-                onActivated: index => tab.set("weekday", "schedule-weekday", Logic.WEEKDAYS[index])
+                onActivated: index => tab.set("weekday", Logic.WEEKDAYS[index])
             }
         }
         SettingRow {
@@ -115,13 +115,13 @@ SettingsTab {
                 onEditingFinished: {
                     if (text === tab.sched.time)
                         return;
-                    const why = Logic.argsProblem("schedule-time", [text]);
+                    const why = Logic.argsProblem("schedule-change", ["time", text]);
                     if (why !== "") {
                         tab.host.setNote("schedule:time", { message: "Use a 24-hour time like 02:30.", failed: true });
                         text = Qt.binding(() => tab.sched.time);
                         return;
                     }
-                    tab.set("time", "schedule-time", text);
+                    tab.set("time", text);
                 }
             }
         }
@@ -141,7 +141,7 @@ SettingsTab {
                 objectName: "scheduleProfileBox"
                 model: Logic.SCHEDULE_PROFILES.map(p => Logic.PROFILE_LABELS[p])
                 currentIndex: tab.sched !== null && tab.sched.ok ? Logic.SCHEDULE_PROFILES.indexOf(tab.sched.profile) : -1
-                onActivated: index => tab.set("profile", "schedule-profile", Logic.SCHEDULE_PROFILES[index])
+                onActivated: index => tab.set("profile", Logic.SCHEDULE_PROFILES[index])
             }
         }
         SettingRow {
@@ -155,7 +155,7 @@ SettingsTab {
                 objectName: "scheduleQuarantineBox"
                 model: Logic.QUARANTINE_MODES.map(m => Logic.QUARANTINE_LABELS[m])
                 currentIndex: tab.sched !== null && tab.sched.ok ? Logic.QUARANTINE_MODES.indexOf(tab.sched.quarantine) : -1
-                onActivated: index => tab.set("quarantine", "schedule-quarantine", Logic.QUARANTINE_MODES[index])
+                onActivated: index => tab.set("quarantine", Logic.QUARANTINE_MODES[index])
             }
         }
         Outcome {

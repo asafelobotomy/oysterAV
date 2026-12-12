@@ -1,0 +1,123 @@
+{
+  "installed": true,
+  "active": true,
+  "enabled": true,
+  "default_action": "allow",
+  "version": "1.7.2",
+  "read": {
+    "ok": true,
+    "code": "ok",
+    "message": ""
+  },
+  "rules": [
+    {
+      "name": "oysterav-allow-claude",
+      "enabled": true,
+      "action": "allow",
+      "app": "",
+      "label": "Claude",
+      "about": "Claude's app, Claude Code and its workspace",
+      "target": "app path ^/usr/lib/claude-desktop/.*$",
+      "ours": true,
+      "first": true,
+      "temporary": false
+    },
+    {
+      "name": "zz-oysterav-block-the-rest",
+      "enabled": true,
+      "action": "block",
+      "app": "",
+      "label": "every other app",
+      "about": "Every app no rule above allows",
+      "target": "Every app",
+      "ours": true,
+      "first": false,
+      "temporary": false
+    },
+    {
+      "name": "000-allow-localhost",
+      "enabled": true,
+      "action": "allow",
+      "app": "",
+      "label": "000-allow-localhost",
+      "about": "",
+      "target": "to ip 127.0.0.1",
+      "ours": false,
+      "first": true,
+      "temporary": false
+    },
+    {
+      "name": "my-firefox",
+      "enabled": true,
+      "action": "allow",
+      "app": "/usr/lib/firefox/firefox",
+      "label": "firefox",
+      "about": "",
+      "target": "app path /usr/lib/firefox/firefox",
+      "ours": false,
+      "first": false,
+      "temporary": false
+    }
+  ],
+  "blocked": [
+    {
+      "time": "2026-12-12 00:35:27",
+      "unixnano": 1797035727864554394,
+      "app": "/usr/bin/python3.13",
+      "name": "python3.13",
+      "to": "example.org",
+      "port": 443,
+      "proto": "tcp",
+      "rule": "zz-oysterav-block-the-rest",
+      "count": 1
+    }
+  ],
+  "counts": {
+    "connections": 7,
+    "uptime": 188
+  },
+  "mode": "block",
+  "warnings": [],
+  "essentials": [
+    {
+      "id": "network",
+      "label": "Network basics",
+      "why": "Name lookups, Wi-Fi, network time",
+      "installed": false,
+      "state": "risk",
+      "words": "Would be blocked: no rule allows it."
+    },
+    {
+      "id": "updates",
+      "label": "System updates",
+      "why": "pacman, paru, Flatpak, Git and the virus signature updates",
+      "installed": false,
+      "state": "risk",
+      "words": "Would be blocked: no rule allows it."
+    },
+    {
+      "id": "claude",
+      "label": "Claude",
+      "why": "Claude's app, Claude Code and its workspace",
+      "installed": true,
+      "state": "ok",
+      "words": "Allowed by oysterAV's rule."
+    },
+    {
+      "id": "tailscale",
+      "label": "Tailscale",
+      "why": "Your Tailscale devices",
+      "installed": false,
+      "state": "risk",
+      "words": "Would be blocked: no rule allows it."
+    },
+    {
+      "id": "vpn",
+      "label": "VPN",
+      "why": "Proton VPN, OpenVPN and WireGuard tools",
+      "installed": false,
+      "state": "risk",
+      "words": "Would be blocked: no rule allows it."
+    }
+  ]
+}

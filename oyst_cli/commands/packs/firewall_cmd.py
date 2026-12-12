@@ -6,6 +6,7 @@ from pathlib import Path
 
 import click
 
+from oyst_cli.commands.packs.firewall_cmd_apps import register_apps_commands
 from oyst_cli.commands.packs.firewall_cmd_firewalld import register_firewalld_commands
 from oyst_cli.commands.packs.firewall_cmd_manage import register_manage_commands
 from oyst_cli.commands.packs.firewall_cmd_page import register_page_commands
@@ -23,6 +24,7 @@ def firewall_group() -> None:
 register_manage_commands(firewall_group)
 register_firewalld_commands(firewall_group)
 register_page_commands(firewall_group)
+register_apps_commands(firewall_group)
 
 
 @firewall_group.command("detect")

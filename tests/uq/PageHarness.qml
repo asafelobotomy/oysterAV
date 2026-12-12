@@ -98,11 +98,9 @@ Item {
             "quarantine-reconcile": ok({ ok: true, orphans: [], deleted: [] }),
             "schedule-enable": ok({ ok: true }),
             "schedule-disable": ok({ ok: true }),
-            "schedule-frequency": ok({ ok: true, config: {} }),
-            "schedule-time": ok({ ok: true, config: {} }),
-            "schedule-weekday": ok({ ok: true, config: {} }),
-            "schedule-profile": ok({ ok: true, config: {} }),
-            "schedule-quarantine": ok({ ok: true, config: {} }),
+            "schedule-change": ok({ ok: true, config: {} }),
+            "firewall-apps": ok(fixture("firewall-apps.json")),
+            "fw-apps": ok({ ok: true, message: "Done." }),
             "schedule-run": ok({ exit_code: 0, scan: { findings: [] } }),
             "service-set": ok({ ok: true }),
             "harden-set": ok({ ok: true, message: "Kernel hardening is on." }),
@@ -122,7 +120,7 @@ Item {
     FakeContext {
         id: fake
         commands: root.answers()
-        confirmed: ["quarantine-add", "quarantine-restore", "quarantine-delete", "quarantine-reconcile", "service-set", "rootkit-check", "schedule-disable", "schedule-run", "setup-run", "setup-run-basic", "fw-turn", "fw-use", "fw-policy", "fw-rule-add", "fw-rule-remove", "fw-rule-change", "fw-zone-port", "fw-zone-service", "harden-set"]
+        confirmed: ["quarantine-add", "quarantine-restore", "quarantine-delete", "quarantine-reconcile", "service-set", "rootkit-check", "schedule-disable", "schedule-run", "setup-run", "setup-run-basic", "fw-turn", "fw-use", "fw-policy", "fw-rule-add", "fw-rule-remove", "fw-rule-change", "fw-zone-port", "fw-zone-service", "harden-set", "fw-apps"]
         events: ({
             "scan-folder": root.threatEvents(),
             "rootkit-check": root.cleanEvents()
