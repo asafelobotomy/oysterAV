@@ -60,6 +60,25 @@ PageHarness {
             compare(root.runs("quarantine-delete")[0][2], ["1"]);
         }
 
+        function test_delete_all_empties_the_vault_in_one_step() {
+            compare(root.named("purge"), null, "one file: its own Delete is enough");
+            const two = root.fixture("quarantine.json");
+            two.push(Object.assign({}, two[0], { id: 2, original_path: "/home/user/.cache/sccache/0/a" }));
+            root.fakeCtx.commands["quarantine-list"] = root.ok(two);
+            root.press(root.shown("Refresh"));
+            tryVerify(() => root.named("purge") !== null && root.named("purge").visible);
+            root.fakeCtx.confirms = false;
+            root.press(root.named("purge"));
+            tryVerify(() => root.runs("quarantine-purge").length === 1);
+            wait(50);
+            verify(root.shown("Deleted every quarantined file.") === null, "declining deletes nothing");
+            root.fakeCtx.confirms = true;
+            root.press(root.named("purge"));
+            tryVerify(() => root.shown("Deleted every quarantined file.") !== null);
+            compare(root.runs("quarantine-purge")[1][2], ["all"]);
+            tryVerify(() => root.runs("quarantine-list").length >= 3);
+        }
+
         function test_stray_files_can_be_deleted_after_a_plan() {
             root.fakeCtx.commands["quarantine-verify"] = { code: 1, error: "exit code 1", output: { invalid_entries: [], orphans: ["/x/a.bin"], orphan_count: 1, ok: false } };
             root.press(root.shown("Check again"));

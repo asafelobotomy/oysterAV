@@ -238,7 +238,7 @@ id = "preview-delete"
 argv = ["/usr/bin/oyst-cli", "quarantine", "delete", "--dry-run", "--json"]
 output = "json"
 timeout_ms = 10000
-args = [{ name = "entry", pattern = '^[1-9][0-9]{0,8}$' }]
+args = [{ name = "entry", pattern = '^([1-9][0-9]{0,8}|all)$' }]
 
 [[command]]
 id = "preview-reconcile"
@@ -356,8 +356,18 @@ id = "quarantine-delete"
 argv = ["/usr/bin/oyst-cli", "quarantine", "delete", "--confirm", "--json"]
 output = "json"
 timeout_ms = 30000
-args = [{ name = "entry", pattern = '^[1-9][0-9]{0,8}$' }]
+args = [{ name = "entry", pattern = '^([1-9][0-9]{0,8}|all)$' }]
 confirm = "Delete quarantined file #%s for good? This can't be undone."
+preview = "preview-delete"
+
+# Empty the quarantine: every file overwritten and deleted, one administrator prompt.
+[[command]]
+id = "quarantine-purge"
+argv = ["/usr/bin/oyst-cli", "quarantine", "delete", "--confirm", "--json"]
+output = "json"
+timeout_ms = 300000
+args = [{ name = "entry", pattern = '^([1-9][0-9]{0,8}|all)$' }]
+confirm = "Delete every quarantined file for good? They are overwritten first and can't be brought back."
 preview = "preview-delete"
 
 [[command]]

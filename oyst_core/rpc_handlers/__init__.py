@@ -48,6 +48,7 @@ HANDLERS: dict[str, Handler] = {
     "quarantine.list": data.handle_quarantine_list,
     "quarantine.restore": data.handle_quarantine_restore,
     "quarantine.delete": data.handle_quarantine_delete,
+    "quarantine.delete_all": data.handle_quarantine_delete_all,
     "quarantine.verify": data.handle_quarantine_verify,
     "quarantine.add": data.handle_quarantine_add,
     "desktop.status": data.handle_desktop_status,

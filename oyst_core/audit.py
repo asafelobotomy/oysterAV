@@ -17,6 +17,7 @@ AUDIT_KINDS = frozenset(
         "pack.install",
         "quarantine.restore",
         "quarantine.delete",
+        "quarantine.purge_all",
         "config.set",
         "schedule.install",
         "schedule.enable_linger",

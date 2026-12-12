@@ -254,6 +254,24 @@ class SystemVault:
         data = {"vault": "system", **({"reason": reason} if reason else {})}
         SecurityAudit().log("quarantine.delete", str(entry_id), success=True, data=data)
 
+    def delete_all(self, ids: list[int] | None = None) -> dict[str, Any]:
+        """Every entry this user may touch, in one administrator prompt (``ids`` unused)."""
+        del ids
+        reply = call_helper("vault-admin", ["purge-all", "mine"])
+        if "deleted" not in reply:
+            raise ValueError(str(reply.get("error") or "could not empty the quarantine"))
+        data = {"vault": "system", "failed": reply.get("failed") or []}
+        count = len(reply.get("deleted") or [])
+        SecurityAudit().log(
+            "quarantine.purge_all", str(count), success=bool(reply.get("ok")), data=data
+        )
+        return {
+            "ok": bool(reply.get("ok")),
+            "deleted": list(reply.get("deleted") or []),
+            "failed": list(reply.get("failed") or []),
+            "strays": int(reply.get("strays") or 0),
+        }
+
     def purge(self, **_: object) -> dict[str, Any]:
         # The guard keeps the system vault within its keep time and size.
         return {"ok": True, "expired": [], "over_cap": [], "system": True}

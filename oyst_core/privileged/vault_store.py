@@ -131,8 +131,8 @@ class SystemVaultStore(QuarantineVault):
         owner = self.owner_of(entry_id)
         return owner is not None and (uid == 0 or owner == uid)
 
-    def delete(self, entry_id: int, *, reason: str = "") -> None:
-        super().delete(entry_id, reason=reason)
+    def delete(self, entry_id: int, *, reason: str = "", wipe: bool = False) -> None:
+        super().delete(entry_id, reason=reason, wipe=wipe)
         self.write_stamp()
 
     def _refuse_when_full(self, owner_uid: int) -> None:

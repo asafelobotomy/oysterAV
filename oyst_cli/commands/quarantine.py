@@ -7,6 +7,7 @@ from typing import NoReturn
 
 import click
 
+from oyst_cli.commands.quarantine_purge import purge_all
 from oyst_cli.confirm import require_confirm
 from oyst_cli.options import json_option
 from oyst_cli.output import emit
@@ -39,6 +40,8 @@ _DELETE_EPILOG = """
 Examples:
   oyst-cli quarantine delete 1 --dry-run --json
   oyst-cli quarantine delete 1 --confirm --json
+  oyst-cli quarantine delete all --dry-run --json   # empty the quarantine
+  oyst-cli quarantine delete all --confirm --json
 """
 
 
@@ -194,16 +197,23 @@ def restore_cmd(
 
 
 @quarantine_group.command("delete", epilog=_DELETE_EPILOG)
-@click.argument("entry_id", type=int)
+@click.argument("target", metavar="ENTRY_ID|all")
 @click.option("--confirm", is_flag=True)
 @click.option("--dry-run", is_flag=True)
 @json_option
-def delete_cmd(entry_id: int, confirm: bool, dry_run: bool, json_mode: bool) -> None:
+def delete_cmd(target: str, confirm: bool, dry_run: bool, json_mode: bool) -> None:
     require_confirm(
         confirm,
         dry_run=dry_run,
         message="--confirm required to delete a quarantined file",
     )
+    if target == "all":
+        purge_all(dry_run=dry_run, json_mode=json_mode)
+        return
+    try:
+        entry_id = int(target)
+    except ValueError:
+        raise click.BadParameter("an entry number, or all", param_hint="ENTRY_ID") from None
     if dry_run:
         try:
             entry = open_vault(QuarantineVault).get(entry_id)

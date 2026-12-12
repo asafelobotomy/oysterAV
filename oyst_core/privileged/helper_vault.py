@@ -204,7 +204,10 @@ def _restore(store: SystemVaultStore, entry_id: int, args: list[str]) -> int:
 def run_vault_admin(argv: Sequence[str]) -> int:
     args = list(argv)
     if len(args) < 2:
-        print("usage: oyst-helper vault-admin restore|delete|take|forget <what>", file=sys.stderr)
+        print(
+            "usage: oyst-helper vault-admin restore|delete|purge-all|take|forget <what>",
+            file=sys.stderr,
+        )
         return 2
     action, target = args[0], args[1]
     rest = args[2:]
@@ -214,6 +217,15 @@ def run_vault_admin(argv: Sequence[str]) -> int:
         if action == "forget":
             _say({"ok": forget_system(target)})
             return 0
+        if action == "purge-all":  # target: "mine" (root: everyone's)
+            ids = [e.id for e in store.list_entries() if store.may_touch(e.id, uid)]
+            result = store.delete_all(ids)
+            record(
+                "vault.purge",
+                f"{caller_name()} deleted {len(result['deleted'])} quarantined files for good",
+            )
+            _say(result)
+            return 0 if result["ok"] else 1
         if action == "take":
             refuse = root_take_refuse_reason(target)
             if refuse:

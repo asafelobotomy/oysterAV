@@ -186,6 +186,11 @@ class OystClientApi(OystClientShieldApi):
             return dict(result) if isinstance(result, dict) else {"ok": True, "dry_run": True}
         return bool(result)
 
+    def quarantine_delete_all(self) -> dict[str, Any]:
+        """Delete every quarantined file for good; returns deleted/failed/strays."""
+        result = self._call("quarantine.delete_all", {})
+        return dict(result) if isinstance(result, dict) else {"ok": bool(result)}
+
     def quarantine_verify(self) -> dict[str, Any]:
         result = self._call("quarantine.verify")
         return dict(result) if isinstance(result, dict) else {"invalid_entries": [], "ok": True}
