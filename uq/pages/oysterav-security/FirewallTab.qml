@@ -348,4 +348,9 @@ SettingsTab {
         owner: tab
         Layout.fillWidth: true
     }
+
+    AppsCard {
+        host: tab.host
+        Layout.fillWidth: true
+    }
 }

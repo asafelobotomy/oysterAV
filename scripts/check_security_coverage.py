@@ -31,6 +31,7 @@ SECURITY_MODULES = (
     "oyst_core/audit.py",
     "oyst_core/privileged/pins.py",
     "oyst_core/privileged/helper_site_trust.py",
+    "oyst_core/privileged/helper_snitch.py",
 )
 
 # Follow-up (not yet ≥85% under the focused suite): helper_clamd, oyst_helper,
@@ -51,6 +52,7 @@ TEST_PATHS = (
     "tests/test_core/test_services_auth.py",
     "tests/test_core/test_services_set.py",
     "tests/test_core/test_client_fallback.py",
+    "tests/test_core/test_snitch.py",
 )
 
 

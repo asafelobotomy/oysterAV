@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 from oyst_core.net_fix_steps import (
@@ -68,26 +68,38 @@ def steps_for(fix: str) -> list[Step]:
     return []
 
 
+def _report(fix: str, runner: Callable[..., list[tuple[str, int, str]]], note: int = -1) -> int:
+    """Run one privacy or OpenSnitch fix and print one ok/FAILED line per step."""
+    try:
+        results = runner(fix, _run)
+    except (OSError, ValueError) as exc:
+        results = [(fix, 2, str(exc))]
+    failed = 0
+    for label, rc, out in results:
+        if rc == note:
+            print(f"note: {label}")
+            continue
+        print(f"{'ok' if rc == 0 else 'FAILED'}: {label}" + (f" ({out[:200]})" if rc else ""))
+        failed += rc != 0
+    return 2 if failed else 0
+
+
 def run_net_fix(argv: Sequence[str]) -> int:
     from oyst_core.privileged.helper_privacy import FIXES as PRIVACY_FIXES
     from oyst_core.privileged.helper_privacy import NOTE, run_privacy_fix
+    from oyst_core.privileged.helper_snitch import is_snitch, run_snitch
 
+    if len(argv) == 1 and is_snitch(argv[0]):
+        return _report(argv[0], run_snitch)
     if len(argv) != 1 or argv[0] not in (*FIXES, *PRIVACY_FIXES):
-        print("usage: oyst-helper net-fix " + "|".join((*FIXES, *PRIVACY_FIXES)), file=sys.stderr)
+        print(
+            "usage: oyst-helper net-fix " + "|".join((*FIXES, *PRIVACY_FIXES, "snitch-...")),
+            file=sys.stderr,
+        )
         return 2
-    failed = 0
     if argv[0] in PRIVACY_FIXES:
-        try:
-            privacy_results = run_privacy_fix(argv[0], _run)
-        except (OSError, ValueError) as exc:
-            privacy_results = [(argv[0], 2, str(exc))]
-        for label, rc, out in privacy_results:
-            if rc == NOTE:
-                print(f"note: {label}")
-                continue
-            print(f"{'ok' if rc == 0 else 'FAILED'}: {label}" + (f" ({out[:200]})" if rc else ""))
-            failed += rc != 0
-        return 2 if failed else 0
+        return _report(argv[0], run_privacy_fix, note=NOTE)
+    failed = 0
     for label, step in steps_for(argv[0]):
         if step == ["edit-ipv6"]:
             try:

@@ -39,6 +39,7 @@ var SERVICE = "^(clamd|clamonacc|freshclam-timer|fail2ban|maldet-monitor|schedul
 // The firewall's values (oyst-cli firewall ...). A port is one number or a range "1714:1764"; a source is
 // "anywhere" or an address or network.
 var FW_STATE = "^(on|off)$";
+var FW_APPS = "^(on|off|mode-(watch|block)|essentials|app-(allow|block):/[^\\x00-\\x1f\\x7f]{1,300}|rule-(on|off|delete):[A-Za-z0-9][A-Za-z0-9 ._+@:()-]{0,119})$";
 var FW_BACKEND = "^(ufw|firewalld)$";
 var FW_DIRECTION = "^(incoming|outgoing|routed)$";
 var FW_POLICY = "^(allow|deny|reject)$";
@@ -63,11 +64,9 @@ var PATTERNS = {
     "preview-harden": ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|adguard|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|netid-(on|off)|announce-(off|on)|browser-(dns|privacy)-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"],
     "service-set": [SERVICE, "^(on|off)$"],
     "preview-service": [SERVICE, "^(on|off)$"],
-    "schedule-frequency": ["^(hourly|daily|weekly)$"],
-    "schedule-time": ["^([01][0-9]|2[0-3]):[0-5][0-9]$"],
-    "schedule-weekday": ["^(mon|tue|wed|thu|fri|sat|sun)$"],
-    "schedule-profile": ["^(quick|full|integrity|suite)$"],
-    "schedule-quarantine": ["^(auto|on|off)$"],
+    "schedule-change": ["^(frequency|time|weekday|profile|quarantine)$", "^(hourly|daily|weekly|([01][0-9]|2[0-3]):[0-5][0-9]|mon|tue|wed|thu|fri|sat|sun|quick|full|integrity|suite|auto|on|off)$"],
+    "fw-apps": [FW_APPS],
+    "preview-fw-apps": [FW_APPS],
     "fw-turn": [FW_STATE],
     "preview-fw-turn": [FW_STATE],
     "fw-use": [FW_BACKEND],

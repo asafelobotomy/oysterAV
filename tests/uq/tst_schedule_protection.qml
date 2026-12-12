@@ -61,22 +61,22 @@ PageHarness {
             // what oysterAV will say once the change is saved
             root.fakeCtx.commands["schedule-status"] = schedule({ config: Object.assign(root.fixture("schedule.json").config, { frequency: "weekly", weekday: "fri" }) });
             root.choose(root.named("frequencyBox"), 2);
-            tryVerify(() => root.runs("schedule-frequency").length === 1);
-            compare(root.runs("schedule-frequency")[0][2], ["weekly"]);
+            tryVerify(() => root.runs("schedule-change").length === 1);
+            compare(root.runs("schedule-change")[0][2], ["frequency", "weekly"]);
             tryVerify(() => root.named("weekdayBox") !== null);
             compare(root.named("weekdayBox").currentIndex, 4, "Friday");
             tryVerify(() => !root.pageLoader.item.busy);
             root.choose(root.named("weekdayBox"), 0);
-            tryVerify(() => root.runs("schedule-weekday").length === 1);
-            compare(root.runs("schedule-weekday")[0][2], ["mon"]);
+            tryVerify(() => root.runs("schedule-change").length === 2);
+            compare(root.runs("schedule-change")[1][2], ["weekday", "mon"]);
             tryVerify(() => !root.pageLoader.item.busy);
             root.choose(root.named("scheduleProfileBox"), 1);
-            tryVerify(() => root.runs("schedule-profile").length === 1);
-            compare(root.runs("schedule-profile")[0][2], ["full"]);
+            tryVerify(() => root.runs("schedule-change").length === 3);
+            compare(root.runs("schedule-change")[2][2], ["profile", "full"]);
             tryVerify(() => !root.pageLoader.item.busy);
             root.choose(root.named("scheduleQuarantineBox"), 2);
-            tryVerify(() => root.runs("schedule-quarantine").length === 1);
-            compare(root.runs("schedule-quarantine")[0][2], ["off"]);
+            tryVerify(() => root.runs("schedule-change").length === 4);
+            compare(root.runs("schedule-change")[3][2], ["quarantine", "off"]);
         }
 
         function test_a_bad_time_is_refused_in_words_and_runs_nothing() {
@@ -84,11 +84,11 @@ PageHarness {
             tryVerify(() => root.pageLoader.item.schedule !== null);
             root.type(root.named("timeField"), "25:99");
             tryVerify(() => root.shown("Use a 24-hour time like 02:30.") !== null);
-            compare(root.runs("schedule-time").length, 0);
+            compare(root.runs("schedule-change").length, 0);
             compare(root.named("timeField").text, "02:00", "the field shows what is saved");
             root.type(root.named("timeField"), "03:15");
-            tryVerify(() => root.runs("schedule-time").length === 1);
-            compare(root.runs("schedule-time")[0][2], ["03:15"]);
+            tryVerify(() => root.runs("schedule-change").length === 1);
+            compare(root.runs("schedule-change")[0][2], ["time", "03:15"]);
         }
 
         function test_a_custom_schedule_is_said_to_be_custom() {

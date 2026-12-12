@@ -21,6 +21,7 @@ from click.testing import CliRunner
 from oyst_cli.main import cli
 from oyst_core.events import EventLog
 from oyst_core.quarantine import QuarantineVault
+from tests.test_core.test_snitch import daemon  # noqa: F401 (pytest fixture)
 
 FIXTURES = Path(__file__).resolve().parents[1] / "uq" / "fixtures"
 UPDATE = os.environ.get("UPDATE_FIXTURES") == "1"
@@ -296,3 +297,20 @@ def test_check_fixture_matches_a_fake_home(tmp_path: Path, monkeypatch: pytest.M
         f"check.json is out of date; UPDATE_FIXTURES=1 {path}"
     )
     assert [r["group"] for r in got["rows"]] == [r["group"] for r in want["rows"]]
+
+
+@pytest.mark.usefixtures("daemon")
+def test_firewall_apps_fixture_matches_overview() -> None:
+    """firewall-apps.json: `firewall apps overview` with OpenSnitch blocking apps nobody allowed,
+    one app blocked lately, the localhost rules, one rule of the person's own, Claude allowed."""
+    result = CliRunner().invoke(cli, ["firewall", "apps", "overview", "--json"])
+    got = json.loads(result.output)
+    for row in got["essentials"]:
+        row["installed"] = row["id"] == "claude"  # not this machine's apps
+    path = FIXTURES / "firewall-apps.json"
+    if UPDATE:
+        path.write_text(json.dumps(got, indent=2) + "\n", encoding="utf-8")
+    want = json.loads(path.read_text(encoding="utf-8"))
+    assert want == got, (
+        f"firewall-apps.json is out of date; run UPDATE_FIXTURES=1 pytest {__file__}"
+    )

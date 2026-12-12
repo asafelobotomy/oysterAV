@@ -214,6 +214,26 @@ def schedule_set(
         click.echo(str(apply_msg))
 
 
+@schedule_group.command("change")
+@click.argument("key", type=click.Choice(["frequency", "time", "weekday", "profile", "quarantine"]))
+@click.argument("value")
+@json_option
+@click.pass_context
+def schedule_change(ctx: click.Context, key: str, value: str, json_mode: bool) -> None:
+    """Change one schedule setting and apply it (uQ Settings: KEY and VALUE are positional)."""
+    if key in ("frequency", "quarantine"):
+        choices = ["hourly", "daily", "weekly"] if key == "frequency" else ["auto", "on", "off"]
+        if value not in choices:
+            raise click.BadParameter(f"choose one of {', '.join(choices)}", param_hint="VALUE")
+    names = {"time": "at_time"}
+    values: dict[str, object] = dict.fromkeys(
+        ["enabled", "profile", "packs", "paths", "frequency", "at_time", "weekday"]
+        + ["on_calendar", "persistent", "quarantine", "backend"]
+    )
+    values[names.get(key, key)] = value
+    ctx.invoke(schedule_set, **values, do_apply=True, confirm=False, json_mode=json_mode)
+
+
 @schedule_group.command("apply")
 @click.option("--smoke-test", is_flag=True, help="Start the oneshot service once after enable")
 @click.option("--json", "json_mode", is_flag=True)
