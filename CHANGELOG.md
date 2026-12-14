@@ -2,6 +2,29 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.25.0 - 2026-12-14
+
+### Bug Fixes
+
+- *(guard)* Judge the signatures scans actually load (#138)
+
+
+### Documentation
+
+- *(changelog)* V0.24.0; pin release checksums
+
+
+### Features
+
+- *(cli)* Updates definitions — fetch every definition set, no password (#140)
+
+
+### Other
+
+- *(deps)* Bump cryptography from 51.0.0 to 51.0.1 (#137)
+
+- 0.25.0 — Security island signature fix; updates definitions for the island (#139)
+
 ## 0.24.0 - 2026-12-12
 
 ### Bug Fixes
