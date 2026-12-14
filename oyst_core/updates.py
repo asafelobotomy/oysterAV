@@ -252,6 +252,28 @@ def _command_message(label: str, res: CommandResult) -> str:
     return f"{label}: failed ({detail[:200] or f'exit {res.returncode}'})"
 
 
+def update_definitions() -> dict[str, Any]:
+    """Fetch every set of threat definitions oysterAV uses, as the signed-in user.
+
+    ClamAV's signatures, the extra ClamAV feeds (fangfrisch), YARA rules and maldet's signatures:
+    the definition steps of Update all, without package upgrades or an administrator password,
+    and never the system file record (refreshing it needs a person's judgement). uQ's Security
+    island runs this from its "Update definitions & signatures" row.
+    """
+    steps = [_step_freshclam_or_runtime(), _step_fangfrisch(), _step_yara(), _step_maldet_sigs()]
+    failed = [s for s in steps if not s.get("ok") and not s.get("skipped")]
+    ran = [s for s in steps if not s.get("skipped")]
+    if failed:
+        names = ", ".join(str(s.get("step") or "?") for s in failed)
+        message = f"Some definitions did not update: {names}"
+    else:
+        message = f"Definitions and signatures are up to date ({len(ran)} of {len(ran)} sets)"
+    EventLog().log(
+        "updates", "definitions updated", {"ok": not failed, "steps": [s["step"] for s in steps]}
+    )
+    return {"ok": not failed, "steps": steps, "message": message}
+
+
 def _step_freshclam_or_runtime() -> dict[str, Any]:
     fresh = FreshclamPack()
     if fresh.doctor().installed:

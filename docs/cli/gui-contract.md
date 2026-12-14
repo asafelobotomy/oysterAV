@@ -379,6 +379,7 @@ RPC methods invoked from GTK widgets (via `OystClient`) have CLI commands. Dashb
 | `maintenance.post-update` | `oyst-cli maintenance post-update` |
 | `updates.check` | `oyst-cli updates check [--json]` (includes oysterAV GitHub Release) |
 | `updates.apply` | `oyst-cli updates apply [--json]` |
+| (uQ Security island) | `oyst-cli updates definitions [--json]` — ClamAV, fangfrisch feeds, YARA, maldet sigs as the user; no packages, no password, no rkhunter file record |
 | — (CLI) | `oyst-cli version [--check] [--json]` |
 | `clamav.clamd.ensure` | `oyst-cli clamav clamd ensure` |
 | `services.status` | `oyst-cli services status --json` |

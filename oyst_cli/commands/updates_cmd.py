@@ -7,7 +7,7 @@ import click
 from oyst_cli.confirm import require_confirm
 from oyst_cli.options import json_option
 from oyst_cli.output import emit
-from oyst_core.updates import apply_all_updates, check_available_updates
+from oyst_core.updates import apply_all_updates, check_available_updates, update_definitions
 
 
 @click.group("updates")
@@ -76,4 +76,21 @@ def updates_apply_cmd(confirm: bool, confirm_aur: bool, json_mode: bool) -> None
     steps = result.get("steps") or []
     failed = [s for s in steps if isinstance(s, dict) and not s.get("ok") and not s.get("skipped")]
     if failed or not result.get("ok", True):
+        raise SystemExit(2)
+
+
+@updates_group.command("definitions")
+@json_option
+def updates_definitions_cmd(json_mode: bool) -> None:
+    """Fetch all threat definitions and signatures (no package upgrades, no password)."""
+    result = update_definitions()
+    if json_mode:
+        emit(result, json_mode=True)
+    else:
+        click.echo(str(result.get("message") or ""))
+        for step in result.get("steps") or []:
+            state = "skipped" if step.get("skipped") else ("OK" if step.get("ok") else "FAILED")
+            detail = f" — {step.get('message', '')}" if state == "FAILED" else ""
+            click.echo(f"  {step.get('step', '?')}: {state}{detail}")
+    if not result.get("ok"):
         raise SystemExit(2)
