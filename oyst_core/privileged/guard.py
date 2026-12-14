@@ -272,18 +272,17 @@ def altered_files() -> list[str]:
     return out_lines[:50]
 
 
-def _signature_problem(units: dict[str, str]) -> str | None:
+def _signature_problem(units: dict[str, str], policy: Policy) -> str | None:
     try:
-        from oyst_core.status_summary import _signature_age_hours
-
-        age = _signature_age_hours()
+        age, host = guard_upkeep.signature_age(policy)
     except Exception:
         return None
     if age is None or age <= STALE_SIGNATURE_HOURS:
         return None
-    if units["freshclam"]:
+    if host and units["freshclam"]:
         _sc("start", "--no-block", units["freshclam"].replace(".timer", ".service"))
-    return f"virus signatures are {int(age // 24)} days old; an update was started"
+        return f"virus signatures are {int(age // 24)} days old; an update was started"
+    return f"virus signatures are {int(age // 24)} days old; update them in oysterAV"
 
 
 def run_guard(*, now: datetime | None = None) -> dict[str, Any]:
@@ -300,7 +299,7 @@ def run_guard(*, now: datetime | None = None) -> dict[str, Any]:
     }
     if policy.on:
         fixed, problems = enforce(policy)
-        note = _signature_problem(unit_names())
+        note = _signature_problem(unit_names(), policy)
         if note:
             problems.append(note)
         try:

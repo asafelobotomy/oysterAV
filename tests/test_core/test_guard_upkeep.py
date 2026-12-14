@@ -75,3 +75,47 @@ def test_user_runtime_mode_reads_the_config(monkeypatch, tmp_path) -> None:
 
     monkeypatch.setattr(up.pwd, "getpwnam", lambda _u: Pw)
     assert up.user_runtime_mode("solon") == "full"
+
+
+def _dbs(tmp_path, user_hours, host_hours, now=1_000_000.0):
+    import os
+
+    user, host = tmp_path / "user", tmp_path / "host"
+    for folder, hours in ((user, user_hours), (host, host_hours)):
+        folder.mkdir()
+        if hours is not None:
+            db = folder / "daily.cld"
+            db.write_bytes(b"x")
+            os.utime(db, (now - hours * 3600, now - hours * 3600))
+    return user, host, now
+
+
+def _age(policy, mode, user, host, now):
+    return up.signature_age(
+        policy, now=now, mode=lambda _u: mode, user_db=lambda _u: user, host_db=host
+    )
+
+
+def test_unused_system_copy_is_not_judged(tmp_path) -> None:
+    # solon64 2026-12-13: own copy 11 h old, system copy 3 days, full mode, clamd parked.
+    user, host, now = _dbs(tmp_path, 11, 75)
+    age, host_stale = _age(_policy(False), "full", user, host, now)
+    assert round(age) == 11 and not host_stale
+
+
+def test_system_copy_counts_when_clamd_loads_it(tmp_path) -> None:
+    user, host, now = _dbs(tmp_path, 11, 75)
+    assert _age(_policy(True), "full", user, host, now) == (75.0, True)
+    assert _age(_policy(False), "lite", user, host, now) == (75.0, True)
+
+
+def test_no_own_copy_falls_back_to_the_system_copy(tmp_path) -> None:
+    user, host, now = _dbs(tmp_path, None, 80)
+    assert _age(_policy(False), "full", user, host, now) == (80.0, True)
+    assert _age(Policy(protection="on"), "full", user, host, now) == (80.0, True)
+
+
+def test_stale_own_copy_is_reported_without_blaming_the_system(tmp_path) -> None:
+    user, host, now = _dbs(tmp_path, 100, 2)
+    assert _age(_policy(False), "full", user, host, now) == (100.0, False)
+    assert _age(_policy(False), "", None, tmp_path / "none", now) == (None, True)
