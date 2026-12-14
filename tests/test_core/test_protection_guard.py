@@ -58,7 +58,7 @@ def systemd(monkeypatch: pytest.MonkeyPatch) -> FakeSystemd:
     )
     monkeypatch.setattr(guard, "_sc", fake.sc)
     monkeypatch.setattr(guard, "altered_files", lambda: [])
-    monkeypatch.setattr(guard, "_signature_problem", lambda units: None)
+    monkeypatch.setattr(guard, "_signature_problem", lambda units, policy: None)
     return fake
 
 

@@ -15,6 +15,7 @@ Both found on a real machine (2026-12-10):
 from __future__ import annotations
 
 import pwd
+import time
 import tomllib
 from collections.abc import Callable
 from pathlib import Path
@@ -22,6 +23,7 @@ from typing import Any
 
 from oyst_core.policy import Policy
 
+HOST_DB = Path("/var/lib/clamav")
 DAEMON = "clamav-freshclam.service"
 UPDATERS = ("clamav-freshclam-once.timer", "clamav-freshclam.timer", DAEMON)
 
@@ -87,4 +89,65 @@ def park_idle_clamd(
         )
 
 
-__all__ = ["UPDATERS", "clamd_unused", "park_idle_clamd", "pick_updater", "user_runtime_mode"]
+def _age_hours(folder: Path | None, now: float) -> float | None:
+    """Hours since the newest ClamAV database in ``folder`` changed; None when it has none."""
+    if folder is None:
+        return None
+    newest: float | None = None
+    for pattern in ("*.cvd", "*.cld"):
+        for path in folder.glob(pattern):
+            try:
+                mtime = path.stat().st_mtime
+            except OSError:
+                continue
+            newest = mtime if newest is None else max(newest, mtime)
+    return None if newest is None else max(0.0, now - newest) / 3600.0
+
+
+def user_db_dir(user: str) -> Path | None:
+    """The scan user's own signature folder (oysterAV's runtime copy)."""
+    from oyst_core.runtime.manifest import detect_arch
+
+    try:
+        home = Path(pwd.getpwnam(user).pw_dir)
+    except KeyError:
+        return None
+    return home / ".local/share/oysterav/runtime" / detect_arch() / "clamav" / "db"
+
+
+def signature_age(
+    policy: Policy,
+    *,
+    now: float | None = None,
+    mode: Callable[[str], str] = user_runtime_mode,
+    user_db: Callable[[str], Path | None] = user_db_dir,
+    host_db: Path = HOST_DB,
+) -> tuple[float | None, bool]:
+    """(age in hours of the oldest signatures something loads, whether that is the system copy).
+
+    Scans load the scan user's own copy when it has one, the system copy otherwise; the system
+    clamd (lite mode, real-time protection) always loads the system copy. A system copy that
+    nothing loads is not judged: on 2026-12-13 its three-day-old copy kept "virus signatures are
+    3 days old" in the Security island while the copy every scan used was hours old.
+    """
+    now = time.time() if now is None else now
+    user = policy.scan_user
+    user_age = _age_hours(user_db(user), now) if user else None
+    host_age = _age_hours(host_db, now)
+    host_used = user_age is None or not clamd_unused(policy, mode(user))
+    ages = [a for a in (user_age, host_age if host_used else None) if a is not None]
+    if not ages:
+        return None, host_used
+    oldest = max(ages)
+    return oldest, host_used and host_age == oldest
+
+
+__all__ = [
+    "UPDATERS",
+    "clamd_unused",
+    "park_idle_clamd",
+    "pick_updater",
+    "signature_age",
+    "user_db_dir",
+    "user_runtime_mode",
+]
