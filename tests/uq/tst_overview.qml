@@ -17,7 +17,7 @@ PageHarness {
         function test_shows_the_threat_and_why() {
             const page = root.pageLoader.item;
             tryVerify(() => root.shown("Threat found") !== null);
-            verify(root.showing("• 1 unresolved finding in the last scan") !== null);
+            verify(root.showing("• 1 threat found in the last scan") !== null);
             verify(root.shown("2026-11-16 09:30") !== null, "the last scan, at a glance");
             compare(root.named("signatures-age").text, "missing");
             verify(root.shown("1 file") !== null);
