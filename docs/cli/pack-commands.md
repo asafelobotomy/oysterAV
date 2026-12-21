@@ -38,6 +38,8 @@ Compound one-auth helper flows (same shape as rkhunter `set-many`):
 
 - **Firewall:** `--confirm` required for UFW enable/disable/default and UFW/firewalld rule mutations (or `--dry-run`); SSH allow/limit checked before enable unless `--force-lockout-risk`; `firewall select` may install the package in the same auth; soft-swap stops (does not `disable-now`) firewalld; rich-rule subset only; deny/delete port 22 needs `--force-lockout-risk`
 - **fail2ban:** `--confirm` required for unban, jail enable/disable, and `reload --unban`; optional `--ignore` / `--persist` for ignoreip
+- **rkhunter settling:** after a check, the helper refreshes the snapshot entry of each changed file that still matches its package (`--propupd FILE,...`, never a blanket one) and whitelists package-owned scripts, in the same prompt
+- **findings:** `oyst-cli finding list`, `finding do approve|repair|quarantine|unapprove REF --confirm`, `finding approved`
 - **rkhunter propupd:** `--confirm` required (baseline overwrite)
 - **rkhunter resolve:** `--confirm` required (writes `/etc/rkhunter.d/oysterav-whitelist.conf` only; never edits sshd or deletes files)
 - **rkhunter defaults:** `rkhunter.disable_tests` writes `/etc/rkhunter.d/oysterav-defaults.conf` (DISABLE_TESTS; default `suspscan`)

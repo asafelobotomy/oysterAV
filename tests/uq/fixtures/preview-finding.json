@@ -1,0 +1,8 @@
+{
+  "ok": true,
+  "dry_run": true,
+  "summary": "That finding is already handled, or no longer in a recent scan.",
+  "changes": [],
+  "would_refuse": true,
+  "reason": "That finding is already handled, or no longer in a recent scan."
+}

@@ -15,6 +15,7 @@ LONG_RPC_METHODS = frozenset(
         "rkhunter.propupd",
         "rkhunter.resolve",
         "history.handle_open",
+        "finding.do",
         "setup.run",
         "pack.install",
         "runtime.install",

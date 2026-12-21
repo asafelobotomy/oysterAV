@@ -1,5 +1,5 @@
 // A scan this page started: a bar that follows the streamed events, what it is doing, a Cancel, and
-// afterwards what it found, graded, with a Quarantine where oysterAV can move the file. Shown only for its own `kind`.
+// afterwards what it found, graded, with what oysterAV can do about each. Shown only for its own `kind`.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -62,51 +62,9 @@ ColumnLayout {
         value: view.host ? view.host.warningColor() : "orange"
         when: view.result !== null && !view.result.failed && view.result.threatCount === 0 && view.result.threats.length > 0
     }
-    Repeater {
-        model: view.result !== null ? view.result.threats : []
-
-        ColumnLayout {
-            id: threat
-
-            required property var modelData
-            readonly property string key: "q:" + threat.modelData.path
-
-            spacing: 2
-            Layout.fillWidth: true
-
-            SettingRow {
-                label: threat.modelData.grade + " · " + threat.modelData.title
-                iconName: threat.modelData.isThreat ? "security-low" : "dialog-warning"
-                Layout.fillWidth: true
-
-                UqLabel {
-                    visible: threat.modelData.path !== "system"
-                    text: threat.modelData.path
-                    opacity: 0.7
-                    elide: Text.ElideMiddle
-                    Layout.maximumWidth: 360
-                }
-                QQC2.Button {
-                    objectName: "quarantine-" + threat.modelData.path
-                    text: "Quarantine"
-                    icon.name: "security-medium"
-                    enabled: !!view.host && !view.host.busy
-                    visible: threat.modelData.canQuarantine
-                    onClicked: view.host.quarantineFinding(threat.modelData)
-                }
-            }
-            UqLabel {
-                visible: threat.modelData.note !== ""
-                text: threat.modelData.note
-                opacity: 0.7
-                wrapMode: Text.Wrap
-                Layout.fillWidth: true
-            }
-            Outcome {
-                host: view.host
-                noteKey: threat.key
-                Layout.fillWidth: true
-            }
-        }
+    FindingList {
+        host: view.host
+        rows: view.result !== null ? view.result.threats : []
+        Layout.fillWidth: true
     }
 }

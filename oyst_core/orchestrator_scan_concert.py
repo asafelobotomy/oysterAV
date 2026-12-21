@@ -78,6 +78,19 @@ def ingest_scan_concert_steps(
     return findings, errors
 
 
+def mark_settled(findings: list[Finding], steps: list[dict[str, Any]]) -> None:
+    """Note which findings the helper settled (rkhunter_settle.py), so they count as handled."""
+    settled: set[str] = set()
+    for step in steps:
+        if step.get("step") == "rkhunter-settle" and isinstance(step.get("settled"), list):
+            settled.update(str(p) for p in step["settled"])
+    for finding in findings:
+        if finding.pack == "rkhunter" and finding.path in settled:
+            if finding.severity == FindingSeverity.INFO:
+                finding.resolved = True
+                finding.note += " oysterAV told rkhunter, so it won't come up again."
+
+
 def _lynis_findings_from_output(output: str) -> list[Finding]:
     match = re.search(r"Hardening index\s*:\s*(\d+)", output)
     score = int(match.group(1)) if match else None
@@ -116,5 +129,6 @@ def run_privileged_scan_concert(
 
 __all__ = [
     "ingest_scan_concert_steps",
+    "mark_settled",
     "run_privileged_scan_concert",
 ]

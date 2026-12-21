@@ -13,11 +13,13 @@ gi.require_version("Gdk", "4.0")
 
 from gi.repository import Adw, Gtk  # noqa: E402
 
+from oyst_core.approvals import finding_ref
 from oyst_core.packs.rkhunter_resolve import plan_resolve
 from oyst_core.privilege import PrivilegePlan, build_rkhunter_resolve_plan
 from oysterav.gui.clipboard import copy_to_clipboard
 from oysterav.gui.finding_present import DisplayFinding
 from oysterav.gui.rpc_actions import (
+    request_finding_do,
     request_quarantine_add,
     request_rkhunter_propupd,
     request_rkhunter_resolve,
@@ -99,6 +101,64 @@ def confirm_quarantine(
             return False
 
         run_in_thread(worker, done, failed)
+
+    dialog.connect("response", on_response)
+    dialog.present()
+
+
+_SETTLE_WORDS = {
+    "approve": (
+        "Approve as not a threat?",
+        "oysterAV stops reporting this until it changes.",
+        "Approve",
+    ),
+    "repair": (
+        "Repair this file?",
+        "Reinstalls the package the file belongs to, at the version you have. "
+        "An administrator's password is needed.",
+        "Repair",
+    ),
+}
+
+
+def confirm_settle(
+    window: Gtk.Window | None,
+    client: Any,
+    row: DisplayFinding,
+    action: str,
+    on_status: Callable[[str], None] | None,
+    *,
+    on_refresh: Callable[[], None] | None,
+) -> None:
+    """Approve a finding as not a threat, or repair the altered file it is about."""
+    heading, body, verb = _SETTLE_WORDS[action]
+    what = row.path if row.path.startswith("/") else row.message
+    dialog = Adw.MessageDialog(transient_for=window, heading=heading, body=f"{body}\n\n{what}")
+    dialog.add_response("cancel", "Cancel")
+    dialog.add_response("confirm", verb)
+    dialog.set_default_response("cancel")
+    dialog.set_close_response("cancel")
+    dialog.set_response_appearance("confirm", Adw.ResponseAppearance.SUGGESTED)
+    ref = finding_ref(row.raw)
+
+    def on_response(_dlg: Adw.MessageDialog, response: str) -> None:
+        if response != "confirm":
+            return
+
+        def done(result: dict[str, Any]) -> bool:
+            row.raw["resolved"] = True
+            if on_status:
+                on_status(str(result.get("message") or "Done."))
+            if on_refresh:
+                on_refresh()
+            return False
+
+        def failed(err: str) -> bool:
+            if on_status:
+                on_status(f"{verb} failed: {err}")
+            return False
+
+        run_in_thread(lambda: request_finding_do(client, action, ref), done, failed)
 
     dialog.connect("response", on_response)
     dialog.present()

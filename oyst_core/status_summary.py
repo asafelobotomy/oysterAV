@@ -228,6 +228,15 @@ def classify(
     return state, reasons
 
 
+def _to_handle(last: dict[str, Any] | None) -> list[dict[str, Any]]:
+    """The last scan's open findings, with what oysterAV can do about each."""
+    if not last or not last.get("open_findings_count"):
+        return []
+    from oyst_core.finding_actions import open_findings
+
+    return open_findings(str(last["job_id"]))
+
+
 def scan_progress(job: dict[str, Any]) -> dict[str, Any]:
     """The running scan's progress for a status bar: percent 0-100, the pack and a short stage."""
     try:
@@ -290,6 +299,7 @@ def build_summary(
         "last_scan_state": last["state"] if last else None,
         "open_findings": int(last.get("open_findings_count") or 0) if last else 0,
         "open_threats": int(last.get("open_threats_count") or 0) if last else 0,
+        "to_handle": _to_handle(last),
         "signature_age_hours": None if sig is None else round(sig, 1),
         "signatures_stale": sig is None or sig > SIGNATURE_STALE_HOURS,
         "quarantine_count": _count(vault_dir),

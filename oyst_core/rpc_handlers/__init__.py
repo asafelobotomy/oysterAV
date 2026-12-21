@@ -57,6 +57,7 @@ HANDLERS: dict[str, Handler] = {
     "history.list": data.handle_history_list,
     "history.get": data.handle_history_get,
     "history.handle_open": data.handle_history_handle_open,
+    "finding.do": data.handle_finding_do,
     "history.delete": data.handle_history_delete,
     "history.delete_all": data.handle_history_delete_all,
     "history.export": data.handle_history_export,

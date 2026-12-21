@@ -88,7 +88,7 @@ def test_rkhunter_grades_by_what_explains_the_change(host: Path) -> None:
     assert ls.severity == FindingSeverity.INFO and "coreutils" in ls.note
     assert tampered.severity == FindingSeverity.MEDIUM and "No installed package" in tampered.note
     egrep = _by_message(findings, "egrep")
-    assert egrep.severity == FindingSeverity.MEDIUM and "reinstall grep" in egrep.note
+    assert egrep.severity == FindingSeverity.MEDIUM and "reinstalls grep" in egrep.note
     assert _by_message(findings, "'tor'").severity == FindingSeverity.INFO
     assert _by_message(findings, "'libvirt'").severity == FindingSeverity.INFO
     assert _by_message(findings, "'mallory' has been added to the passwd").severity == "medium"
@@ -96,7 +96,8 @@ def test_rkhunter_grades_by_what_explains_the_change(host: Path) -> None:
     assert _by_message(findings, "group 'wheel'").severity == FindingSeverity.MEDIUM
     ssh = _by_message(findings, "PermitRootLogin")
     assert ssh.severity == FindingSeverity.INFO and "No SSH server" in ssh.note
-    assert _by_message(findings, "/dev").severity == FindingSeverity.LOW
+    dev = _by_message(findings, "/dev")
+    assert dev.severity == FindingSeverity.INFO and "already gone" in dev.note
     stamp = _by_message(findings, ".updated")
     assert stamp.severity == FindingSeverity.INFO and "systemd" in stamp.note
     assert _by_message(findings, "rootkit strings").severity == FindingSeverity.MEDIUM
@@ -185,3 +186,37 @@ def test_lynis_score_is_a_note_or_a_check(given: str, grade: str) -> None:
     score = Finding(pack="lynis", path="system", threat_name="hardening-index:50", severity=given)
     grade_findings([score])
     assert score.severity == grade and score.note
+
+
+def test_an_edited_setting_is_not_offered_a_repair(monkeypatch: pytest.MonkeyPatch) -> None:
+    path = "/etc/ssh/ssh_config"
+    monkeypatch.setattr(finding_grade_system, "package_owners", lambda _p: {path: "openssh"})
+    monkeypatch.setattr(
+        finding_grade_system, "altered_files", lambda _p: ({path: "Size mismatch"}, {"openssh"})
+    )
+    edited = Finding(
+        pack="rkhunter",
+        path=path,
+        threat_name="rkhunter-warning",
+        severity=FindingSeverity.HIGH,
+        message="Warning: The file properties have changed:",
+    )
+    grade_findings([edited])
+    assert edited.repair_package == "" and "reinstalling won't undo it" in edited.note
+
+
+def test_the_note_names_the_content_change_before_the_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(finding_grade_system, "_pacman", lambda: "/usr/bin/pacman")
+    monkeypatch.setattr(
+        finding_grade_system,
+        "_run",
+        lambda _argv: (
+            "warning: coreutils: /usr/bin/cat (Modification time mismatch)\n"
+            "warning: coreutils: /usr/bin/cat (Size mismatch)\n"
+            "warning: coreutils: /usr/bin/cat (SHA256 checksum mismatch)\n"
+            "coreutils: 444 total files, 3 altered files\n"
+        ),
+    )
+    altered, checked = finding_grade_system.altered_files({"coreutils"})
+    assert altered == {"/usr/bin/cat": "SHA256 checksum mismatch"}
+    assert checked == {"coreutils"}

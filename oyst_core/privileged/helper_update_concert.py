@@ -10,6 +10,7 @@ from typing import Any
 
 from oyst_core.packs.rkhunter_result import rkhunter_detail, update_ok, update_summary
 from oyst_core.privileged.helper_clamd import _parse_flag, _parse_multi
+from oyst_core.privileged.helper_repair import reinstall_step
 from oyst_core.privileged.helper_setup_harden import _has_bool, _run_cmd, _secure_env, _step
 from oyst_core.privileged.helper_validate import (
     _validate_package_name,
@@ -86,6 +87,8 @@ def run_update_concert(argv: Sequence[str]) -> int:
     """Execute elevated Update-all steps; print JSON ``{\"steps\": [...]}``."""
     steps: list[dict[str, Any]] = []
     steps.extend(_upgrade_packages(argv))
+    if reinstall := _parse_flag(argv, "reinstall"):
+        steps.append(reinstall_step(reinstall))
     if _has_bool(argv, "rkh-update"):
         steps.append(_rkhunter_step("rkhunter-update", ["--update"]))
     if _has_bool(argv, "rkh-propupd"):

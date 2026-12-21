@@ -22,6 +22,7 @@ from typing import Any
 
 from oyst_core.privileged.tamper_log import caller_name, caller_uid, record
 from oyst_core.privileged.vault_store import SystemVaultStore, allow_system, forget_system
+from oyst_core.quarantine_allow import valid_sha
 from oyst_core.quarantine_guards import root_take_refuse_reason
 from oyst_core.quarantine_meta import found_context, read_metadata
 from oyst_core.quarantine_rescan import rescan_chunks
@@ -205,7 +206,7 @@ def run_vault_admin(argv: Sequence[str]) -> int:
     args = list(argv)
     if len(args) < 2:
         print(
-            "usage: oyst-helper vault-admin restore|delete|purge-all|take|forget <what>",
+            "usage: oyst-helper vault-admin restore|delete|purge-all|take|allow|forget <what>",
             file=sys.stderr,
         )
         return 2
@@ -216,6 +217,14 @@ def run_vault_admin(argv: Sequence[str]) -> int:
         store = SystemVaultStore()
         if action == "forget":
             _say({"ok": forget_system(target)})
+            return 0
+        if action == "allow":  # a file approved where it is, by its SHA-256
+            if not valid_sha(target):
+                raise ValueError("not a SHA-256")
+            name = _clean_text(_option(rest, "--name"), 255)
+            allow_system(target, name, _clean_text(_option(rest, "--threat"), 200))
+            record("vault.allow", f"{caller_name()} approved {name} as not a threat")
+            _say({"ok": True})
             return 0
         if action == "purge-all":  # target: "mine" (root: everyone's)
             ids = [e.id for e in store.list_entries() if store.may_touch(e.id, uid)]

@@ -6,6 +6,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 from oyst_core.packs.rkhunter_resolve_plan import (
+    _MULTI_VALUE_OPTIONS,
     _SINGLE_VALUE_OPTIONS,
     OVERLAY_HEADER,
     OVERLAY_PATH,
@@ -72,6 +73,32 @@ def apply_overlay_line(
         "value": first.get("value", value) if isinstance(first, dict) else value,
         "overlay": result.get("overlay", str(OVERLAY_PATH)),
     }
+
+
+def prune_overlay(*, overlay_path: Path | None = None) -> list[str]:
+    """Drop whitelisted paths that no longer exist (caller must be root); returns them.
+
+    rkhunter refuses to run at all while SCRIPTWHITELIST names a missing file, so a package
+    that drops a script would otherwise stop every later check.
+    """
+    target = OVERLAY_PATH if overlay_path is None else overlay_path
+    try:
+        lines = target.read_text(encoding="utf-8").splitlines()
+    except OSError:
+        return []
+    kept: list[str] = []
+    gone: list[str] = []
+    for line in lines:
+        option, _, value = line.partition("=")
+        if option in _MULTI_VALUE_OPTIONS and not Path(value).exists():
+            gone.append(value)
+        else:
+            kept.append(line)
+    if gone:
+        from oyst_core.privileged.safe_write import write_text_nofollow
+
+        write_text_nofollow(target, "\n".join(kept) + "\n", mode=0o644)
+    return gone
 
 
 def apply_overlay_lines(
@@ -203,6 +230,7 @@ __all__ = [
     "apply_overlay_line",
     "apply_overlay_lines",
     "merge_overlay_text",
+    "prune_overlay",
     "resolve_finding",
     "resolve_findings_batch",
 ]

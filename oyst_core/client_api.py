@@ -87,6 +87,9 @@ class OystClientApi(OystClientShieldApi):
     def history_get(self, job_id: str) -> dict[str, Any]:
         return self._as_dict("history.get", {"job_id": job_id})
 
+    def finding_do(self, action: str, ref: str) -> dict[str, Any]:
+        return self._as_dict("finding.do", {"action": action, "ref": ref})
+
     def history_handle_open(
         self,
         job_id: str,

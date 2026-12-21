@@ -208,16 +208,17 @@ SettingsPage {
         page.write("cancel", "scan-cancel", [], () => page.loadJob(), "Asked the scan to stop. It stops between scanners.");
     }
 
-    /// Moves a finding to the quarantine vault; the plan sheet shows what moves first.
-    function quarantineFinding(finding) {
-        page.write("q:" + finding.path, "quarantine-add", [finding.threat, finding.path], () => {
-            if (page.scanOutcome)
-                page.scanOutcome = Object.assign({}, page.scanOutcome, {
-                    threats: page.scanOutcome.threats.filter(t => t.path !== finding.path)
-                });
-            page.loadQuarantine();
-            page.loadSummary();
-        }, "Moved to quarantine.");
+    /// Approves, repairs or quarantines a finding (or "checks": every Check); the plan sheet shows it first.
+    function settle(action, ref) {
+        page.setNote("findings", null);
+        page.write("f:" + ref, "finding-do", [action, ref], result => {
+            if (!Logic.envelope(result).ok)
+                return;
+            page.scanOutcome = Reports.withoutFinding(page.scanOutcome, ref);
+            page.setNote("findings", { message: result.output.message, failed: false });
+            page.reloadAll();
+            page.loadVerify();
+        }, "Done.");
     }
 
     /// Counts what a scan of `folder` would look at (the `--dry-run` plan), for the line under the choice.

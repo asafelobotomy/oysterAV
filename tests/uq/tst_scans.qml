@@ -109,17 +109,17 @@ PageHarness {
         function test_quarantining_a_finding_asks_with_a_plan_and_removes_it_from_the_list() {
             choose("/home/user/Downloads");
             root.press(root.named("scan-button"));
-            tryVerify(() => root.named("quarantine-/home/user/Downloads/bad.exe") !== null);
+            tryVerify(() => root.named("quarantine-1a2b3c4d5e6f") !== null);
             root.fakeCtx.confirms = false;
-            root.press(root.named("quarantine-/home/user/Downloads/bad.exe"));
-            tryVerify(() => root.runs("quarantine-add").length === 1);
+            root.press(root.named("quarantine-1a2b3c4d5e6f"));
+            tryVerify(() => root.runs("finding-do").length === 1);
             wait(50);
-            verify(root.named("quarantine-/home/user/Downloads/bad.exe") !== null, "declining changes nothing");
+            verify(root.named("quarantine-1a2b3c4d5e6f") !== null, "declining changes nothing");
             root.fakeCtx.confirms = true;
-            root.press(root.named("quarantine-/home/user/Downloads/bad.exe"));
-            tryVerify(() => root.runs("quarantine-add").length === 2);
-            compare(root.runs("quarantine-add")[1][2], ["Win.Test.EICAR_HDB-1", "/home/user/Downloads/bad.exe"]);
-            tryVerify(() => root.named("quarantine-/home/user/Downloads/bad.exe") === null);
+            root.press(root.named("quarantine-1a2b3c4d5e6f"));
+            tryVerify(() => root.runs("finding-do").length === 2);
+            compare(root.runs("finding-do")[1][2], ["quarantine", "1a2b3c4d5e6f"]);
+            tryVerify(() => root.named("quarantine-1a2b3c4d5e6f") === null);
             tryVerify(() => root.runs("quarantine-list").length >= 1, 2000, "the quarantine is read again");
         }
 
@@ -140,9 +140,9 @@ PageHarness {
             const page = root.pageLoader.item;
             const result = { findings: [
                 { pack: "rkhunter", path: "/usr/bin/ls", threat_name: "rkhunter-warning", severity: "info", note: "Changed by a package update (coreutils)." },
-                { pack: "rkhunter", path: "system", threat_name: "rkhunter-warning", severity: "low", message: "Warning: Changes found in the group file for group 'kvm':", note: "Someone was added to or removed from the kvm group." },
+                { pack: "rkhunter", path: "system", threat_name: "rkhunter-warning", severity: "low", ref: "bbbbbbbbbbbb", message: "Warning: Changes found in the group file for group 'kvm':", note: "Someone was added to or removed from the kvm group." },
                 { pack: "clamav", path: "/home/user/.local/share/oysterav/x.yara", threat_name: "Html.Downloader.Satan", severity: "info", resolved: true, can_quarantine: false },
-                { pack: "clamav", path: "/home/user/odd.doc", threat_name: "Sanesecurity.Badmacro.UNOFFICIAL", severity: "medium", can_quarantine: true, note: "Matched a community rule." }
+                { pack: "clamav", path: "/home/user/odd.doc", threat_name: "Sanesecurity.Badmacro.UNOFFICIAL", severity: "medium", can_quarantine: true, ref: "aaaaaaaaaaaa", note: "Matched a community rule." }
             ], pack_errors: [], state: "completed" };
             page.scanKind = "rootkit";
             page.scanState = { kind: "rootkit", label: "Rootkit check", percent: 100, stage: "", done: true, result: result };
@@ -153,8 +153,34 @@ PageHarness {
             verify(root.shown("Check · Changes found in the group file for group 'kvm'") !== null);
             verify(root.shown("Someone was added to or removed from the kvm group.") !== null, "the advice is shown");
             verify(root.showing("coreutils") === null, "notes aren't listed as things to do");
-            verify(root.named("quarantine-/home/user/odd.doc") !== null);
-            verify(root.named("quarantine-system") === null || !root.named("quarantine-system").visible);
+            verify(root.named("quarantine-aaaaaaaaaaaa") !== null);
+            verify(root.named("quarantine-bbbbbbbbbbbb") === null || !root.named("quarantine-bbbbbbbbbbbb").visible);
+        }
+
+        function test_approving_and_repairing_take_a_finding_off_the_list() {
+            const page = root.pageLoader.item;
+            const check = ref => ({ pack: "rkhunter", path: "system", threat_name: "rkhunter-warning", severity: "low", ref: ref, message: "Warning: " + ref });
+            const result = { findings: [
+                { pack: "rkhunter", path: "/usr/bin/cat", threat_name: "rkhunter-warning", severity: "medium", ref: "cccccccccccc", repair_package: "coreutils", message: "Warning: The file properties have changed:" },
+                check("dddddddddddd"), check("eeeeeeeeeeee")
+            ], pack_errors: [], state: "completed" };
+            page.scanKind = "rootkit";
+            page.scanState = { kind: "rootkit", label: "Rootkit check", percent: 100, stage: "", done: true, result: result };
+            page.scanOutcome = Logic.scanOutcome(page.scanState, { code: 1 });
+            tryVerify(() => root.named("repair-cccccccccccc") !== null && root.named("repair-cccccccccccc").visible);
+            compare(root.named("repair-dddddddddddd"), null, "Repair only where a reinstall is the fix");
+            root.fakeCtx.commands["finding-do"] = { code: 1, error: "exit code 1", output: { ok: false, error: "coreutils is not installed" } };
+            root.press(root.named("repair-cccccccccccc"));
+            tryVerify(() => root.shown("coreutils is not installed") !== null);
+            verify(root.named("repair-cccccccccccc") !== null, "a failure keeps the finding");
+            root.fakeCtx.commands["finding-do"] = { code: 0, error: "", output: { ok: true, handled: 2, message: "Approved 2 checks." } };
+            root.press(root.named("approve-checks"));
+            tryVerify(() => root.named("approve-dddddddddddd") === null);
+            compare(root.runs("finding-do")[1][2], ["approve", "checks"]);
+            verify(root.shown("Approved 2 checks.") !== null);
+            compare(root.named("verdict-rootkit").text, "No threats found. 1 thing to check.");
+            root.press(root.named("approve-cccccccccccc"));
+            tryCompare(root.named("verdict-rootkit"), "text", "Everything found is dealt with.");
         }
 
         function test_only_one_thing_runs_at_a_time() {

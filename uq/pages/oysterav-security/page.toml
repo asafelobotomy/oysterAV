@@ -247,11 +247,11 @@ output = "json"
 timeout_ms = 30000
 
 [[command]]
-id = "preview-quarantine-add"
-argv = ["/usr/bin/oyst-cli", "quarantine", "add", "--dry-run", "--json", "--threat"]
+id = "preview-finding"
+argv = ["/usr/bin/oyst-cli", "finding", "do", "--dry-run", "--json"]
 output = "json"
-timeout_ms = 10000
-args = [{ name = "threat", pattern = '^[A-Za-z0-9][A-Za-z0-9._:/+() -]{0,199}$' }, { name = "path", pattern = '^/[^\x00-\x1f\x7f]*$' }]
+timeout_ms = 20000
+args = [{ name = "handling", pattern = '^(approve|repair|quarantine|unapprove)$' }, { name = "ref", pattern = '^([0-9a-f]{12}|checks)$' }]
 
 [[command]]
 id = "preview-harden"
@@ -332,16 +332,19 @@ argv = ["/usr/bin/oyst-cli", "freshclam", "update", "--json"]
 output = "json"
 timeout_ms = 600000
 
-# ---- Quarantine -------------------------------------------------------------------------------
+# ---- What a scan found ------------------------------------------------------------------------
+# One finding by the name `finding list` gives it, or every "Check" of the last scan. A repair
+# reinstalls the file's package (oysterAV's helper asks for the password).
 [[command]]
-id = "quarantine-add"
-argv = ["/usr/bin/oyst-cli", "quarantine", "add", "--confirm", "--json", "--threat"]
+id = "finding-do"
+argv = ["/usr/bin/oyst-cli", "finding", "do", "--confirm", "--json"]
 output = "json"
-timeout_ms = 30000
-args = [{ name = "threat", pattern = '^[A-Za-z0-9][A-Za-z0-9._:/+() -]{0,199}$' }, { name = "path", pattern = '^/[^\x00-\x1f\x7f]*$' }]
-confirm = "Move this file to the quarantine vault? It was flagged as %s."
-preview = "preview-quarantine-add"
+timeout_ms = 600000
+args = [{ name = "handling", pattern = '^(approve|repair|quarantine|unapprove)$' }, { name = "ref", pattern = '^([0-9a-f]{12}|checks)$' }]
+confirm = "Do you want oysterAV to %s this?"
+preview = "preview-finding"
 
+# ---- Quarantine -------------------------------------------------------------------------------
 [[command]]
 id = "quarantine-restore"
 argv = ["/usr/bin/oyst-cli", "quarantine", "restore", "--confirm", "--json"]

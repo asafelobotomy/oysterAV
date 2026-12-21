@@ -63,15 +63,7 @@ COMMANDS: dict[str, list[str]] = {
         "--dry-run",
         "--json",
     ],
-    "preview-quarantine-add.json": [
-        "quarantine",
-        "add",
-        "{file}",
-        "--threat",
-        "Test.Threat",
-        "--dry-run",
-        "--json",
-    ],
+    "preview-finding.json": ["finding", "do", "approve", "checks", "--dry-run", "--json"],
     "preview-service.json": ["services", "set", "clamd", "on", "--dry-run", "--json"],
 }
 

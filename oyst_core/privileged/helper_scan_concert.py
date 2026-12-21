@@ -13,9 +13,11 @@ from pathlib import Path
 from typing import Any
 
 from oyst_core.packs.rkhunter_disable_tests import apply_disable_tests_overlay
+from oyst_core.packs.rkhunter_overlay import prune_overlay
 from oyst_core.privileged.helper_clamd import _parse_flag, _parse_multi
 from oyst_core.privileged.helper_setup_harden import _has_bool, _step
 from oyst_core.privileged.helper_validate import resolve_trusted_argv, resolve_trusted_binary
+from oyst_core.privileged.rkhunter_settle import settle_step
 
 _JOB_ID_RE = re.compile(r"^[0-9a-fA-F-]{8,64}$")
 _UNHIDE_MODES = frozenset({"sys", "brute", "quick", "check", "fork", "proc", "reverse"})
@@ -154,6 +156,7 @@ def run_scan_privileged_steps(argv: Sequence[str]) -> list[dict[str, Any]]:
     if _has_bool(argv, "rkh-overlay") and "rkhunter" in packs:
         try:
             result = apply_disable_tests_overlay([])
+            prune_overlay()
             steps.append(
                 _step(
                     "rkhunter-overlay",
@@ -195,6 +198,8 @@ def run_scan_privileged_steps(argv: Sequence[str]) -> list[dict[str, Any]]:
             step["report_path"] = report
             step["pack"] = pack
             steps.append(step)
+            if pack == "rkhunter" and ok:
+                steps.append(settle_step(out))
         except (OSError, ValueError) as exc:
             steps.append(_step(f"scan-{pack}", ok=False, message=str(exc), soft_fail=True))
     return steps

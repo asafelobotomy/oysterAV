@@ -343,6 +343,7 @@ RPC methods invoked from GTK widgets (via `OystClient`) have CLI commands. Dashb
 | `status.assess` | `oyst-cli status assess --json` (Dashboard health banner) |
 | `history.list` | `oyst-cli history --json` |
 | `history.get` | `oyst-cli history show <job_id> --json` |
+| `finding.do` | `oyst-cli finding do` |
 | `history.handle_open` | `oyst-cli history handle-open` |
 | `history.delete` | `oyst-cli history delete` |
 | `history.delete_all` | `oyst-cli history delete-all` |

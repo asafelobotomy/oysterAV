@@ -278,3 +278,14 @@ def test_upkeep_expires_by_age_but_never_by_size(system: Path) -> None:
     assert store.purge() == {"ok": True, "expired": [], "over_cap": []}
     later = datetime.now() + timedelta(days=91)
     assert sorted(store.purge(now=later)["expired"]) == sorted([first.id, second.id])
+
+
+def test_a_file_is_approved_where_it_is_by_an_administrator(system: Path) -> None:
+    file = _bad(system)
+    sha = quarantine_allow.approve_file(str(file), "PUA.Tool")
+    assert file.exists()
+    [row] = quarantine_allow.list_allowed()
+    assert (row["sha256"], row["name"], row["threat_name"]) == (sha, "bad.sh", "PUA.Tool")
+    assert quarantine_allow.is_allowed(str(file))
+    reply = sysvault.call_helper("vault-admin", ["allow", "not-a-sha"])
+    assert reply["ok"] is False

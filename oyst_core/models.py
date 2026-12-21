@@ -108,6 +108,10 @@ class Finding(BaseModel):
     note: str = ""
     # Whether oysterAV would move this file to quarantine (exists, malware pack, not refused).
     can_quarantine: bool = False
+    # Names the finding for `oyst-cli finding do`; the same from one scan to the next.
+    ref: str = ""
+    # The package whose reinstall puts this altered file back ("" when that isn't the fix).
+    repair_package: str = ""
 
 
 class PackError(BaseModel):

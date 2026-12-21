@@ -140,6 +140,14 @@ def handle_history_handle_open(params: dict[str, Any], _ctx: RpcContext) -> Any:
     )
 
 
+def handle_finding_do(params: dict[str, Any], _ctx: RpcContext) -> Any:
+    """Approve, repair, quarantine or unapprove one finding (finding_actions.py)."""
+    from oyst_core.finding_actions import plan_action, run_action
+
+    action, ref = req_str(params, "action"), req_str(params, "ref")
+    return plan_action(action, ref) if opt_bool(params, "dry_run") else run_action(action, ref)
+
+
 def handle_history_delete(params: dict[str, Any], ctx: RpcContext) -> Any:
     return ctx.event_log.delete_scan(opt_str(params, "job_id") or "")
 

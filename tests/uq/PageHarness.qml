@@ -39,7 +39,7 @@ Item {
     }
 
     function protectedSummary() {
-        return summary({ state: "ok", reasons: [], open_findings: 0, signature_age_hours: 5.4, signatures_stale: false });
+        return summary({ state: "ok", reasons: [], open_findings: 0, to_handle: [], signature_age_hours: 5.4, signatures_stale: false });
     }
 
     /// `config show`; `changes` maps a key to its new value (the file then holds it).
@@ -56,7 +56,7 @@ Item {
             { event: "progress", stage: "Starting", percent: 0 },
             { event: "progress", stage: "clamav", percent: 0 },
             { event: "progress", stage: "clamav", percent: 60 },
-            { event: "result", job_id: "j9", profile: "quick", paths: ["/home/user/Downloads"], findings: [{ pack: "clamav", path: "/home/user/Downloads/bad.exe", threat_name: "Win.Test.EICAR_HDB-1", severity: "high", quarantined: false, resolved: false }], pack_errors: [], clean: false, state: "completed" }
+            { event: "result", job_id: "j9", profile: "quick", paths: ["/home/user/Downloads"], findings: [{ pack: "clamav", path: "/home/user/Downloads/bad.exe", threat_name: "Win.Test.EICAR_HDB-1", severity: "high", ref: "1a2b3c4d5e6f", can_quarantine: true, quarantined: false, resolved: false }], pack_errors: [], clean: false, state: "completed" }
         ];
     }
 
@@ -92,7 +92,7 @@ Item {
             "scan-folder": { code: 1, error: "exit code 1", output: null },
             "rootkit-check": { code: 0, output: null },
             "scan-cancel": ok({ ok: true }),
-            "quarantine-add": ok({ id: 2, sha256: "x" }),
+            "finding-do": ok({ ok: true, handled: 1, message: "Moved to quarantine." }),
             "quarantine-restore": ok({ ok: true, entry_id: 1, dest: "/home/user/Downloads/bad.exe" }),
             "quarantine-delete": ok({ ok: true, entry_id: 1 }),
             "quarantine-purge": ok({ ok: true, entry_id: "all", deleted: 2, failed: [], strays: 0 }),
@@ -121,7 +121,7 @@ Item {
     FakeContext {
         id: fake
         commands: root.answers()
-        confirmed: ["quarantine-add", "quarantine-restore", "quarantine-delete", "quarantine-purge", "quarantine-reconcile", "service-set", "rootkit-check", "schedule-disable", "schedule-run", "setup-run", "setup-run-basic", "fw-turn", "fw-use", "fw-policy", "fw-rule-add", "fw-rule-remove", "fw-rule-change", "fw-zone-port", "fw-zone-service", "harden-set", "fw-apps"]
+        confirmed: ["finding-do", "quarantine-restore", "quarantine-delete", "quarantine-purge", "quarantine-reconcile", "service-set", "rootkit-check", "schedule-disable", "schedule-run", "setup-run", "setup-run-basic", "fw-turn", "fw-use", "fw-policy", "fw-rule-add", "fw-rule-remove", "fw-rule-change", "fw-zone-port", "fw-zone-service", "harden-set", "fw-apps"]
         events: ({
             "scan-folder": root.threatEvents(),
             "rootkit-check": root.cleanEvents()

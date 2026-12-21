@@ -59,6 +59,8 @@ class SupportsOystClient(Protocol):
     def terminal_export(self, path: str, *, fmt: str = "txt") -> dict[str, Any]: ...
     def history_list(self, limit: int = 20) -> list[dict[str, Any]]: ...
     def history_get(self, job_id: str) -> dict[str, Any]: ...
+    def finding_do(self, action: str, ref: str) -> dict[str, Any]: ...
+
     def history_handle_open(
         self,
         job_id: str,
@@ -226,6 +228,14 @@ def request_history_list(
 
 def request_history_get(client: SupportsOystClient, job_id: str) -> dict[str, Any]:
     return client.history_get(job_id)
+
+
+def request_finding_do(client: SupportsOystClient, action: str, ref: str) -> dict[str, Any]:
+    """Approve or repair a finding; a refusal is raised so the window shows its words."""
+    result = client.finding_do(action, ref)
+    if not result.get("ok"):
+        raise RuntimeError(str(result.get("error") or "that didn't work"))
+    return result
 
 
 def request_history_handle_open(
