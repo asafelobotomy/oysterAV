@@ -26,9 +26,10 @@ SSHD_PATHS = (Path("/usr/bin/sshd"), Path("/usr/sbin/sshd"))
 # systemd's ConditionNeedsUpdate= stamps (systemd-update-done.service), owned by no package.
 KNOWN_STAMPS = frozenset({"/etc/.updated", "/var/.updated"})
 PRIVILEGED_GROUPS = frozenset({"root", "wheel", "sudo", "adm", "docker", "disk", "shadow"})
-_MAX_PACKAGES = 40
+_BATCH = 40
 _OWNED = re.compile(r"^(/.+) is owned by (\S+) \S+$")
 _ALTERED = re.compile(r"^warning: (\S+): (/.+?) \((.+)\)$")
+_CHECKED = re.compile(r"^(\S+): \d+ total files")
 _NAMED = re.compile(r"(User|Group) '([^']+)' has been (added|removed)")
 _GROUP_CHANGED = re.compile(r"Changes found in the group file for group '([^']+)'")
 
@@ -39,6 +40,10 @@ PACKAGE_NOTE = (
 ALTERED_NOTE = (
     "This file belongs to {pkg} but no longer matches what the package installed ({why}). If "
     "you didn't change it, reinstall {pkg}."
+)
+UNCHECKED_NOTE = (
+    "This file belongs to {pkg}, but oysterAV couldn't check it against the package. If you "
+    "didn't change it, run the check again or reinstall {pkg}."
 )
 UNOWNED_NOTE = (
     "No installed package explains this change. If you didn't make it, look at the file. "
@@ -92,18 +97,24 @@ def package_owners(paths: list[str]) -> dict[str, str]:
     return owners
 
 
-def altered_files(packages: set[str]) -> dict[str, str]:
-    """{path: why} for files that no longer match their package (``pacman -Qkk``)."""
+def altered_files(packages: set[str]) -> tuple[dict[str, str], set[str]]:
+    """({path: why} for files that no longer match their package, the packages pacman
+    actually checked). ``pacman -Qkk`` ends each package with "pkg: N total files"; a package
+    without that line (timeout, pacman error) was not verified, so its files prove nothing."""
     pacman = _pacman()
     if not pacman or not packages:
-        return {}
+        return {}, set()
     altered: dict[str, str] = {}
-    names = sorted(packages)[:_MAX_PACKAGES]
-    for line in _run([pacman, "-Qkk", "--", *names]).splitlines():
-        match = _ALTERED.match(line.strip())
-        if match:
-            altered.setdefault(match.group(2), match.group(3))
-    return altered
+    checked: set[str] = set()
+    names = sorted(packages)
+    for start in range(0, len(names), _BATCH):
+        for line in _run([pacman, "-Qkk", "--", *names[start : start + _BATCH]]).splitlines():
+            line = line.strip()
+            if match := _ALTERED.match(line):
+                altered.setdefault(match.group(2), match.group(3))
+            elif match := _CHECKED.match(line):
+                checked.add(match.group(1))
+    return altered, checked
 
 
 def sysusers_names() -> dict[str, str]:
@@ -126,8 +137,14 @@ def sysusers_names() -> dict[str, str]:
     return names
 
 
-def _grade_file(finding: Finding, owners: dict[str, str], altered: dict[str, str]) -> None:
+def _grade_file(
+    finding: Finding, owners: dict[str, str], altered: dict[str, str], checked: set[str]
+) -> None:
     pkg = owners.get(finding.path)
+    if pkg and pkg not in checked:
+        finding.severity = max(finding.severity, FindingSeverity.MEDIUM, key=_rank)
+        finding.note = UNCHECKED_NOTE.format(pkg=pkg)
+        return
     if finding.path in KNOWN_STAMPS:
         finding.severity = FindingSeverity.INFO
         finding.note = STAMP_NOTE
@@ -175,7 +192,7 @@ def grade_system_findings(findings: list[Finding]) -> None:
     file_kinds = ("rkhunter-warning", "rkhunter-hidden", "rkhunter-script-replacement")
     files = [f for f in findings if f.threat_name in file_kinds and f.path.startswith("/")]
     owners = package_owners(sorted({f.path for f in files}))
-    altered = altered_files(set(owners.values()))
+    altered, checked = altered_files(set(owners.values()))
     declared = sysusers_names()
     file_ids = {id(f) for f in files}
     for finding in findings:
@@ -196,7 +213,7 @@ def grade_system_findings(findings: list[Finding]) -> None:
             finding.severity = FindingSeverity.LOW
             finding.note = DEV_NOTE
         elif id(finding) in file_ids:
-            _grade_file(finding, owners, altered)
+            _grade_file(finding, owners, altered, checked)
         if not finding.note:
             finding.note = UNEXPLAINED_NOTE
 

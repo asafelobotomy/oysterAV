@@ -55,9 +55,13 @@ def host(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
             lines += [f"error: No package owns {p}" for p in argv[3:] if p not in owned]
             return "\n".join(lines)
         assert argv[1] == "-Qkk"
-        return (
-            "warning: grep: /usr/bin/egrep (SHA256 checksum mismatch)\n"
-            "grep: 9 total files, 1 altered file"
+        out = [f"{pkg}: 9 total files, 0 altered files" for pkg in argv[3:] if pkg != "grep"]
+        return "\n".join(
+            [
+                *out,
+                "warning: grep: /usr/bin/egrep (SHA256 checksum mismatch)",
+                "grep: 9 total files, 1 altered file",
+            ]
         )
 
     monkeypatch.setattr(finding_grade_system, "_run", fake_run)
@@ -158,3 +162,26 @@ def test_refused_or_missing_files_never_offer_quarantine(tmp_path: Path, monkeyp
     assert not gone.can_quarantine and "no longer there" in gone.note
     assert not refused.can_quarantine
     assert refused.note.startswith("Can't be quarantined: it is a system program")
+
+
+def test_a_package_pacman_did_not_check_is_not_a_note(host: Path, monkeypatch) -> None:
+    monkeypatch.setattr(finding_grade_system, "_run", _without_checks(finding_grade_system._run))
+    findings = grade_findings(RKHunterPack().parse_findings(RKHUNTER_OUTPUT))
+    assert findings[0].severity == FindingSeverity.MEDIUM
+    assert "couldn't check it" in findings[0].note
+
+
+def _without_checks(run):
+    """pacman -Qkk that timed out: ownership answers, but no package reports a total."""
+
+    def fake(argv: list[str]) -> str:
+        return run(argv) if argv[1] == "-Qo" else ""
+
+    return fake
+
+
+@pytest.mark.parametrize(("given", "grade"), [("info", "info"), ("medium", "low")])
+def test_lynis_score_is_a_note_or_a_check(given: str, grade: str) -> None:
+    score = Finding(pack="lynis", path="system", threat_name="hardening-index:50", severity=given)
+    grade_findings([score])
+    assert score.severity == grade and score.note

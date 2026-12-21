@@ -42,6 +42,7 @@ HEURISTIC_NOTE = (
 LYNIS_NOTE = (
     "Lynis scores how hardened this system is, out of 100. Hardening lists what to improve."
 )
+LYNIS_LOW_NOTE = "Lynis scores this system's hardening low. Hardening lists what to improve."
 TEST_NOTE = "A harmless test file used to check that virus scanners work."
 THREAT_NOTE = "Matched known malware. Quarantine it, then delete it once you're sure."
 
@@ -111,7 +112,10 @@ def grade_findings(findings: Iterable[Finding]) -> list[Finding]:
         if finding.pack in MALWARE_PACKS or finding.pack == "yara":
             grade_malware(finding)
         elif finding.pack == "lynis" and not finding.note:
-            finding.note = LYNIS_NOTE
+            # A low score (under 65) is worth a look, never a threat; otherwise just a note.
+            low = finding.severity != FindingSeverity.INFO
+            finding.severity = FindingSeverity.LOW if low else FindingSeverity.INFO
+            finding.note = LYNIS_LOW_NOTE if low else LYNIS_NOTE
     grade_system_findings([f for f in out if f.pack == "rkhunter"])
     return out
 
