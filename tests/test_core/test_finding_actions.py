@@ -120,14 +120,17 @@ def test_a_malware_hit_is_approved_by_its_content(home: Path) -> None:
     assert not run_action("unapprove", approved["ref"])["ok"]
 
 
-def test_a_file_that_changed_after_the_scan_is_not_approved(home: Path) -> None:
+@pytest.mark.parametrize("action", ["approve", "quarantine"])
+def test_a_file_that_changed_after_the_scan_is_left_alone(home: Path, action: str) -> None:
     file = home / "tool.bin"
     file.write_text("mine")
     hit = Finding(pack="clamav", path=str(file), threat_name="PUA.Tool", severity=MEDIUM)
+    hit.can_quarantine = True
     [row] = save(hit, at=datetime.now() - timedelta(hours=1))
-    assert "changed after the scan" in run_action("approve", row["ref"])["error"]
+    assert "changed after the scan" in run_action(action, row["ref"])["error"]
+    assert file.read_text() == "mine"
     file.unlink()
-    assert "no longer there" in plan_action("approve", row["ref"])["reason"]
+    assert "no longer there" in plan_action(action, row["ref"])["reason"]
 
 
 def test_quarantine_only_what_may_move(home: Path) -> None:

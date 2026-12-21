@@ -13,7 +13,7 @@ import subprocess  # nosec B404 - fixed pacman argv, no shell
 from pathlib import Path
 from typing import Any
 
-from oyst_core.finding_grade_system import altered_files
+from oyst_core.finding_grade_system import REPAIRABLE, altered_files
 from oyst_core.privileged.helper_setup_harden import _secure_env, _step
 from oyst_core.privileged.helper_validate import resolve_trusted_binary
 from oyst_core.privileged.rkhunter_settle import refresh_snapshot, snapshot_paths
@@ -75,7 +75,7 @@ def reinstall_step(name: str) -> dict[str, Any]:
         after, checked = altered_files({name})
         # Still absent after a reinstall means pacman is told to leave it out (NoExtract).
         left = {p for p, why in after.items() if "No such file" not in why}
-        if name not in checked or any(p.startswith("/usr/") for p in left & set(before)):
+        if name not in checked or any(p.startswith(REPAIRABLE) for p in left & set(before)):
             return _step(
                 step_id, ok=False, message=f"{name} still doesn't match after reinstalling"
             )

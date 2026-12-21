@@ -188,6 +188,23 @@ def test_lynis_score_is_a_note_or_a_check(given: str, grade: str) -> None:
     assert score.severity == grade and score.note
 
 
+def test_an_edited_setting_is_not_offered_a_repair(monkeypatch: pytest.MonkeyPatch) -> None:
+    path = "/etc/ssh/ssh_config"
+    monkeypatch.setattr(finding_grade_system, "package_owners", lambda _p: {path: "openssh"})
+    monkeypatch.setattr(
+        finding_grade_system, "altered_files", lambda _p: ({path: "Size mismatch"}, {"openssh"})
+    )
+    edited = Finding(
+        pack="rkhunter",
+        path=path,
+        threat_name="rkhunter-warning",
+        severity=FindingSeverity.HIGH,
+        message="Warning: The file properties have changed:",
+    )
+    grade_findings([edited])
+    assert edited.repair_package == "" and "reinstalling won't undo it" in edited.note
+
+
 def test_the_note_names_the_content_change_before_the_time(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(finding_grade_system, "_pacman", lambda: "/usr/bin/pacman")
     monkeypatch.setattr(

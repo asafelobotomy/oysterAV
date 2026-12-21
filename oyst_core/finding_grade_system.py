@@ -45,6 +45,12 @@ ALTERED_NOTE = (
     "This file belongs to {pkg} but no longer matches what the package installed ({why}). If "
     "you didn't change it, Repair reinstalls {pkg}."
 )
+ALTERED_CONFIG_NOTE = (
+    "This file belongs to {pkg} and was edited after it was installed ({why}). Fine if you or an "
+    "app changed a setting. pacman keeps edited settings, so reinstalling won't undo it."
+)
+# Where a reinstall puts the package's own copy back; edited files in /etc are kept by pacman.
+REPAIRABLE = ("/usr/", "/opt/")
 UNCHECKED_NOTE = (
     "This file belongs to {pkg}, but oysterAV couldn't check it against the package. If you "
     "didn't change it, run the check again or reinstall {pkg}."
@@ -179,8 +185,10 @@ def _grade_file(
         finding.note = PACKAGE_NOTE.format(pkg=pkg)
     elif pkg:
         finding.severity = FindingSeverity.MEDIUM
-        finding.note = ALTERED_NOTE.format(pkg=pkg, why=altered[finding.path])
-        finding.repair_package = pkg
+        repairs = finding.path.startswith(REPAIRABLE)
+        note = ALTERED_NOTE if repairs else ALTERED_CONFIG_NOTE
+        finding.note = note.format(pkg=pkg, why=altered[finding.path])
+        finding.repair_package = pkg if repairs else ""
     elif "does not exist on the system" in finding.message:
         finding.severity = FindingSeverity.LOW
         finding.note = REMOVED_NOTE
@@ -269,6 +277,7 @@ def grade_system_findings(findings: list[Finding]) -> None:
 
 
 __all__ = [
+    "REPAIRABLE",
     "altered_files",
     "grade_system_findings",
     "official_files",

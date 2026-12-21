@@ -84,7 +84,7 @@ def _refusal(action: str, targets: list[Found]) -> str:
             return "Reinstalling a package doesn't fix this."
         if action == "quarantine" and not finding.get("can_quarantine"):
             return "oysterAV won't move this file."
-        if action == "approve" and path.startswith("/"):
+        if action != "repair" and path.startswith("/"):
             if finding.get("pack") in FILE_PACKS and not os.path.isfile(path):
                 return "The file is no longer there."
             if _changed_since(path, started):
