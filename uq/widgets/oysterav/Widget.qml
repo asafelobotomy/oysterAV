@@ -68,11 +68,21 @@ Item {
         });
     }
 
-    Component.onCompleted: refresh()
+    // Quick settings is open (uQ keeps the tile loaded while it is closed; a uQ without ctx.view
+    // counts as open). Each look starts oyst-cli, so a closed tile doesn't look.
+    readonly property bool onScreen: !widget.ctx || !widget.ctx.view || widget.ctx.view.shown
+
+    property bool ready: false
+
+    Component.onCompleted: {
+        widget.ready = true;
+        widget.refresh();
+    }
+    onOnScreenChanged: if (widget.ready && widget.onScreen) widget.refresh()
 
     Timer {
         interval: 60000
-        running: true
+        running: widget.onScreen
         repeat: true
         onTriggered: widget.refresh()
     }
