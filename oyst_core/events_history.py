@@ -8,7 +8,7 @@ from datetime import datetime
 from typing import Any
 
 from oyst_core.audit import redact_paths
-from oyst_core.finding_status import open_findings_count, scan_is_clean
+from oyst_core.finding_status import open_findings_count, open_threats_count, scan_is_clean
 
 
 class EventHistoryMixin:
@@ -42,6 +42,7 @@ class EventHistoryMixin:
             state = "completed"
             has_errors = False
             open_count: int | None = None
+            threat_count: int | None = None
             result_raw = raw.get("result_json")
             if isinstance(result_raw, str) and result_raw:
                 try:
@@ -56,6 +57,7 @@ class EventHistoryMixin:
                     findings = parsed.get("findings")
                     if isinstance(findings, list):
                         open_count = open_findings_count(findings)
+                        threat_count = open_threats_count(findings)
             findings_count = int(raw["findings_count"] or 0)
             out.append(
                 {
@@ -68,6 +70,9 @@ class EventHistoryMixin:
                     "findings_count": findings_count,
                     "open_findings_count": (
                         open_count if open_count is not None else findings_count
+                    ),
+                    "open_threats_count": (
+                        threat_count if threat_count is not None else findings_count
                     ),
                     "state": state,
                     "has_errors": has_errors,

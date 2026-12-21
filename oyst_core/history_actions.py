@@ -124,7 +124,8 @@ def handle_open_findings(
         threat = str(finding.get("threat_name") or "")
         message = str(finding.get("message") or "")
 
-        if quarantine and pack in MALWARE_PACKS and path and path != "system":
+        movable = finding.get("can_quarantine") is not False or "note" not in finding
+        if quarantine and movable and pack in MALWARE_PACKS and path and path != "system":
             try:
                 result = quarantine_and_patch(
                     path,

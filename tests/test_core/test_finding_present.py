@@ -38,7 +38,7 @@ def _finding(
 
 def test_summarize_clean_and_handled() -> None:
     assert summarize_findings_badge([]) == "Clean"
-    assert summarize_findings_badge([_finding()]) == "1 finding(s)"
+    assert summarize_findings_badge([_finding()]) == "1 to check"
     handled = _finding()
     handled["resolved"] = True
     assert summarize_findings_badge([handled]) == "1 handled"

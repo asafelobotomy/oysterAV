@@ -198,7 +198,7 @@ def severity_css_class(severity: str) -> str:
     match severity.lower():
         case "critical" | "high":
             return "error"
-        case "medium":
+        case "medium" | "low":
             return "warning"
         case _:
             return "success"

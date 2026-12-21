@@ -10,6 +10,7 @@
     "clean": false,
     "findings_count": 1,
     "open_findings_count": 1,
+    "open_threats_count": 1,
     "state": "completed",
     "has_errors": false
   }

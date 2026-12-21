@@ -318,15 +318,41 @@ function scanLine(state) {
     return state.stage === "Starting" ? "Starting " + state.label + "…" : state.label + ": " + state.stage + pct;
 }
 
+// How a finding is graded (oyst_core/finding_grade.py): only Threat turns the verdict red.
+var GRADES = { critical: "Threat", high: "Threat", medium: "Suspicious", low: "Check", info: "Note" };
+var MALWARE = ["clamav", "maldet"];
+
 function findings(result) {
     var list = result && Array.isArray(result.findings) ? result.findings : [];
     return list.slice(0, MAX_ROWS).filter(isObject).map(function (f) {
-        return { pack: clip(f.pack || ""), path: clip(f.path || ""), threat: clip(f.threat_name || "unknown"), quarantined: f.quarantined === true, resolved: f.resolved === true };
+        var malware = MALWARE.indexOf(f.pack) >= 0;
+        var sev = GRADES[f.severity] ? f.severity : (malware ? "high" : "medium");
+        // Scans from before 0.26.0 carry no can_quarantine: offer it for malware hits as before.
+        var movable = f.can_quarantine === undefined ? malware : f.can_quarantine === true;
+        // A malware hit is named by its signature; a system check by what it saw, without "Warning:".
+        var said = String(f.message || "").replace(/^Warning:\s*/, "").replace(/:$/, "");
+        var title = malware || said === "" ? (f.threat_name || "unknown") : said;
+        return { pack: clip(f.pack || ""), path: clip(f.path || ""), threat: clip(f.threat_name || "unknown"), title: clip(title), quarantined: f.quarantined === true, resolved: f.resolved === true, severity: sev, grade: GRADES[sev], isThreat: GRADES[sev] === "Threat", note: clip(f.note || ""), canQuarantine: movable };
     });
 }
 
-/// What a finished scan says: {message, failed, threats: [{path, threat, ...}]}. `done` is the stream's
-/// own result (code, error); the scan's JSON is what tells clean from infected.
+/// Still needs someone: not quarantined, not resolved, and more than a note.
+function isOpen(f) {
+    return !f.quarantined && !f.resolved && f.severity !== "info";
+}
+
+/// "2 threats found. 3 more to check." / "No threats found. 3 things to check."
+function verdict(open) {
+    var threats = open.filter(function (f) { return f.isThreat; }).length;
+    var checks = open.length - threats;
+    if (threats > 0)
+        return plural(threats, "threat", "threats") + " found." + (checks > 0 ? " " + checks + " more to check." : "");
+    return "No threats found." + (checks > 0 ? " " + plural(checks, "thing", "things") + " to check." : "");
+}
+
+/// What a finished scan says: {message, failed, threatCount, threats: [{path, threat, ...}]}. `done` is
+/// the stream's own result (code, error); the scan's JSON is what tells clean from infected. `threats`
+/// holds every open finding, threats first, each with its grade and note.
 function scanOutcome(state, done) {
     var env = envelope(done);
     if (env.cancelled)
@@ -335,16 +361,17 @@ function scanOutcome(state, done) {
     if (!result) {
         var code = done && typeof done.code === "number" ? done.code : 0;
         var why = code === 3 ? "Another scan is already running." : (env.error || "The scan ended without a result.");
-        return { message: why, failed: true, threats: [] };
+        return { message: why, failed: true, threatCount: 0, threats: [] };
     }
-    var threats = findings(result).filter(function (f) { return !f.quarantined && !f.resolved; });
+    var open = findings(result).filter(isOpen).sort(function (a, b) { return (b.isThreat ? 1 : 0) - (a.isThreat ? 1 : 0); });
     var errs = Array.isArray(result.pack_errors) ? result.pack_errors.map(function (e) { return clip((e.pack || "scanner") + ": " + (e.error || "failed")); }) : [];
     if (result.state === "cancelled")
-        return { message: "The scan was cancelled.", failed: false, threats: [] };
-    var text = threats.length === 0 ? "No threats found." : plural(threats.length, "threat", "threats") + " found.";
+        return { message: "The scan was cancelled.", failed: false, threatCount: 0, threats: [] };
+    var text = verdict(open);
     if (errs.length > 0)
         text += " " + errs.slice(0, 3).join("; ") + (errs.length > 3 ? "; …" : "") + ".";
-    return { message: text, failed: errs.length > 0 && threats.length === 0, threats: threats };
+    var threatCount = open.filter(function (f) { return f.isThreat; }).length;
+    return { message: text, failed: errs.length > 0 && open.length === 0, threatCount: threatCount, threats: open };
 }
 
 function scanArgs(profile, folder) {

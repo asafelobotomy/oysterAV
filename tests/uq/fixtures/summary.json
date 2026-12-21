@@ -2,7 +2,7 @@
   "schema": 1,
   "state": "threat",
   "reasons": [
-    "1 unresolved finding in the last scan",
+    "1 threat found in the last scan",
     "no virus signatures found"
   ],
   "scanning": false,
@@ -12,6 +12,7 @@
   "last_scan_profile": "quick",
   "last_scan_state": "completed",
   "open_findings": 1,
+  "open_threats": 1,
   "signature_age_hours": null,
   "signatures_stale": true,
   "quarantine_count": 1,

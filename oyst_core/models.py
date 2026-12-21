@@ -104,6 +104,10 @@ class Finding(BaseModel):
     raw_line: str = ""
     quarantined: bool = False
     resolved: bool = False
+    # Plain words on what the finding means and what to do (finding_grade.py).
+    note: str = ""
+    # Whether oysterAV would move this file to quarantine (exists, malware pack, not refused).
+    can_quarantine: bool = False
 
 
 class PackError(BaseModel):

@@ -23,7 +23,8 @@ from oysterav.gui.finding_present import (
     format_severity_breakdown,
     group_by_pack,
     is_propupd_advisory,
-    is_quarantinable_path,
+    grade_word,
+    offers_quarantine,
     is_resolvable_finding,
     normalize_findings,
     pack_counts,
@@ -241,17 +242,20 @@ def _finding_row(
         sub_parts.append(row.path)
     if row.threat_name:
         sub_parts.append(row.threat_name)
-    if row.severity:
-        sub_parts.append(row.severity)
     subtitle = Gtk.Label(label=" · ".join(sub_parts) if sub_parts else row.pack, xalign=0)
     subtitle.add_css_class("dim-label")
     subtitle.set_wrap(True)
     subtitle.set_selectable(True)
     outer.append(subtitle)
 
-    sev = make_status_badge(row.severity.upper(), severity_css_class(row.severity))
+    sev = make_status_badge(grade_word(row.severity), severity_css_class(row.severity))
     sev.set_halign(Gtk.Align.START)
     outer.append(sev)
+    note = str(row.raw.get("note") or "")
+    if note:
+        advice = Gtk.Label(label=note, xalign=0)
+        advice.set_wrap(True)
+        outer.append(advice)
 
     actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
     msg = row.message
@@ -274,7 +278,7 @@ def _finding_row(
 
     if quarantined:
         actions.append(disabled_label_button("Quarantined"))
-    elif client is not None and is_quarantinable_path(path, pack):
+    elif client is not None and offers_quarantine(row.raw, path, pack):
 
         def on_quarantine() -> None:
             confirm_quarantine(window, client, row, on_status, job_id=job_id, on_refresh=on_refresh)
@@ -296,7 +300,11 @@ def _finding_row(
             confirm_resolve(window, client, row, on_status, job_id=job_id, on_refresh=on_refresh)
 
         actions.append(action_button("Resolve", on_resolve))
-    elif pack in _REVIEW_MANUAL_PACKS and not quarantined and not is_quarantinable_path(path, pack):
+    elif (
+        pack in _REVIEW_MANUAL_PACKS
+        and not quarantined
+        and not offers_quarantine(row.raw, path, pack)
+    ):
         if not is_propupd_advisory(row) and not is_resolvable_finding(row):
             hint = Gtk.Label(label="Review manually", xalign=0)
             hint.add_css_class("dim-label")

@@ -112,9 +112,9 @@ PageHarness {
             wait(50);
             verify(root.shown("The scan finished. No threats found.") === null);
             root.fakeCtx.confirms = true;
-            root.fakeCtx.commands["schedule-run"] = { code: 1, error: "exit code 1", output: { exit_code: 1, scan: { findings: [{ path: "/x", threat_name: "T" }] } } };
+            root.fakeCtx.commands["schedule-run"] = { code: 1, error: "exit code 1", output: { exit_code: 1, scan: { findings: [{ pack: "clamav", path: "/x", threat_name: "T", severity: "high" }] } } };
             root.press(root.named("schedule-run"));
-            tryVerify(() => root.shown("The scan found 1 threat. See Scans.") !== null);
+            tryVerify(() => root.shown("The scan finished. 1 threat found. See Scans.") !== null);
         }
 
         function test_protection_lists_the_services_and_their_state() {

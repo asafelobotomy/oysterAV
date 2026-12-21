@@ -50,16 +50,16 @@ def format_pack_breakdown(counts: dict[str, int]) -> str:
 
 
 def format_severity_breakdown(counts: dict[str, int]) -> str:
+    """ "Threat 1 · Suspicious 3 · Note 20", in grade order (critical and high are both Threat)."""
     if not counts:
         return "none"
-    order = ("critical", "high", "medium", "low", "info")
-    parts: list[str] = []
-    for key in order:
-        if key in counts:
-            parts.append(f"{key} {counts[key]}")
-    for key, n in sorted(counts.items()):
-        if key not in order:
-            parts.append(f"{key} {n}")
+    merged: dict[str, int] = {}
+    for key, n in counts.items():
+        word = grade_word(key)
+        merged[word] = merged.get(word, 0) + n
+    order = ("Threat", "Suspicious", "Check", "Note")
+    parts = [f"{word} {merged[word]}" for word in order if word in merged]
+    parts += [f"{word} {n}" for word, n in sorted(merged.items()) if word not in order]
     return " · ".join(parts)
 
 
@@ -70,12 +70,12 @@ def summarize_findings_badge(findings: list[dict[str, Any]]) -> str:
 
 def collapse_findings(findings: list[dict[str, Any]]) -> list[DisplayFinding]:
     """Collapse identical pack+message rows when count exceeds threshold."""
-    groups: dict[tuple[str, str], list[dict[str, Any]]] = {}
-    order: list[tuple[str, str]] = []
+    groups: dict[tuple[str, str, str], list[dict[str, Any]]] = {}
+    order: list[tuple[str, str, str]] = []
     for finding in findings:
         pack = str(finding.get("pack") or "?")
         message = str(finding.get("message") or finding.get("threat_name") or "Finding").strip()
-        key = (pack, message)
+        key = (pack, message, str(finding.get("severity") or ""))
         if key not in groups:
             groups[key] = []
             order.append(key)
@@ -140,6 +140,28 @@ def is_quarantinable_path(path: str, pack: str) -> bool:
         return Path(path).expanduser().is_file()
     except OSError:
         return False
+
+
+# The words people see for each grade (oyst_core/finding_grade.py); only Threat is red.
+GRADE_WORDS = {
+    "critical": "Threat",
+    "high": "Threat",
+    "medium": "Suspicious",
+    "low": "Check",
+    "info": "Note",
+}
+
+
+def grade_word(severity: str) -> str:
+    return GRADE_WORDS.get(severity.lower(), severity.capitalize() or "Check")
+
+
+def offers_quarantine(raw: dict[str, Any], path: str, pack: str) -> bool:
+    """Quarantine is offered only where oysterAV would move the file; graded findings
+    (0.26.0+) say so in ``can_quarantine``, older ones fall back to the path check."""
+    if "can_quarantine" in raw and not raw.get("can_quarantine"):
+        return False
+    return is_quarantinable_path(path, pack)
 
 
 def finding_display_quarantined(

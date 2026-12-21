@@ -7,20 +7,24 @@ from pathlib import Path
 from oyst_core.config import data_dir, load_config
 from oyst_core.runtime.manifest import is_full_mode, runtime_maldet_prefix
 
+# maldet's own folders that hold signatures, cleaner rules or quarantined copies.
+MALDET_DATA_DIRS = ("sigs", "sigs.old", "clean", "pub", "tmp", "quarantine", "sess")
+
 
 def default_scan_exclude_dirs() -> list[str]:
-    """Literal path prefixes scanners should skip (self-sigs, vault, temp)."""
+    """Literal path prefixes scanners should skip: oysterAV's own data folder (signature
+    databases, maldet's sigs, sigs.old and cleaner rules, the engine's temp files, the vault),
+    which holds the very patterns scanners look for. Hits there were always false and could
+    never be quarantined (quarantine_guards refuses oysterAV's runtime)."""
     excludes: list[str] = []
     vault = load_config().vault_path().expanduser().resolve()
     excludes.append(str(vault))
-    excludes.append(str(data_dir() / "quarantine"))
+    excludes.append(str(data_dir()))
     if is_full_mode():
         prefix = runtime_maldet_prefix()
-        excludes.append(str(prefix / "sigs"))
-        excludes.append(str(prefix / "pub"))
     else:
-        excludes.append("/usr/local/maldetect/sigs")
-        excludes.append("/usr/local/maldetect/pub")
+        prefix = Path("/usr/local/maldetect")
+    excludes.extend(str(prefix / sub) for sub in MALDET_DATA_DIRS)
     seen: set[str] = set()
     out: list[str] = []
     for path in excludes:
