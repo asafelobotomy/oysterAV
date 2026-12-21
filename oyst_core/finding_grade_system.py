@@ -117,7 +117,10 @@ def altered_files(packages: set[str]) -> tuple[dict[str, str], set[str]]:
         for line in _run([pacman, "-Qkk", "--", *names[start : start + _BATCH]]).splitlines():
             line = line.strip()
             if match := _ALTERED.match(line):
-                altered.setdefault(match.group(2), match.group(3))
+                path, why = match.group(2), match.group(3)
+                # A content change also changes the time and size: name the one that matters.
+                if path not in altered or why.startswith("SHA256"):
+                    altered[path] = why
             elif match := _CHECKED.match(line):
                 checked.add(match.group(1))
     return altered, checked

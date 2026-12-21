@@ -186,3 +186,20 @@ def test_lynis_score_is_a_note_or_a_check(given: str, grade: str) -> None:
     score = Finding(pack="lynis", path="system", threat_name="hardening-index:50", severity=given)
     grade_findings([score])
     assert score.severity == grade and score.note
+
+
+def test_the_note_names_the_content_change_before_the_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(finding_grade_system, "_pacman", lambda: "/usr/bin/pacman")
+    monkeypatch.setattr(
+        finding_grade_system,
+        "_run",
+        lambda _argv: (
+            "warning: coreutils: /usr/bin/cat (Modification time mismatch)\n"
+            "warning: coreutils: /usr/bin/cat (Size mismatch)\n"
+            "warning: coreutils: /usr/bin/cat (SHA256 checksum mismatch)\n"
+            "coreutils: 444 total files, 3 altered files\n"
+        ),
+    )
+    altered, checked = finding_grade_system.altered_files({"coreutils"})
+    assert altered == {"/usr/bin/cat": "SHA256 checksum mismatch"}
+    assert checked == {"coreutils"}
