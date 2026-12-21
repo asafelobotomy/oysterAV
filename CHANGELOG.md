@@ -2,6 +2,22 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.26.0 - 2026-12-21
+
+### Documentation
+
+- *(changelog)* V0.25.0; pin release checksums
+
+
+### Features
+
+- *(findings)* Grade findings as threat / suspicious / check / note, with advice (#145)
+
+
+### Other
+
+- 0.26.0 — findings graded threat / suspicious / check / note (#146)
+
 ## 0.25.0 - 2026-12-14
 
 ### Bug Fixes
