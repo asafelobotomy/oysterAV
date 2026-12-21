@@ -31,6 +31,18 @@ PageHarness {
             compare(root.runs("doctor").length, 0);
         }
 
+        function test_what_the_last_scan_left_is_dealt_with_here() {
+            const ref = root.pageLoader.item.summary.toHandle[0].ref;
+            tryVerify(() => root.named("approve-" + ref) !== null);
+            verify(root.shown("Threat · Win.Test.EICAR_HDB-1") !== null);
+            root.fakeCtx.commands.summary = root.protectedSummary();
+            root.fakeCtx.commands["finding-do"] = root.ok({ ok: true, handled: 1, message: "Approved." });
+            root.press(root.named("approve-" + ref));
+            tryVerify(() => root.named("approve-" + ref) === null);
+            compare(root.runs("finding-do")[0][2], ["approve", ref]);
+            verify(root.shown("Approved.") !== null, "and says so");
+        }
+
         function test_a_protected_computer() {
             root.fakeCtx.commands.summary = root.protectedSummary();
             root.open();

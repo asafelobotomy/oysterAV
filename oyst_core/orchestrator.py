@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from oyst_core import side_check
+from oyst_core.approvals import apply_approvals
 from oyst_core.config import load_config
 from oyst_core.events import EventLog
 from oyst_core.finding_grade import grade_findings
@@ -28,7 +29,7 @@ from oyst_core.models import (
     ScanResult,
 )
 from oyst_core.orchestrator_helpers import OrchestratorHelpersMixin
-from oyst_core.orchestrator_scan_concert import run_privileged_scan_concert
+from oyst_core.orchestrator_scan_concert import mark_settled, run_privileged_scan_concert
 from oyst_core.privilege.plan import LOCAL_SCAN_PACKS, PRIVILEGED_SCAN_PACKS
 from oyst_core.privilege.recipes import split_scan_packs
 from oyst_core.quarantine_allow import drop_allowed
@@ -149,6 +150,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                 on_progress=on_progress,
             )
 
+            concert_steps: list[dict[str, Any]] = []
             total = max(len(privileged) + len(local_path), 1)
             done = 0
 
@@ -178,7 +180,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                         state="running",
                         on_progress=on_progress,
                     )
-                    findings, errors, _steps = run_privileged_scan_concert(
+                    findings, errors, concert_steps = run_privileged_scan_concert(
                         job_id=job_id,
                         privileged_packs=installed_priv,
                         registry=self.registry,
@@ -264,6 +266,8 @@ class JobOrchestrator(OrchestratorHelpersMixin):
             result.findings = drop_allowed(result.findings, MALWARE_PACKS | {"yara"})
             result.findings = drop_mail_only(result.findings)
             result.findings = grade_findings(result.findings)
+            mark_settled(result.findings, concert_steps)
+            apply_approvals(result.findings)
             if quarantine or load_config().quarantine.auto:
                 self._quarantine_findings(result)
 

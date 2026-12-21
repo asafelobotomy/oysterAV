@@ -16,6 +16,7 @@ from oyst_cli.commands.check_cmd import check_group
 from oyst_cli.commands.config_cmd import config_group
 from oyst_cli.commands.desktop_cmd import desktop_group
 from oyst_cli.commands.doctor import doctor_cmd
+from oyst_cli.commands.finding_cmd import finding_group
 from oyst_cli.commands.hardening_cmd import hardening_group
 from oyst_cli.commands.install_helper_cmd import helper_status_cmd, install_helper_cmd
 from oyst_cli.commands.job_cmd import job_group
@@ -119,6 +120,7 @@ def _register_commands() -> None:
     cli.add_command(yara_group)
     cli.add_command(sandbox_group)
     cli.add_command(history_group)
+    cli.add_command(finding_group)
     cli.add_command(scan_cmd)
     cli.add_command(job_group)
     cli.add_command(virusevent_group)

@@ -3,12 +3,14 @@
 Runs the cheap, high-value tests only (research: the slow ones find little on a desktop):
 rkhunter with oysterAV's disabled-tests overlay, ``chkrootkit -q`` and ``unhide quick``
 (``brute`` is left to a manual run). Results go to ``/var/lib/oysterav/rootkit.json`` (0644)
-for the user-side check-up to read; nothing is changed or removed. The unit runs at idle CPU
-weight on mains power only, so the machine never pays for it while someone is using it.
+for the user-side check-up to read; no file is changed or removed, and rkhunter's own snapshot is
+only brought up to date for files that match their package (rkhunter_settle.py). The unit runs
+at idle CPU weight on mains power only, so the machine never pays for it while someone is using it.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import subprocess
@@ -65,8 +67,24 @@ def _findings(name: str, output: str) -> list[dict[str, str]]:
     ][:50]
 
 
+def _settled(output: str) -> list[dict[str, str]]:
+    """rkhunter's findings without what installed packages explain, which is settled here."""
+    from oyst_core.models import FindingSeverity
+    from oyst_core.privileged.rkhunter_settle import settle
+
+    return [
+        {"what": f.threat_name, "where": f.path, "line": f.message[:300]}
+        for f in settle(output).findings
+        if f.severity != FindingSeverity.INFO
+    ][:50]
+
+
 def sweep() -> dict[str, Any]:
+    from oyst_core.packs.rkhunter_overlay import prune_overlay
+
     tools: dict[str, Any] = {}
+    with contextlib.suppress(OSError):  # /etc is read-only under an older unit file
+        prune_overlay()
     for name, args in TOOLS.items():
         binary = _binary(name)
         if binary is None:
@@ -83,7 +101,8 @@ def sweep() -> dict[str, Any]:
                 check=False,
             )
             out = (proc.stdout or "") + (proc.stderr or "")
-            tools[name] = {"ran": True, "exit": proc.returncode, "findings": _findings(name, out)}
+            rows = _settled(out) if name == "rkhunter" else _findings(name, out)
+            tools[name] = {"ran": True, "exit": proc.returncode, "findings": rows}
         except subprocess.TimeoutExpired:
             tools[name] = {"ran": False, "why": f"took longer than {TIMEOUT_S // 60} minutes"}
         except OSError as exc:

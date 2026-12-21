@@ -13,6 +13,19 @@
   "last_scan_state": "completed",
   "open_findings": 1,
   "open_threats": 1,
+  "to_handle": [
+    {
+      "pack": "clamav",
+      "path": "/home/user/Downloads/bad.exe",
+      "threat_name": "Win.Test.EICAR_HDB-1",
+      "severity": "high",
+      "message": "",
+      "note": "",
+      "ref": "0eb4c3fa9f5d",
+      "can_quarantine": false,
+      "repair_package": ""
+    }
+  ],
   "signature_age_hours": null,
   "signatures_stale": true,
   "quarantine_count": 1,

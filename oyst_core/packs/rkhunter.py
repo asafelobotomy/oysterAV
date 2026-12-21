@@ -152,7 +152,8 @@ class RKHunterPack(Pack):
             if candidate.startswith("/"):
                 return candidate
         # The command '/usr/bin/egrep' has been replaced…
-        match = re.search(r"The command '([^']+)'", line)
+        # The file '/usr/bin/wget' exists on the system, but is not present in the rkhunter.dat…
+        match = re.search(r"The (?:command|file) '([^']+)'", line)
         if match and match.group(1).startswith("/"):
             return match.group(1)
         return None

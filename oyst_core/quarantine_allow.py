@@ -1,4 +1,4 @@
-"""Files the owner restored and asked oysterAV to stop flagging.
+"""Files the owner approved as not a threat, in place or when restoring them.
 
 Kept by SHA-256 (in the vault database, or in root's /var/lib/oysterav/allowed.json
 when the system vault is in use, where only an administrator can add to it), so
@@ -43,12 +43,12 @@ def _connect() -> sqlite3.Connection | None:
     return conn
 
 
-def _valid_sha(sha256: str) -> bool:
+def valid_sha(sha256: str) -> bool:
     return len(sha256) == _SHA_LEN and all(c in "0123456789abcdef" for c in sha256)
 
 
 def allow(sha256: str, name: str, threat_name: str = "") -> None:
-    if not _valid_sha(sha256):
+    if not valid_sha(sha256):
         raise ValueError("not a SHA-256")
     conn = _connect()
     if conn is None:
@@ -61,6 +61,27 @@ def allow(sha256: str, name: str, threat_name: str = "") -> None:
         )
     conn.close()
     SecurityAudit().log("quarantine.allow", sha256, success=True, data={"name": name[:255]})
+
+
+def approve_file(path: str, threat_name: str = "") -> str:
+    """Stop flagging exactly this file, where it is; returns its SHA-256."""
+    sha = file_sha256(path)
+    if sha is None:
+        raise ValueError(f"{path} can't be read")
+    name = Path(path).name
+    if _system():  # root's list: this asks for an administrator
+        from oyst_core.sysvault import call_helper
+
+        reply = call_helper("vault-admin", ["allow", sha, "--name", name, "--threat", threat_name])
+        if not reply.get("ok"):
+            raise ValueError(str(reply.get("error") or "the quarantine helper refused"))
+        return sha
+    if not _db_path().is_file():
+        from oyst_core.quarantine import QuarantineVault
+
+        QuarantineVault()  # creates the vault and its database
+    allow(sha, name, threat_name)
+    return sha
 
 
 def _system() -> bool:
@@ -104,7 +125,7 @@ def list_allowed() -> list[dict[str, Any]]:
     ]
 
 
-def _file_sha256(path: str) -> str | None:
+def file_sha256(path: str) -> str | None:
     """SHA-256 of a regular file, never through a symlink; None when it can't be read."""
     try:
         fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
@@ -128,7 +149,7 @@ def is_allowed(path: str, known: set[str] | None = None) -> bool:
     hashes = known if known is not None else {row["sha256"] for row in list_allowed()}
     if not hashes:
         return False
-    return _file_sha256(path) in hashes
+    return file_sha256(path) in hashes
 
 
 def drop_allowed(findings: list[Finding], packs: frozenset[str]) -> list[Finding]:

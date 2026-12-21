@@ -164,6 +164,12 @@ def offers_quarantine(raw: dict[str, Any], path: str, pack: str) -> bool:
     return is_quarantinable_path(path, pack)
 
 
+def settle_actions(row: DisplayFinding) -> list[tuple[str, str]]:
+    """What can be done about an open finding besides quarantine: (action, button label)."""
+    repair = [("repair", "Repair")] if row.raw.get("repair_package") else []
+    return [*repair, ("approve", "Approve")]
+
+
 def finding_display_quarantined(
     finding: dict[str, Any] | DisplayFinding,
     *,

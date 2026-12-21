@@ -59,9 +59,9 @@ test("manifest: every command is used by the page, and every preview is a read t
 });
 
 test("manifest: what changes something asks first, with a plan where there is one", () => {
-  const writes = ["quarantine-add", "quarantine-restore", "quarantine-delete", "quarantine-reconcile", "service-set", "rootkit-check", "schedule-disable", "schedule-run"];
+  const writes = ["finding-do", "quarantine-restore", "quarantine-delete", "quarantine-reconcile", "service-set", "rootkit-check", "schedule-disable", "schedule-run"];
   for (const id of writes) assert.ok(command(id).confirm, `${id} asks first`);
-  for (const id of ["quarantine-add", "quarantine-restore", "quarantine-delete", "quarantine-reconcile", "service-set", "rootkit-check"]) {
+  for (const id of ["finding-do", "quarantine-restore", "quarantine-delete", "quarantine-reconcile", "service-set", "rootkit-check"]) {
     assert.ok(command(id).preview, `${id} shows a plan`);
   }
   // nothing forces: no flag that overrides oysterAV's own refusals
@@ -114,8 +114,8 @@ test("argsProblem: accepts what the page sends and refuses options and junk", ()
   assert.notEqual(logic.argsProblem("quarantine-restore", ["-1"]), "");
   assert.notEqual(logic.argsProblem("quarantine-restore", ["0"]), "");
   assert.equal(logic.argsProblem("quarantine-restore", ["12"]), "");
-  assert.equal(logic.argsProblem("quarantine-add", ["Win.Test.EICAR_HDB-1".replace("_", "."), "/home/me/x.exe"]), "");
-  assert.notEqual(logic.argsProblem("quarantine-add", ["--confirm", "/x"]), "");
+  assert.equal(logic.argsProblem("finding-do", ["approve", "1a2b3c4d5e6f"]), "");
+  assert.notEqual(logic.argsProblem("finding-do", ["--confirm", "checks"]), "");
   assert.equal(logic.argsProblem("service-set", ["clamd", "on"]), "");
   assert.notEqual(logic.argsProblem("service-set", ["sshd", "on"]), "");
   assert.notEqual(logic.argsProblem("service-set", ["clamd", "restart"]), "");
@@ -229,28 +229,6 @@ test("scanOutcome: threats, scanner errors, a busy scan, a cancel and a decline"
   const cancelled = logic.reduceScan(logic.startScan("scan", "x"), { event: "result", findings: [], pack_errors: [], state: "cancelled" });
   assert.equal(logic.scanOutcome(cancelled, { code: 0 }).message, "The scan was cancelled.");
   assert.equal(logic.scanOutcome(logic.startScan("scan", "x"), { error: "timed out" }).message, "timed out");
-});
-
-test("scanOutcome: graded findings, notes hidden, Quarantine only where it can work", () => {
-  const findings = [
-    { pack: "rkhunter", path: "system", threat_name: "rkhunter-warning", severity: "medium", note: "No installed package explains this change." },
-    { pack: "rkhunter", path: "/usr/bin/ls", threat_name: "rkhunter-warning", severity: "info", note: "Changed by a package update (coreutils)." },
-    { pack: "clamav", path: "/home/me/.local/share/oysterav/runtime/x/rfxn.yara", threat_name: "Html.Downloader.Satan", severity: "info", resolved: true, can_quarantine: false },
-    { pack: "clamav", path: "/home/me/bad.exe", threat_name: "Win.Trojan.X", severity: "high", can_quarantine: true },
-    { pack: "clamav", path: "/home/me/odd.doc", threat_name: "Sanesecurity.Badmacro.UNOFFICIAL", severity: "medium", can_quarantine: true },
-    { pack: "maldet", path: "/usr/bin/x", threat_name: "{HEX}y", severity: "high", can_quarantine: false, note: "Can't be quarantined: it is a system program." }
-  ];
-  const done = logic.reduceScan(logic.startScan("scan", "x"), { event: "result", findings, pack_errors: [], clean: false, state: "completed" });
-  const o = plain(logic.scanOutcome(done, { code: 1 }));
-  assert.equal(o.message, "2 threats found. 2 more to check.");
-  assert.equal(o.threatCount, 2);
-  assert.deepEqual(o.threats.map((t) => t.grade), ["Threat", "Threat", "Suspicious", "Suspicious"], "threats first, notes left out");
-  assert.deepEqual(o.threats.map((t) => t.canQuarantine), [true, false, false, true]);
-  assert.equal(o.threats[1].note, "Can't be quarantined: it is a system program.");
-  const notes = logic.reduceScan(logic.startScan("scan", "x"), { event: "result", findings: findings.slice(1, 3), pack_errors: [], state: "completed" });
-  assert.deepEqual(plain(logic.scanOutcome(notes, { code: 0 })), { message: "No threats found.", failed: false, threatCount: 0, threats: [] });
-  const old = plain(logic.findings({ findings: [{ pack: "clamav", path: "/a", threat_name: "T" }, { pack: "rkhunter", path: "system", threat_name: "w" }] }));
-  assert.deepEqual(old.map((f) => [f.grade, f.canQuarantine]), [["Threat", true], ["Suspicious", false]], "scans saved before grading");
 });
 
 test("parseHistory: threats and things to check read apart", () => {

@@ -1,6 +1,7 @@
 Tests for oysterAV's Security page in uQ Settings (`uq/pages/oysterav-security/`).
 
 ```
+findings.test.mjs  Node: what a scan found and what can be done about it
 logic.test.mjs     Node: logic.js, page.toml, and what the QML may send   node --test 'tests/uq/*.test.mjs'
 load-logic.mjs     loads logic.js (no Qt calls in it) for Node
 toml-lite.mjs      the small TOML reader the Node tests use for page.toml

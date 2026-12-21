@@ -40,7 +40,8 @@ var SERVICES = [
 var FOLDER = "^/[^\\x00-\\x1f\\x7f]*$";
 var ENTRY = "^[1-9][0-9]{0,8}$";
 var ENTRY_OR_ALL = "^([1-9][0-9]{0,8}|all)$"; // delete: one entry, or "all" (Delete all)
-var THREAT = "^[A-Za-z0-9][A-Za-z0-9._:/+() -]{0,199}$";
+var FINDING_ACTION = "^(approve|repair|quarantine|unapprove)$";
+var FINDING = "^([0-9a-f]{12}|checks)$"; // one finding, or every "Check" of the last scan
 var SERVICE = "^(clamd|clamonacc|freshclam-timer|fail2ban|maldet-monitor|schedule-linger|protection)$";
 // The firewall's values (oyst-cli firewall ...). A port is one number or a range "1714:1764"; a source is
 // "anywhere" or an address or network.
@@ -60,8 +61,8 @@ var FW_RULE = [FW_ACTION, FW_PORT, FW_PROTO, FW_SOURCE];
 var PATTERNS = {
     "scan-folder": ["^(quick|full)$", FOLDER],
     "preview-scan": ["^(quick|full)$", FOLDER],
-    "quarantine-add": [THREAT, FOLDER],
-    "preview-quarantine-add": [THREAT, FOLDER],
+    "finding-do": [FINDING_ACTION, FINDING],
+    "preview-finding": [FINDING_ACTION, FINDING],
     "quarantine-restore": [ENTRY],
     "quarantine-delete": [ENTRY_OR_ALL],
     "quarantine-purge": [ENTRY_OR_ALL],
@@ -200,7 +201,7 @@ var CHECK_LABELS = { firewall: "Firewall", protection: "Tamper protection", boot
 function parseSummary(result) {
     var env = envelope(result);
     if (!env.ok || !isObject(env.output))
-        return { ok: false, problem: env.ok ? "oysterAV printed no status." : env.error, state: "", title: "Status unavailable", reasons: [], scanning: false, lastScan: "never", sigText: "", sigStale: false, quarantined: 0, open: 0, checks: [], setupDone: true };
+        return { ok: false, problem: env.ok ? "oysterAV printed no status." : env.error, state: "", title: "Status unavailable", reasons: [], scanning: false, lastScan: "never", sigText: "", sigStale: false, quarantined: 0, open: 0, toHandle: [], checks: [], setupDone: true };
     var d = env.output;
     var state = d.state === "ok" || d.state === "threat" ? d.state : "warning";
     var reasons = Array.isArray(d.reasons) ? d.reasons.slice(0, 20).map(clip) : [];
@@ -216,6 +217,7 @@ function parseSummary(result) {
         sigStale: d.signatures_stale === true,
         quarantined: Number(d.quarantine_count) || 0,
         open: Number(d.open_findings) || 0,
+        toHandle: findings({ findings: d.to_handle }),
         checks: Array.isArray(d.checks) ? d.checks.slice(0, 10).filter(isObject).map(function (c) {
             return { id: clip(c.id || ""), label: CHECK_LABELS[c.id] || clip(c.id || ""), state: c.state === "ok" ? "ok" : "warn", detail: clip(c.detail || "") };
         }) : [],
@@ -327,12 +329,11 @@ function findings(result) {
     return list.slice(0, MAX_ROWS).filter(isObject).map(function (f) {
         var malware = MALWARE.indexOf(f.pack) >= 0;
         var sev = GRADES[f.severity] ? f.severity : (malware ? "high" : "medium");
-        // Scans from before 0.26.0 carry no can_quarantine: offer it for malware hits as before.
-        var movable = f.can_quarantine === undefined ? malware : f.can_quarantine === true;
+        var movable = f.can_quarantine === true;
         // A malware hit is named by its signature; a system check by what it saw, without "Warning:".
         var said = String(f.message || "").replace(/^Warning:\s*/, "").replace(/:$/, "");
         var title = malware || said === "" ? (f.threat_name || "unknown") : said;
-        return { pack: clip(f.pack || ""), path: clip(f.path || ""), threat: clip(f.threat_name || "unknown"), title: clip(title), quarantined: f.quarantined === true, resolved: f.resolved === true, severity: sev, grade: GRADES[sev], isThreat: GRADES[sev] === "Threat", note: clip(f.note || ""), canQuarantine: movable };
+        return { pack: clip(f.pack || ""), path: clip(f.path || ""), threat: clip(f.threat_name || "unknown"), title: clip(title), quarantined: f.quarantined === true, resolved: f.resolved === true, severity: sev, grade: GRADES[sev], isThreat: GRADES[sev] === "Threat", note: clip(f.note || ""), canQuarantine: movable, canRepair: !!f.repair_package, ref: clip(f.ref || "") };
     });
 }
 

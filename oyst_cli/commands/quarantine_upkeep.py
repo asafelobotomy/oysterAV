@@ -12,6 +12,7 @@ from oyst_cli.commands.quarantine import _VAULT_ERRORS, _vault_unreachable, quar
 from oyst_cli.confirm import require_confirm
 from oyst_cli.options import json_option
 from oyst_cli.output import emit
+from oyst_core.finding_actions import approved_list
 from oyst_core.plan import change, plan_doc, refused
 
 
@@ -45,6 +46,7 @@ def verify_cmd(json_mode: bool) -> None:
             "orphans": orphans,
             "orphan_count": len(orphans),
             "ok": len(bad) == 0 and len(orphans) == 0,
+            "approved": approved_list(),
         },
         json_mode=json_mode,
     )

@@ -88,7 +88,7 @@ def test_rkhunter_grades_by_what_explains_the_change(host: Path) -> None:
     assert ls.severity == FindingSeverity.INFO and "coreutils" in ls.note
     assert tampered.severity == FindingSeverity.MEDIUM and "No installed package" in tampered.note
     egrep = _by_message(findings, "egrep")
-    assert egrep.severity == FindingSeverity.MEDIUM and "reinstall grep" in egrep.note
+    assert egrep.severity == FindingSeverity.MEDIUM and "reinstalls grep" in egrep.note
     assert _by_message(findings, "'tor'").severity == FindingSeverity.INFO
     assert _by_message(findings, "'libvirt'").severity == FindingSeverity.INFO
     assert _by_message(findings, "'mallory' has been added to the passwd").severity == "medium"
@@ -96,7 +96,8 @@ def test_rkhunter_grades_by_what_explains_the_change(host: Path) -> None:
     assert _by_message(findings, "group 'wheel'").severity == FindingSeverity.MEDIUM
     ssh = _by_message(findings, "PermitRootLogin")
     assert ssh.severity == FindingSeverity.INFO and "No SSH server" in ssh.note
-    assert _by_message(findings, "/dev").severity == FindingSeverity.LOW
+    dev = _by_message(findings, "/dev")
+    assert dev.severity == FindingSeverity.INFO and "already gone" in dev.note
     stamp = _by_message(findings, ".updated")
     assert stamp.severity == FindingSeverity.INFO and "systemd" in stamp.note
     assert _by_message(findings, "rootkit strings").severity == FindingSeverity.MEDIUM

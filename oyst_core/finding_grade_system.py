@@ -19,6 +19,7 @@ import shutil
 import subprocess  # nosec B404 - fixed pacman argv, no shell
 from pathlib import Path
 
+from oyst_core.finding_dev import explain_dev
 from oyst_core.models import Finding, FindingSeverity
 
 SYSUSERS_DIRS = (Path("/usr/lib/sysusers.d"), Path("/etc/sysusers.d"), Path("/run/sysusers.d"))
@@ -27,19 +28,22 @@ SSHD_PATHS = (Path("/usr/bin/sshd"), Path("/usr/sbin/sshd"))
 KNOWN_STAMPS = frozenset({"/etc/.updated", "/var/.updated"})
 PRIVILEGED_GROUPS = frozenset({"root", "wheel", "sudo", "adm", "docker", "disk", "shadow"})
 _BATCH = 40
+# pacman translates its messages; the patterns below are the English ones.
+_C_ENV = {"PATH": "/usr/bin:/usr/sbin:/bin:/sbin", "LC_ALL": "C"}
 _OWNED = re.compile(r"^(/.+) is owned by (\S+) \S+$")
 _ALTERED = re.compile(r"^warning: (\S+): (/.+?) \((.+)\)$")
 _CHECKED = re.compile(r"^(\S+): \d+ total files")
 _NAMED = re.compile(r"(User|Group) '([^']+)' has been (added|removed)")
+_MEMBER = re.compile(r"User '([^']+)' has been (?:added to|removed from) the group")
 _GROUP_CHANGED = re.compile(r"Changes found in the group file for group '([^']+)'")
 
 PACKAGE_NOTE = (
     "Changed by a package update ({pkg}). The file matches what the package installed, so "
-    "nothing needs doing. oysterAV refreshes rkhunter's snapshot when it updates definitions."
+    "nothing needs doing."
 )
 ALTERED_NOTE = (
     "This file belongs to {pkg} but no longer matches what the package installed ({why}). If "
-    "you didn't change it, reinstall {pkg}."
+    "you didn't change it, Repair reinstalls {pkg}."
 )
 UNCHECKED_NOTE = (
     "This file belongs to {pkg}, but oysterAV couldn't check it against the package. If you "
@@ -49,10 +53,12 @@ UNOWNED_NOTE = (
     "No installed package explains this change. If you didn't make it, look at the file. "
     "Malware files can't be moved to quarantine from here: system files are fixed by reinstalling."
 )
+REMOVED_NOTE = "This program was here before and is gone. Fine if you uninstalled it."
 SYSUSER_NOTE = "Created by installed software ({src}), which is normal for system services."
 NEW_ACCOUNT_NOTE = "No installed package declares this account. If you didn't add it, look into it."
 MEMBER_NOTE = "Someone was added to or removed from the {group} group. Fine if it was you."
 SSH_OFF_NOTE = "No SSH server is installed, so this setting has no effect."
+SSH_PROTOCOL_NOTE = "OpenSSH dropped the old protocol 1 years ago, so this needs no setting."
 SSH_ON_NOTE = "Your SSH server uses its default for this option. Set it in /etc/ssh/sshd_config."
 STAMP_NOTE = "systemd writes this file after an update to note that it ran. It is harmless."
 ROOTKIT_NOTE = "rkhunter matched a known rootkit. Run a full scan and keep this computer offline."
@@ -77,7 +83,7 @@ def _pacman() -> str | None:
 def _run(argv: list[str]) -> str:
     try:
         res = subprocess.run(  # nosec B603 - fixed argv
-            argv, capture_output=True, text=True, timeout=120, check=False
+            argv, capture_output=True, text=True, timeout=120, check=False, env=_C_ENV
         )
     except (OSError, subprocess.SubprocessError):
         return ""
@@ -117,8 +123,23 @@ def altered_files(packages: set[str]) -> tuple[dict[str, str], set[str]]:
     return altered, checked
 
 
+def official_files(paths: list[str]) -> dict[str, str]:
+    """{path: package} for files that are exactly what a repository package ships.
+
+    Packages built from the AUR or by hand don't count: nobody but their author vouches for them.
+    """
+    pacman = _pacman()
+    owners = package_owners(paths)
+    if not pacman or not owners:
+        return {}
+    native = set(_run([pacman, "-Qqn", "--", *sorted(set(owners.values()))]).split())
+    altered, checked = altered_files(native & set(owners.values()))
+    return {p: pkg for p, pkg in owners.items() if pkg in checked and p not in altered}
+
+
 def sysusers_names() -> dict[str, str]:
-    """{user or group name: sysusers.d file} for every account a package declares."""
+    """{name: sysusers.d file} for every user, group and membership ("user:group") a package
+    declares."""
     names: dict[str, str] = {}
     for folder in SYSUSERS_DIRS:
         try:
@@ -134,6 +155,8 @@ def sysusers_names() -> dict[str, str]:
                 parts = line.split()
                 if len(parts) >= 2 and parts[0] in ("u", "u!", "g"):
                     names.setdefault(parts[1], conf.name)
+                elif len(parts) >= 3 and parts[0] == "m":
+                    names.setdefault(f"{parts[1]}:{parts[2]}", conf.name)
     return names
 
 
@@ -154,6 +177,10 @@ def _grade_file(
     elif pkg:
         finding.severity = FindingSeverity.MEDIUM
         finding.note = ALTERED_NOTE.format(pkg=pkg, why=altered[finding.path])
+        finding.repair_package = pkg
+    elif "does not exist on the system" in finding.message:
+        finding.severity = FindingSeverity.LOW
+        finding.note = REMOVED_NOTE
     elif finding.path != "system":
         finding.severity = max(finding.severity, FindingSeverity.MEDIUM, key=_rank)
         finding.note = UNOWNED_NOTE
@@ -173,12 +200,29 @@ def _grade_account(finding: Finding, declared: dict[str, str]) -> bool:
     changed = _GROUP_CHANGED.search(finding.message)
     if changed:
         group = changed.group(1)
+        members = [m for m in _MEMBER.findall(finding.raw_line) if m]
+        sources = [declared.get(f"{name}:{group}") for name in members]
+        if sources and all(sources):
+            finding.severity = FindingSeverity.INFO
+            finding.note = SYSUSER_NOTE.format(src=sources[0])
+            return True
         finding.severity = (
             FindingSeverity.MEDIUM if group in PRIVILEGED_GROUPS else FindingSeverity.LOW
         )
         finding.note = MEMBER_NOTE.format(group=group)
         return True
     return False
+
+
+def _grade_ssh(finding: Finding) -> None:
+    finding.severity = FindingSeverity.INFO
+    if not any(p.exists() for p in SSHD_PATHS):
+        finding.note = SSH_OFF_NOTE
+    elif "'protocol'" in finding.message.lower() and "has not been set" in finding.message:
+        finding.note = SSH_PROTOCOL_NOTE
+    else:
+        finding.severity = FindingSeverity.LOW
+        finding.note = SSH_ON_NOTE
 
 
 def _rank(severity: FindingSeverity) -> int:
@@ -202,16 +246,19 @@ def grade_system_findings(findings: list[Finding]) -> None:
         elif finding.threat_name == "rkhunter-rootkit":
             finding.note = ROOTKIT_NOTE
         elif finding.threat_name == "rkhunter-ssh":
-            sshd = any(p.exists() for p in SSHD_PATHS)
-            finding.severity = FindingSeverity.LOW if sshd else FindingSeverity.INFO
-            finding.note = SSH_ON_NOTE if sshd else SSH_OFF_NOTE
+            _grade_ssh(finding)
         elif finding.threat_name == "rkhunter-advisory":
             finding.note = "rkhunter's snapshot needs refreshing; Update definitions does it."
         elif _grade_account(finding, declared):
             continue
         elif "found in /dev" in finding.message:
-            finding.severity = FindingSeverity.LOW
+            programs = explain_dev(finding.raw_line)
+            known = programs is not None
+            finding.severity = FindingSeverity.INFO if known else FindingSeverity.LOW
             finding.note = DEV_NOTE
+            if known:
+                who = f"Shared memory of {', '.join(programs or [])}, which is normal."
+                finding.note = who if programs else "Plain data that is already gone again."
         elif id(finding) in file_ids:
             _grade_file(finding, owners, altered, checked)
         if not finding.note:
@@ -221,6 +268,7 @@ def grade_system_findings(findings: list[Finding]) -> None:
 __all__ = [
     "altered_files",
     "grade_system_findings",
+    "official_files",
     "package_owners",
     "sysusers_names",
 ]

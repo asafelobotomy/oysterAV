@@ -77,18 +77,30 @@ function parseQuarantine(result) {
     return { ok: true, problem: "", rows: rows };
 }
 
+/// What a scan found without the finding `ref` ("checks": every Check), once it has been dealt with.
+function withoutFinding(outcome, ref) {
+    var left = !outcome ? [] : outcome.threats.filter(function (f) { return ref === "checks" ? f.grade !== "Check" : f.ref !== ref; });
+    return !outcome ? null : { message: left.length > 0 ? Logic.verdict(left) : "Everything found is dealt with.", failed: false, threatCount: left.filter(function (f) { return f.isThreat; }).length, threats: left };
+}
+
+function approvedRows(list) {
+    return (Array.isArray(list) ? list : []).slice(0, MAX_ROWS).filter(isObject).map(function (a) {
+        return { ref: clip(a.ref || ""), title: clip(String(a.title || "").replace(/^Warning:\s*/, "").replace(/:$/, "")), path: a.path === "system" ? "" : clip(a.path || ""), when: stamp(a.approved_at) };
+    });
+}
+
 /// `quarantine verify --json`: a line saying whether the vault is consistent.
 function parseVerify(result) {
     // `verify` prints {ok: false, ...} when the vault is not consistent: that is its answer, not a refusal.
     var out = result && isObject(result.output) ? result.output : null;
     if (out === null || !Array.isArray(out.invalid_entries)) {
         var env = envelope(result);
-        return { ok: false, problem: env.ok ? "No answer." : env.error, orphans: 0, invalid: 0, clean: false, text: "" };
+        return { ok: false, problem: env.ok ? "No answer." : env.error, orphans: 0, invalid: 0, clean: false, text: "", approved: [] };
     }
     var o = Number(out.orphan_count) || 0;
     var bad = out.invalid_entries.length;
     var text = o === 0 && bad === 0 ? "The vault is consistent." : (bad > 0 ? plural(bad, "entry", "entries") + (bad === 1 ? " no longer matches its file. " : " no longer match their files. ") : "") + (o > 0 ? plural(o, "stray file", "stray files") + (o === 1 ? " belongs to no entry." : " belong to no entry.") : "");
-    return { ok: true, problem: "", orphans: o, invalid: bad, clean: o === 0 && bad === 0, text: text.trim() };
+    return { ok: true, problem: "", orphans: o, invalid: bad, clean: o === 0 && bad === 0, text: text.trim(), approved: approvedRows(out.approved) };
 }
 
 // ---- Schedule -----------------------------------------------------------------------------------------------

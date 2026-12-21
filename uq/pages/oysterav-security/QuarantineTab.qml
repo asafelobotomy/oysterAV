@@ -166,4 +166,52 @@ SettingsTab {
             Layout.fillWidth: true
         }
     }
+
+    SettingsCard {
+        objectName: "approved"
+        title: "Approved as not a threat"
+        iconName: "security-high"
+        help: "What you told oysterAV to stop reporting. Each approval ends by itself when the file changes."
+        wide: true
+        visible: tab.vault !== null && tab.vault.approved.length > 0
+        Layout.fillWidth: true
+
+        Repeater {
+            model: tab.vault !== null ? tab.vault.approved : []
+
+            ColumnLayout {
+                id: approval
+
+                required property var modelData
+
+                spacing: 2
+                Layout.fillWidth: true
+
+                SettingRow {
+                    label: approval.modelData.title
+                    iconName: "security-high"
+                    Layout.fillWidth: true
+
+                    QQC2.Button {
+                        objectName: "unapprove-" + approval.modelData.ref
+                        text: "Report again"
+                        icon.name: "edit-undo"
+                        enabled: !tab.host.busy
+                        onClicked: tab.host.settle("unapprove", approval.modelData.ref)
+                    }
+                }
+                UqLabel {
+                    text: (approval.modelData.path !== "" ? approval.modelData.path + " · " : "") + approval.modelData.when
+                    opacity: 0.7
+                    elide: Text.ElideMiddle
+                    Layout.fillWidth: true
+                }
+                Outcome {
+                    host: tab.host
+                    noteKey: "f:" + approval.modelData.ref
+                    Layout.fillWidth: true
+                }
+            }
+        }
+    }
 }

@@ -32,6 +32,7 @@ GUI_CLIENT_TO_CLI: dict[str, list[str]] = {
     "rkhunter_update": ["rkhunter", "update", "--help"],
     "rkhunter_propupd": ["rkhunter", "propupd", "--help"],
     "rkhunter_resolve": ["rkhunter", "resolve", "--help"],
+    "finding_do": ["finding", "do", "--help"],
     "history_handle_open": ["history", "handle-open", "--help"],
     "history_delete": ["history", "delete", "--help"],
     "history_delete_all": ["history", "delete-all", "--help"],

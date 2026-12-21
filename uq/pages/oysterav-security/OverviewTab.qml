@@ -84,6 +84,24 @@ SettingsTab {
         }
     }
 
+    // What the last scan left open, whoever started it, with what oysterAV can do about each.
+    SettingsCard {
+        objectName: "to-handle"
+        title: "From the last scan"
+        iconName: tab.stateIcon()
+        help: "oysterAV settles what installed software explains by itself. For the rest: Repair puts a changed system file back from its package, Quarantine moves a file out of the way, and Approve stops reporting it until it changes. Undo an approval under Quarantine."
+        wide: true
+        visible: tab.summary !== null && tab.summary.ok && (tab.summary.toHandle.length > 0 || findings.said)
+        Layout.fillWidth: true
+
+        FindingList {
+            id: findings
+            host: tab.host
+            rows: tab.summary !== null ? tab.summary.toHandle : []
+            Layout.fillWidth: true
+        }
+    }
+
     // One line per part of oysterAV's protection, each opening the tab that changes it.
     SettingsCard {
         title: "At a glance"

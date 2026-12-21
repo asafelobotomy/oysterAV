@@ -203,17 +203,29 @@ class EventHistoryMixin:
         resolved: bool | None,
     ) -> bool:
         fields = ("pack", "path", "threat_name", "message")
-        # Exact match first, then without message (parsers may differ slightly).
+
+        def done(finding: dict[str, Any]) -> bool:
+            wanted = (("quarantined", quarantined), ("resolved", resolved))
+            return all(v is None or bool(finding.get(k)) == v for k, v in wanted)
+
+        # Exact match first, then without message (parsers may differ slightly). Findings can be
+        # identical, so one that already has the flags is passed over for the next.
         for width in (4, 3):
+            already = False
             for finding in findings:
                 if not isinstance(finding, dict):
                     continue
                 if all(str(finding.get(f) or "") == key[i] for i, f in enumerate(fields[:width])):
+                    if done(finding):
+                        already = True
+                        continue
                     if quarantined is not None:
                         finding["quarantined"] = quarantined
                     if resolved is not None:
                         finding["resolved"] = resolved
                     return True
+            if already:
+                return True
         return False
 
     def patch_finding(

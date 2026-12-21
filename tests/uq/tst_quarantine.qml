@@ -26,6 +26,17 @@ PageHarness {
             compare(root.named("reconcile"), null, "nothing stray to delete");
         }
 
+        function test_an_approval_can_be_taken_back() {
+            compare(root.named("unapprove-1a2b3c4d5e6f"), null);
+            root.fakeCtx.commands["quarantine-verify"].output.approved = [{ ref: "1a2b3c4d5e6f", title: "Win.Test.EICAR_HDB-1", path: "bad.exe", approved_at: "2026-12-21T10:00:00" }];
+            root.press(root.shown("Check again"));
+            tryVerify(() => root.named("unapprove-1a2b3c4d5e6f") !== null);
+            root.press(root.named("unapprove-1a2b3c4d5e6f"));
+            tryVerify(() => root.runs("finding-do").length === 1);
+            compare(root.runs("finding-do")[0][2], ["unapprove", "1a2b3c4d5e6f"]);
+            tryVerify(() => root.runs("quarantine-verify").length >= 3, 2000, "the list is read again");
+        }
+
         function test_an_empty_vault_says_so() {
             root.fakeCtx.commands["quarantine-list"] = root.ok([]);
             root.press(root.shown("Refresh"));

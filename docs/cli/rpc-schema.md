@@ -75,6 +75,7 @@ Error:
 | `maintenance.post-update` | `oyst-cli maintenance post-update` | |
 | `history.list` | `oyst-cli history --json` | |
 | `history.get` | `oyst-cli history show <job_id> [--json]` | Full persisted scan result |
+| `finding.do` | `oyst-cli finding do` | Approve, repair or quarantine one finding |
 | `history.handle_open` | `oyst-cli history handle-open` | Resolve open findings |
 | `history.delete` | `oyst-cli history delete` | |
 | `history.delete_all` | `oyst-cli history delete-all` | |

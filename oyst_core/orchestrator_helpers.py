@@ -169,6 +169,8 @@ class OrchestratorHelpersMixin:
                         data={"reason": refuse, "threat": finding.threat_name},
                     )
                     continue
+                if finding.note and not finding.can_quarantine:
+                    continue  # graded as one to leave alone (a file the distribution ships)
                 try:
                     vault.add(
                         finding.path,

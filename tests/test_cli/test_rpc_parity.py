@@ -29,6 +29,7 @@ RPC_TO_CLI: dict[str, list[str]] = {
     "rkhunter.update": ["rkhunter", "update", "--help"],
     "rkhunter.propupd": ["rkhunter", "propupd", "--help"],
     "rkhunter.resolve": ["rkhunter", "resolve", "--help"],
+    "finding.do": ["finding", "do", "--help"],
     "history.handle_open": ["history", "handle-open", "--help"],
     "history.delete": ["history", "delete", "--help"],
     "history.delete_all": ["history", "delete-all", "--help"],

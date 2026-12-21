@@ -46,6 +46,11 @@ LYNIS_LOW_NOTE = "Lynis scores this system's hardening low. Hardening lists what
 TEST_NOTE = "A harmless test file used to check that virus scanners work."
 THREAT_NOTE = "Matched known malware. Quarantine it, then delete it once you're sure."
 
+OFFICIAL_NOTE = (
+    "Almost certainly a false alarm: this file is exactly what your distribution's {pkg} package "
+    "ships. It stays where it is, because programs need it."
+)
+
 # What quarantine_refuse_reason() says, in words for people.
 _REFUSE_WORDS = (
     ("oysterAV runtime path", "it is part of oysterAV's own scanners"),
@@ -103,6 +108,23 @@ def grade_malware(finding: Finding) -> None:
         finding.note = f"Can't be quarantined: {refuse_words(reason)}. " + finding.note
 
 
+def _clear_official(findings: list[Finding]) -> None:
+    """A hit on a file that is byte for byte what the distribution ships is a false alarm for a
+    heuristic rule, and only a Check for a named signature. Moving it would break the system."""
+    from oyst_core.finding_grade_system import official_files
+
+    system = [f for f in findings if f.path.startswith(("/usr/", "/etc/", "/opt/", "/var/lib/"))]
+    shipped = official_files(sorted({f.path for f in system}))
+    for finding in system:
+        pkg = shipped.get(finding.path)
+        if not pkg:
+            continue
+        rule = finding.severity != FindingSeverity.HIGH
+        finding.severity = FindingSeverity.INFO if rule else FindingSeverity.LOW
+        finding.note = OFFICIAL_NOTE.format(pkg=pkg)
+        finding.can_quarantine = False
+
+
 def grade_findings(findings: Iterable[Finding]) -> list[Finding]:
     """Grade every finding in place and return them as a list."""
     from oyst_core.finding_grade_system import grade_system_findings
@@ -116,6 +138,7 @@ def grade_findings(findings: Iterable[Finding]) -> list[Finding]:
             low = finding.severity != FindingSeverity.INFO
             finding.severity = FindingSeverity.LOW if low else FindingSeverity.INFO
             finding.note = LYNIS_LOW_NOTE if low else LYNIS_NOTE
+    _clear_official([f for f in out if f.pack in MALWARE_PACKS or f.pack == "yara"])
     grade_system_findings([f for f in out if f.pack == "rkhunter"])
     return out
 

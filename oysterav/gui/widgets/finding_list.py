@@ -12,6 +12,7 @@ gi.require_version("Adw", "1")
 
 from gi.repository import Gtk  # noqa: E402
 
+from oyst_core.finding_status import finding_is_open
 from oyst_core.packs.rkhunter_resolve import OVERLAY_PATH
 from oysterav.gui.finding_present import (
     DisplayFinding,
@@ -29,6 +30,7 @@ from oysterav.gui.finding_present import (
     normalize_findings,
     pack_counts,
     path_exists_for_copy,
+    settle_actions,
     severity_counts,
 )
 from oysterav.gui.widgets.common import (
@@ -44,11 +46,10 @@ from oysterav.gui.widgets.finding_actions_ui import (
     confirm_propupd,
     confirm_quarantine,
     confirm_resolve,
+    confirm_settle,
     copy_text,
     disabled_label_button,
 )
-
-_REVIEW_MANUAL_PACKS = frozenset({"chkrootkit", "unhide", "lynis", "rkhunter"})
 
 
 def build_findings_summary_labels(findings: list[dict[str, Any]]) -> tuple[str, str]:
@@ -300,15 +301,14 @@ def _finding_row(
             confirm_resolve(window, client, row, on_status, job_id=job_id, on_refresh=on_refresh)
 
         actions.append(action_button("Resolve", on_resolve))
-    elif (
-        pack in _REVIEW_MANUAL_PACKS
-        and not quarantined
-        and not offers_quarantine(row.raw, path, pack)
-    ):
-        if not is_propupd_advisory(row) and not is_resolvable_finding(row):
-            hint = Gtk.Label(label="Review manually", xalign=0)
-            hint.add_css_class("dim-label")
-            actions.append(hint)
+
+    if client is not None and not quarantined and not resolved and finding_is_open(row.raw):
+        for action, label in settle_actions(row):
+
+            def on_settle(chosen: str = action) -> None:
+                confirm_settle(window, client, row, chosen, on_status, on_refresh=on_refresh)
+
+            actions.append(action_button(label, on_settle))
 
     outer.append(actions)
 
