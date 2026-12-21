@@ -71,12 +71,18 @@ def _vault(tmp_path: Path, rows: int) -> Path:
     ("last", "sig", "state", "reason"),
     [
         ({"open_findings_count": 0, "state": "completed"}, 3.0, "ok", None),
-        ({"open_findings_count": 2, "state": "completed"}, 3.0, "threat", "2 unresolved findings"),
+        ({"open_findings_count": 2, "state": "completed"}, 3.0, "threat", "2 threats found"),
         (
             {"open_findings_count": 1, "state": "completed"},
             100.0,
             "threat",
-            "1 unresolved finding ",
+            "1 threat found ",
+        ),
+        (
+            {"open_findings_count": 3, "open_threats_count": 0, "state": "completed"},
+            3.0,
+            "warning",
+            "3 things to check",
         ),
         (None, 3.0, "warning", "no scan has run yet"),
         ({"open_findings_count": 0, "state": "failed"}, 3.0, "warning", "the last scan failed"),

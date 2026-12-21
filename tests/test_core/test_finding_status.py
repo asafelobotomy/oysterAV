@@ -58,7 +58,7 @@ def test_scan_result_finalize_uses_open_count() -> None:
 def test_summarize_report_badge() -> None:
     assert summarize_report_badge([]) == "Clean"
     open_f = {"pack": "clamav", "quarantined": False, "resolved": False}
-    assert summarize_report_badge([open_f]) == "1 finding(s)"
+    assert summarize_report_badge([open_f]) == "1 threat(s)"
     handled = {"pack": "clamav", "quarantined": True, "resolved": False}
     assert summarize_report_badge([handled]) == "1 handled"
 

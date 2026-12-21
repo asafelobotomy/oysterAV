@@ -173,7 +173,7 @@ SettingsPage {
         if (why !== "") {
             page.scanKind = kind;
             page.scanState = null;
-            page.scanOutcome = { message: why, failed: true, threats: [] };
+            page.scanOutcome = { message: why, failed: true, threatCount: 0, threats: [] };
             return;
         }
         page.scanKind = kind;

@@ -28,6 +28,7 @@ function parseHistory(result) {
         return { ok: false, problem: env.ok ? "oysterAV printed no history." : env.error, rows: [] };
     var rows = env.output.slice(0, MAX_ROWS).filter(isObject).map(function (r) {
         var n = Number(r.open_findings_count !== undefined ? r.open_findings_count : r.findings_count) || 0;
+        var t = r.open_threats_count !== undefined ? Number(r.open_threats_count) || 0 : n;
         var paths = Array.isArray(r.paths) ? r.paths.map(clip).join(", ") : "";
         var label = PROFILE_LABELS[r.profile] || clip(r.profile || "Scan");
         return {
@@ -35,8 +36,9 @@ function parseHistory(result) {
             when: stamp(r.started_at),
             title: label,
             detail: paths,
-            outcome: n > 0 ? plural(n, "threat", "threats") + " found" : (r.state === "cancelled" ? "Cancelled" : (r.clean === false ? "Finished with errors" : "Clean")),
-            threat: n > 0,
+            outcome: t > 0 ? plural(t, "threat", "threats") + " found" : (n > 0 ? n + " to check" : (r.state === "cancelled" ? "Cancelled" : (r.clean === false ? "Finished with errors" : "Clean"))),
+            threat: t > 0,
+            check: t === 0 && n > 0,
             problem: n === 0 && (r.clean === false || r.state === "failed")
         };
     });
@@ -129,8 +131,9 @@ function scheduleRunOutcome(result) {
         return null;
     var out = result && isObject(result.output) ? result.output : null;
     if (out && isObject(out.scan)) {
-        var open = findings(out.scan).filter(function (f) { return !f.quarantined && !f.resolved; });
-        return { message: open.length === 0 ? "The scan finished. No threats found." : "The scan found " + plural(open.length, "threat", "threats") + ". See Scans.", failed: open.length > 0 };
+        var open = findings(out.scan).filter(Logic.isOpen);
+        var threats = open.filter(function (f) { return f.isThreat; }).length;
+        return { message: "The scan finished. " + Logic.verdict(open) + (open.length > 0 ? " See Scans." : ""), failed: threats > 0 };
     }
     return env.ok ? { message: "The scan finished.", failed: false } : { message: env.error, failed: true };
 }

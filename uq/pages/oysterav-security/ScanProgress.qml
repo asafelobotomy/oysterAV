@@ -1,5 +1,5 @@
 // A scan this page started: a bar that follows the streamed events, what it is doing, a Cancel, and
-// afterwards what it found, with a Quarantine for each threat. Shown only for its own `kind`.
+// afterwards what it found, graded, with a Quarantine where oysterAV can move the file. Shown only for its own `kind`.
 import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
@@ -54,7 +54,13 @@ ColumnLayout {
         target: verdict
         property: "color"
         value: view.host ? view.host.errorColor() : "red"
-        when: view.result !== null && (view.result.failed || view.result.threats.length > 0)
+        when: view.result !== null && (view.result.failed || view.result.threatCount > 0)
+    }
+    Binding {
+        target: verdict
+        property: "color"
+        value: view.host ? view.host.warningColor() : "orange"
+        when: view.result !== null && !view.result.failed && view.result.threatCount === 0 && view.result.threats.length > 0
     }
     Repeater {
         model: view.result !== null ? view.result.threats : []
@@ -69,10 +75,12 @@ ColumnLayout {
             Layout.fillWidth: true
 
             SettingRow {
-                label: threat.modelData.threat
+                label: threat.modelData.grade + " · " + threat.modelData.title
+                iconName: threat.modelData.isThreat ? "security-low" : "dialog-warning"
                 Layout.fillWidth: true
 
                 UqLabel {
+                    visible: threat.modelData.path !== "system"
                     text: threat.modelData.path
                     opacity: 0.7
                     elide: Text.ElideMiddle
@@ -83,9 +91,16 @@ ColumnLayout {
                     text: "Quarantine"
                     icon.name: "security-medium"
                     enabled: !!view.host && !view.host.busy
-                    visible: threat.modelData.pack !== "rkhunter" && threat.modelData.pack !== "chkrootkit"
+                    visible: threat.modelData.canQuarantine
                     onClicked: view.host.quarantineFinding(threat.modelData)
                 }
+            }
+            UqLabel {
+                visible: threat.modelData.note !== ""
+                text: threat.modelData.note
+                opacity: 0.7
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
             }
             Outcome {
                 host: view.host

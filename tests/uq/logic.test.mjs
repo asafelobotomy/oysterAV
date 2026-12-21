@@ -210,7 +210,7 @@ test("scan streaming: progress events move the bar, the result ends it", () => {
   assert.equal(clean.done, true);
   assert.equal(logic.fraction(clean), 1);
   assert.equal(logic.scanLine(clean), "Finished.");
-  assert.deepEqual(plain(logic.scanOutcome(clean, { code: 0, output: null })), { message: "No threats found.", failed: false, threats: [] });
+  assert.deepEqual(plain(logic.scanOutcome(clean, { code: 0, output: null })), { message: "No threats found.", failed: false, threatCount: 0, threats: [] });
 });
 
 test("scanOutcome: threats, scanner errors, a busy scan, a cancel and a decline", () => {
@@ -224,11 +224,40 @@ test("scanOutcome: threats, scanner errors, a busy scan, a cancel and a decline"
   assert.equal(m.failed, true);
   assert.match(m.message, /clamav: required pack missing/);
   const busy = plain(logic.scanOutcome(logic.startScan("scan", "x"), { code: 3, error: "exit code 3" }));
-  assert.deepEqual(busy, { message: "Another scan is already running.", failed: true, threats: [] });
+  assert.deepEqual(busy, { message: "Another scan is already running.", failed: true, threatCount: 0, threats: [] });
   assert.equal(logic.scanOutcome(logic.startScan("scan", "x"), { error: "Cancelled", cancelled: true }), null);
   const cancelled = logic.reduceScan(logic.startScan("scan", "x"), { event: "result", findings: [], pack_errors: [], state: "cancelled" });
   assert.equal(logic.scanOutcome(cancelled, { code: 0 }).message, "The scan was cancelled.");
   assert.equal(logic.scanOutcome(logic.startScan("scan", "x"), { error: "timed out" }).message, "timed out");
+});
+
+test("scanOutcome: graded findings, notes hidden, Quarantine only where it can work", () => {
+  const findings = [
+    { pack: "rkhunter", path: "system", threat_name: "rkhunter-warning", severity: "medium", note: "No installed package explains this change." },
+    { pack: "rkhunter", path: "/usr/bin/ls", threat_name: "rkhunter-warning", severity: "info", note: "Changed by a package update (coreutils)." },
+    { pack: "clamav", path: "/home/me/.local/share/oysterav/runtime/x/rfxn.yara", threat_name: "Html.Downloader.Satan", severity: "info", resolved: true, can_quarantine: false },
+    { pack: "clamav", path: "/home/me/bad.exe", threat_name: "Win.Trojan.X", severity: "high", can_quarantine: true },
+    { pack: "clamav", path: "/home/me/odd.doc", threat_name: "Sanesecurity.Badmacro.UNOFFICIAL", severity: "medium", can_quarantine: true },
+    { pack: "maldet", path: "/usr/bin/x", threat_name: "{HEX}y", severity: "high", can_quarantine: false, note: "Can't be quarantined: it is a system program." }
+  ];
+  const done = logic.reduceScan(logic.startScan("scan", "x"), { event: "result", findings, pack_errors: [], clean: false, state: "completed" });
+  const o = plain(logic.scanOutcome(done, { code: 1 }));
+  assert.equal(o.message, "2 threats found. 2 more to check.");
+  assert.equal(o.threatCount, 2);
+  assert.deepEqual(o.threats.map((t) => t.grade), ["Threat", "Threat", "Suspicious", "Suspicious"], "threats first, notes left out");
+  assert.deepEqual(o.threats.map((t) => t.canQuarantine), [true, false, false, true]);
+  assert.equal(o.threats[1].note, "Can't be quarantined: it is a system program.");
+  const notes = logic.reduceScan(logic.startScan("scan", "x"), { event: "result", findings: findings.slice(1, 3), pack_errors: [], state: "completed" });
+  assert.deepEqual(plain(logic.scanOutcome(notes, { code: 0 })), { message: "No threats found.", failed: false, threatCount: 0, threats: [] });
+  const old = plain(logic.findings({ findings: [{ pack: "clamav", path: "/a", threat_name: "T" }, { pack: "rkhunter", path: "system", threat_name: "w" }] }));
+  assert.deepEqual(old.map((f) => [f.grade, f.canQuarantine]), [["Threat", true], ["Suspicious", false]], "scans saved before grading");
+});
+
+test("parseHistory: threats and things to check read apart", () => {
+  const rows = plain(logic.parseHistory(ok([{ job_id: "c", profile: "suite", paths: [], started_at: "2026-12-20T11:27:19", clean: false, findings_count: 33, open_findings_count: 4, open_threats_count: 0, state: "completed" }]))).rows;
+  assert.equal(rows[0].outcome, "4 to check");
+  assert.equal(rows[0].threat, false);
+  assert.equal(rows[0].check, true);
 });
 
 test("planLine: the count, or why the scan would be refused", () => {
@@ -241,7 +270,7 @@ test("parseHistory", () => {
   const h = plain(logic.parseHistory(ok(fixture("history.json"))));
   assert.equal(h.ok, true);
   assert.equal(h.rows.length, 1);
-  assert.deepEqual(h.rows[0], { id: "job-1", when: "2026-11-16 09:30", title: "Quick (ClamAV)", detail: "/home/user/Downloads", outcome: "1 threat found", threat: true, problem: false });
+  assert.deepEqual(h.rows[0], { id: "job-1", when: "2026-11-16 09:30", title: "Quick (ClamAV)", detail: "/home/user/Downloads", outcome: "1 threat found", threat: true, check: false, problem: false });
   const clean = plain(logic.parseHistory(ok([{ job_id: "a", profile: "full", paths: [], started_at: "2026-01-01T00:00:00", clean: true, findings_count: 0, open_findings_count: 0, state: "completed" }, { job_id: "b", profile: "quick", clean: false, findings_count: 0, state: "completed" }])));
   assert.equal(clean.rows[0].outcome, "Clean");
   assert.equal(clean.rows[1].outcome, "Finished with errors");
@@ -281,8 +310,10 @@ test("parseSchedule and scheduleLine", () => {
 
 test("scheduleRunOutcome: exit 1 with the scan inside is a result", () => {
   assert.equal(logic.scheduleRunOutcome({ error: "Cancelled", cancelled: true }), null);
-  const threat = plain(logic.scheduleRunOutcome({ code: 1, error: "exit code 1", output: { exit_code: 1, scan: { findings: [{ path: "/x", threat_name: "T" }] } } }));
-  assert.deepEqual(threat, { message: "The scan found 1 threat. See Scans.", failed: true });
+  const threat = plain(logic.scheduleRunOutcome({ code: 1, error: "exit code 1", output: { exit_code: 1, scan: { findings: [{ pack: "clamav", path: "/x", threat_name: "T" }] } } }));
+  assert.deepEqual(threat, { message: "The scan finished. 1 threat found. See Scans.", failed: true });
+  const checks = plain(logic.scheduleRunOutcome({ code: 1, output: { scan: { findings: [{ pack: "rkhunter", path: "system", threat_name: "rkhunter-warning", severity: "medium" }, { pack: "lynis", severity: "info" }] } } }));
+  assert.deepEqual(checks, { message: "The scan finished. No threats found. 1 thing to check. See Scans.", failed: false });
   assert.equal(logic.scheduleRunOutcome(ok({ exit_code: 0, scan: { findings: [] } })).failed, false);
   assert.equal(logic.scheduleRunOutcome({ code: 2, error: "exit code 2: bad" }).failed, true);
 });

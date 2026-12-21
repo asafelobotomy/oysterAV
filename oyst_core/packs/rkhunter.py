@@ -84,28 +84,43 @@ class RKHunterPack(Pack):
         return res.returncode == 0, output
 
     def parse_findings(self, output: str) -> list[Finding]:
+        """One finding per ``Warning:`` line; the indented lines under it (``File: /usr/bin/x``,
+        hashes, the files found in /dev) are its details, kept in ``raw_line``."""
         findings: list[Finding] = []
+        current: Finding | None = None
         for line in output.splitlines():
             stripped = line.strip()
             if not stripped.startswith("Warning:"):
+                if current is not None and stripped and line[:1].isspace():
+                    current.raw_line += "\n" + stripped
+                    if current.path == "system":
+                        current.path = self._detail_path(stripped) or "system"
+                elif not line[:1].isspace():
+                    current = None
                 continue
             lower = stripped.lower()
             # Progress / responsibility boilerplate still prefixed Warning: under --rwo.
             if "checking for prerequisites" in lower:
+                current = None
                 continue
             threat_name, severity = self._classify_warning(stripped)
             path = self._extract_path(stripped)
-            findings.append(
-                Finding(
-                    pack=self.name,
-                    path=path or "system",
-                    threat_name=threat_name,
-                    severity=severity,
-                    message=stripped,
-                    raw_line=line,
-                )
+            current = Finding(
+                pack=self.name,
+                path=path or "system",
+                threat_name=threat_name,
+                severity=severity,
+                message=stripped,
+                raw_line=line,
             )
+            findings.append(current)
         return findings
+
+    @staticmethod
+    def _detail_path(detail: str) -> str | None:
+        """``File: /usr/bin/ls`` under a property change names the file."""
+        match = re.match(r"File:\s+(/\S+)", detail)
+        return match.group(1) if match else None
 
     @staticmethod
     def _classify_warning(line: str) -> tuple[str, FindingSeverity]:

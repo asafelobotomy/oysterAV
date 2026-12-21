@@ -11,6 +11,7 @@ from typing import Any
 from oyst_core import side_check
 from oyst_core.config import load_config
 from oyst_core.events import EventLog
+from oyst_core.finding_grade import grade_findings
 from oyst_core.finding_status import MALWARE_PACKS, scan_is_clean
 from oyst_core.mail_sigs import drop_mail_only
 from oyst_core.models import (
@@ -262,6 +263,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
             # The yara pack too, so a rule that misfires can be told to stop (quarantine allow).
             result.findings = drop_allowed(result.findings, MALWARE_PACKS | {"yara"})
             result.findings = drop_mail_only(result.findings)
+            result.findings = grade_findings(result.findings)
             if quarantine or load_config().quarantine.auto:
                 self._quarantine_findings(result)
 

@@ -164,14 +164,14 @@ SettingsTab {
 
                 settingId: row.index === 0 ? "history" : ""
                 label: row.modelData.title + " · " + row.modelData.when
-                iconName: row.modelData.threat ? "security-low" : (row.modelData.problem ? "dialog-warning" : "security-high")
+                iconName: row.modelData.threat ? "security-low" : (row.modelData.problem || row.modelData.check ? "dialog-warning" : "security-high")
                 highlight: tab.host ? tab.host.highlight : ""
                 Layout.fillWidth: true
 
                 UqLabel {
                     text: row.modelData.outcome
                     font.bold: row.modelData.threat
-                    color: row.modelData.threat || row.modelData.problem ? tab.host.errorColor() : tab.host.successColor()
+                    color: row.modelData.threat || row.modelData.problem ? tab.host.errorColor() : (row.modelData.check ? tab.host.warningColor() : tab.host.successColor())
                 }
             }
         }

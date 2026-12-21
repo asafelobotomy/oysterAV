@@ -199,14 +199,20 @@ def classify(
     last_scan: dict[str, Any] | None,
     signature_age_hours: float | None,
 ) -> tuple[SummaryState, list[str]]:
-    """`threat` while the last scan has open findings; `warning` for anything to look at."""
+    """`threat` while the last scan has an open threat (high or critical); `warning` for
+    anything else to look at, including findings graded Suspicious or Check."""
     reasons: list[str] = []
     state: SummaryState = "ok"
     open_findings = int(last_scan.get("open_findings_count") or 0) if last_scan else 0
-    if open_findings > 0:
+    threats = int(last_scan.get("open_threats_count", open_findings) or 0) if last_scan else 0
+    if threats > 0:
         state = "threat"
-        plural = "s" if open_findings != 1 else ""
-        reasons.append(f"{open_findings} unresolved finding{plural} in the last scan")
+        plural = "s" if threats != 1 else ""
+        reasons.append(f"{threats} threat{plural} found in the last scan")
+    to_check = open_findings - threats
+    if to_check > 0:
+        plural = "s" if to_check != 1 else ""
+        reasons.append(f"{to_check} thing{plural} to check from the last scan")
     if last_scan is None:
         reasons.append("no scan has run yet")
     elif str(last_scan.get("state") or "") == "failed":
@@ -283,6 +289,7 @@ def build_summary(
         "last_scan_profile": last["profile"] if last else None,
         "last_scan_state": last["state"] if last else None,
         "open_findings": int(last.get("open_findings_count") or 0) if last else 0,
+        "open_threats": int(last.get("open_threats_count") or 0) if last else 0,
         "signature_age_hours": None if sig is None else round(sig, 1),
         "signatures_stale": sig is None or sig > SIGNATURE_STALE_HOURS,
         "quarantine_count": _count(vault_dir),

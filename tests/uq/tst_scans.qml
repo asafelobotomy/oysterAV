@@ -1,6 +1,7 @@
 // The Scans tab: a folder scan with streamed progress, the plan line, quarantining a finding, the rootkit check and history.
 import QtQuick
 import QtTest
+import "../../uq/pages/oysterav-security/logic.js" as Logic
 
 PageHarness {
     id: root
@@ -64,7 +65,7 @@ PageHarness {
             compare(root.streams("scan-folder")[0][2], ["quick", "/home/user/Downloads"]);
             tryVerify(() => root.named("verdict-scan") !== null);
             compare(root.named("verdict-scan").text, "1 threat found.");
-            verify(root.shown("Win.Test.EICAR_HDB-1") !== null);
+            verify(root.shown("Threat · Win.Test.EICAR_HDB-1") !== null);
             verify(root.showing("Finished.") !== null);
             tryVerify(() => root.runs("summary").length >= 2 && root.runs("history").length >= 2, 2000, "the results are read again");
         }
@@ -133,6 +134,27 @@ PageHarness {
             root.press(root.named("rootkit-button"));
             tryVerify(() => root.named("verdict-rootkit") !== null);
             compare(root.named("verdict-rootkit").text, "No threats found.");
+        }
+
+        function test_graded_findings_read_apart_and_quarantine_only_what_can_move() {
+            const page = root.pageLoader.item;
+            const result = { findings: [
+                { pack: "rkhunter", path: "/usr/bin/ls", threat_name: "rkhunter-warning", severity: "info", note: "Changed by a package update (coreutils)." },
+                { pack: "rkhunter", path: "system", threat_name: "rkhunter-warning", severity: "low", message: "Warning: Changes found in the group file for group 'kvm':", note: "Someone was added to or removed from the kvm group." },
+                { pack: "clamav", path: "/home/user/.local/share/oysterav/x.yara", threat_name: "Html.Downloader.Satan", severity: "info", resolved: true, can_quarantine: false },
+                { pack: "clamav", path: "/home/user/odd.doc", threat_name: "Sanesecurity.Badmacro.UNOFFICIAL", severity: "medium", can_quarantine: true, note: "Matched a community rule." }
+            ], pack_errors: [], state: "completed" };
+            page.scanKind = "rootkit";
+            page.scanState = { kind: "rootkit", label: "Rootkit check", percent: 100, stage: "", done: true, result: result };
+            page.scanOutcome = Logic.scanOutcome(page.scanState, { code: 1 });
+            tryVerify(() => root.named("verdict-rootkit") !== null);
+            compare(root.named("verdict-rootkit").text, "No threats found. 2 things to check.");
+            verify(root.shown("Suspicious · Sanesecurity.Badmacro.UNOFFICIAL") !== null);
+            verify(root.shown("Check · Changes found in the group file for group 'kvm'") !== null);
+            verify(root.shown("Someone was added to or removed from the kvm group.") !== null, "the advice is shown");
+            verify(root.showing("coreutils") === null, "notes aren't listed as things to do");
+            verify(root.named("quarantine-/home/user/odd.doc") !== null);
+            verify(root.named("quarantine-system") === null || !root.named("quarantine-system").visible);
         }
 
         function test_only_one_thing_runs_at_a_time() {
