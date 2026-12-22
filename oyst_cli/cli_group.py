@@ -101,7 +101,7 @@ class OystGroup(click.Group):
         except SystemExit as exc:
             return _exit_code_from(exc.code)
         except Exception as exc:  # noqa: BLE001
-            _LOG.exception("unhandled oyst-cli error")
+            _LOG.exception("[OYSTERAV-001] internal error")
             click.echo(f"Error: {type(exc).__name__}: {exc}", err=True)
             return int(ExitCode.ERROR)
         return rv if isinstance(rv, int) and not isinstance(rv, bool) else 0

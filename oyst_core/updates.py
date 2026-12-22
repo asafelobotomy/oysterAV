@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 from oyst_core.app_release import PACKAGED_UPDATE
@@ -24,6 +25,8 @@ from oyst_core.updates_query import (
     relevant_pack_names,
     tracked_packages,
 )
+
+_logger = logging.getLogger("oyst.updates")
 
 
 def format_update_status_line(update: dict[str, Any]) -> str:
@@ -271,6 +274,8 @@ def update_definitions() -> dict[str, Any]:
     EventLog().log(
         "updates", "definitions updated", {"ok": not failed, "steps": [s["step"] for s in steps]}
     )
+    if failed:
+        _logger.warning("[OYSTERAV-008] signatures not updated: %s", message)
     return {"ok": not failed, "steps": steps, "message": message}
 
 

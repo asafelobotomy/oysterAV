@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import click
@@ -52,7 +53,7 @@ from oyst_cli.commands.version_cmd import version_cmd
 from oyst_cli.commands.virusevent_cmd import virusevent_group
 from oyst_cli.commands.yara_cmd import yara_group
 from oyst_core import __version__
-from oyst_core.logging_util import setup_logging
+from oyst_core.logging_util import log_to_journal, setup_logging
 from oyst_core.serve import SCHEMA_VERSION, RpcServer
 
 
@@ -109,6 +110,8 @@ def serve_cmd(socket: str | None, schema_version: int, foreground: bool, idle_ex
         raise SystemExit(2)
     path = Path(socket) if socket else None
     click.echo(f"oyst-cli serve on {path or 'default socket'} (schema v{SCHEMA_VERSION})")
+    if not sys.stderr.isatty():
+        log_to_journal()
     RpcServer(path, idle_exit=idle_exit).serve_forever()
 
 

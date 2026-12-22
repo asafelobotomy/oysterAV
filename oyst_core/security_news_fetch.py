@@ -230,7 +230,7 @@ def fetch_security_news(
             ParseError,  # SyntaxError subclass: one bad feed must not abort the rest
             DefusedXmlException,
         ) as exc:
-            _logger.warning("security news fetch failed for %s: %s", src.label, exc)
+            _logger.warning("[OYSTERAV-003] security news fetch failed for %s: %s", src.label, exc)
             errors.append({"source": src.label, "error": str(exc)})
 
     # Cache the widest Settings window so changing 7↔14↔30 needs no refetch.
@@ -261,7 +261,7 @@ def fetch_security_news(
     try:
         _save_cache(payload)
     except OSError as exc:
-        _logger.warning("could not write security news cache: %s", exc)
+        _logger.warning("[OYSTERAV-003] could not write security news cache: %s", exc)
     return _with_freshness(payload, max_age_days=age_days)
 
 

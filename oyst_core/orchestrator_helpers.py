@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Callable
@@ -31,6 +32,17 @@ if TYPE_CHECKING:
 
 # Must stay well under events_jobs.STALE_JOB_HEARTBEAT.
 JOB_HEARTBEAT_INTERVAL_SEC = 60.0
+# A scanner that was never installed isn't a fault: the scan ran without it, as before.
+OPTIONAL_MISSING = "optional pack not installed"
+
+_logger = logging.getLogger("oyst.scan")
+
+
+def log_pack_errors(result: ScanResult) -> None:
+    """The scanners that didn't do their part, a line each."""
+    for err in result.pack_errors:
+        if err.error != OPTIONAL_MISSING:
+            _logger.warning("[OYSTERAV-007] %s: %s", err.pack, err.error)
 
 
 class OrchestratorHelpersMixin:

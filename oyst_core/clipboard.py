@@ -33,5 +33,5 @@ def wl_copy(text: str) -> bool:
         proc.stdin.close()  # wl-copy then forks into the background to serve the text
         return proc.wait(timeout=5) == 0
     except (OSError, subprocess.SubprocessError) as exc:
-        _logger.warning("wl-copy failed: %s", exc)
+        _logger.warning("[OYSTERAV-005] wl-copy failed: %s", exc)
         return False
