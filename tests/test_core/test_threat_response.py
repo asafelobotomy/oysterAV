@@ -122,10 +122,11 @@ def test_a_file_real_time_protection_took_first_counts_as_handled(home: Path) ->
 @pytest.mark.skipif(not hasattr(os, "pidfd_open"), reason="needs pidfd")
 def test_what_runs_from_the_file_is_stopped_and_nothing_else(home: Path) -> None:
     program = home / "Downloads/sleeper"
-    shutil.copy(shutil.which("sleep") or "/bin/sleep", program)
+    # Not sleep itself: Arch's coreutils is one program that goes by the name it was started with.
+    shutil.copy(shutil.which("bash") or "/bin/bash", program)
     script = home / "Downloads/loop.py"
     script.write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
-    bad = subprocess.Popen([str(program), "60"])
+    bad = subprocess.Popen([str(program), "-c", "read"], stdin=subprocess.PIPE)
     scripted = subprocess.Popen([sys.executable, str(script)])
     fine = subprocess.Popen(["sleep", "60"])
     try:
@@ -137,7 +138,7 @@ def test_what_runs_from_the_file_is_stopped_and_nothing_else(home: Path) -> None
     finally:
         for proc in (bad, scripted, fine):
             proc.kill()
-            proc.wait()
+            proc.communicate()
 
 
 def test_a_scan_that_removed_a_threat_never_reads_clean(
