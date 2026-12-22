@@ -2,6 +2,64 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.28.0 - 2026-12-22
+
+### Bug Fixes
+
+- *(alerts)* Shorter texts, so a notification shows all of them
+
+- *(alerts)* A button on an alert settles the scan's finding too; YARA matches can be quarantined
+
+
+### Documentation
+
+- *(changelog)* V0.27.1; pin release checksums
+
+
+### Features
+
+- Act on confirmed threats without being asked, and tell the person with choices
+
+
+### Other
+
+- *(deps)* Bump softprops/action-gh-release from 3.0.5 to 3.0.6 (#141)
+
+- *(deps)* Bump asafelobotomy/uq/.github/workflows/app-page-check.yml (#142)
+
+- *(deps)* Bump github/codeql-action/upload-sarif (#143)
+
+- *(deps)* Bump ruff from 0.17.6 to 0.17.7 (#144)
+
+- Problems have codes, and crashes leave a record uQ can show
+
+- Merge #150 (trial)
+
+- 0.28.0 — confirmed threats are removed by themselves, with choices for you
+
+- Every problem comes with its fix, and review fixes
+
+- Merge branch 'claude/project-thread-eu5kpb' of https://github.com/asafelobotomy/oysterAV into claude/project-thread-i1hdzs
+
+- Highlight settings that are not at their default (#153)
+
+- Merge remote-tracking branch 'origin/main' into claude/project-thread-i1hdzs
+
+- Merge remote-tracking branch 'origin/main' into claude/project-thread-eu5kpb
+
+- Merge branch 'claude/project-thread-eu5kpb' of https://github.com/asafelobotomy/oysterAV into claude/project-thread-i1hdzs
+
+- Check that the window opens fast, rests and quits (#151)
+
+- Merge remote-tracking branch 'origin/main' into claude/project-thread-i1hdzs
+
+- 0.28.0 — confirmed threats are removed by themselves, with choices for you (#152)
+
+
+### Testing
+
+- Use a program Arch lets run under another name
+
 ## 0.27.1 - 2026-12-21
 
 ### Documentation
