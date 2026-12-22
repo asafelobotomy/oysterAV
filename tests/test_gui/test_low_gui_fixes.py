@@ -196,6 +196,34 @@ def test_news_click_ignores_non_https(monkeypatch: pytest.MonkeyPatch) -> None:
     assert launched == ["https://lwn.net/x"]
 
 
+@pytest.mark.parametrize(
+    ("active", "child", "animations", "moves"),
+    [
+        (True, "news", True, True),
+        (False, "news", True, False),  # in the background
+        (None, "news", True, False),  # hidden to the tray
+        (True, "status", True, False),
+        (True, "news", False, False),  # animations turned off
+    ],
+)
+def test_headlines_scroll_only_in_the_window_in_use(
+    monkeypatch: pytest.MonkeyPatch,
+    active: bool | None,
+    child: str,
+    animations: bool,
+    moves: bool,
+) -> None:
+    settings = SimpleNamespace(get_property=lambda _name: animations)
+    monkeypatch.setattr(
+        status_bar.Gtk, "Settings", SimpleNamespace(get_default=lambda: settings), raising=False
+    )
+    bar = SimpleNamespace(
+        _window=None if active is None else SimpleNamespace(is_active=lambda: active),
+        _slot=SimpleNamespace(get_visible_child_name=lambda: child),
+    )
+    assert status_bar.StatusBar._may_scroll(bar) is moves  # type: ignore[arg-type]
+
+
 def test_copy_hints_do_not_run_extra_privileged_steps() -> None:
     hint = setup_wizard_actions.FINISH_RETRY_HINT
     for flag in ("--skip-packs", "--skip-schedule", "--skip-bootstrap", "--skip-harden"):

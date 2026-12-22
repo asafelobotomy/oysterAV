@@ -49,6 +49,11 @@ jobs:
       - run: uv run mypy oyst_core oyst_cli oysterav
       # Coverage sources + fail_under: pyproject.toml. Do not add --cov=oysterav.
       - run: uv run pytest tests/ --cov=oyst_core --cov=oyst_cli --cov-report=term-missing
+      # uQ's uq-speed kit: the window opens fast, rests while idle, and quits.
+      - name: Opens fast, rests, quits
+        run: |
+          sudo apt-get install -y --no-install-recommends xvfb dbus libegl1 libgl1-mesa-dri
+          python3 scripts/check-uq-speed.py --settle 10 --hides -- uv run python scripts/speed_check_app.py
       - name: Security property suite
         run: uv run pytest -m security -q --no-cov
       - name: Security module coverage (≥85%)
