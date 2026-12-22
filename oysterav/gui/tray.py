@@ -66,7 +66,7 @@ class OysterTray:
         try:
             self._conn = Gio.bus_get_sync(Gio.BusType.SESSION, None)
         except GLib.Error as exc:
-            _logger.warning("Tray: no session bus (%s)", exc)
+            _logger.warning("[OYSTERAV-004] Tray: no session bus (%s)", exc)
             return False
 
         assert self._conn is not None
@@ -88,7 +88,7 @@ class OysterTray:
                 None,
             )
         except GLib.Error as exc:
-            _logger.warning("Tray: register_object failed (%s)", exc)
+            _logger.warning("[OYSTERAV-004] Tray: register_object failed (%s)", exc)
             self.stop()
             return False
 
@@ -107,7 +107,7 @@ class OysterTray:
             )
         except GLib.Error as exc:
             _logger.warning(
-                "Tray: StatusNotifierWatcher unavailable (%s). "
+                "[OYSTERAV-004] Tray: StatusNotifierWatcher unavailable (%s). "
                 "Install a tray host (e.g. Ayatana indicators).",
                 exc,
             )

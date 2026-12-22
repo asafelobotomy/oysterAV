@@ -80,6 +80,7 @@ EOF
   install -Dm644 -t "$pkgdir/usr/share/uq/shell/widgets/oysterav" uq/widgets/oysterav/*
   install -Dm644 -t "$pkgdir/usr/share/uq/settings/pages/oysterav-security" \
     uq/pages/oysterav-security/*
+  install -Dm644 uq/diag/oysterav.toml "$pkgdir/usr/share/uq/diag/oysterav.toml"
 
   for size in 16 32 48 128 256; do
     install -Dm644 "branding/hicolor/${size}x${size}/apps/oysterav.png" \

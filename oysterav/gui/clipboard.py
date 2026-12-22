@@ -21,7 +21,7 @@ def _gdk_copy(text: str) -> bool:
             return False
         display.get_clipboard().set(Gdk.ContentProvider.new_for_value(text))
     except (ImportError, ValueError) as exc:
-        _logger.warning("GDK clipboard failed: %s", exc)
+        _logger.warning("[OYSTERAV-005] GDK clipboard failed: %s", exc)
         return False
     return True
 

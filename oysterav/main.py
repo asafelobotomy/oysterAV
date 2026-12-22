@@ -7,10 +7,10 @@ import sys
 
 def main(argv: list[str] | None = None) -> None:
     args = list(sys.argv if argv is None else argv)
+    from oysterav import __version__
+
     # Answer in a terminal without opening a window (or needing a display).
     if "--version" in args[1:] or "-V" in args[1:]:
-        from oysterav import __version__
-
         print(f"oysterAV {__version__}")
         return
     if "--help" in args[1:] or "-h" in args[1:]:
@@ -20,6 +20,11 @@ def main(argv: list[str] | None = None) -> None:
             "The command-line tool is oyst-cli (see oyst-cli --help)."
         )
         return
+    import logging
+
+    from oyst_core import uq_diag
+
+    uq_diag.init("oysterav", __version__, logging.WARNING)
     try:
         from oysterav.gui.app import OysterApp
     except ImportError as exc:

@@ -115,7 +115,7 @@ class RpcServer:
                 "error": exc.to_dict(),
             }
         except Exception:  # noqa: BLE001 — RPC boundary
-            _logger.exception("RPC error for method %s", method)
+            _logger.exception("[OYSTERAV-001] internal error for method %s", method)
             return {
                 "id": rid,
                 "schema_version": SCHEMA_VERSION,
@@ -163,7 +163,7 @@ class RpcServer:
                     if not self._running:
                         break
                     # EMFILE/ENFILE/EINTR/ECONNABORTED: keep serving.
-                    _logger.warning("RPC accept failed: %s", exc)
+                    _logger.warning("[OYSTERAV-006] couldn't take a connection: %s", exc)
                     time.sleep(_ACCEPT_ERROR_BACKOFF_SEC)
                     continue
                 if not _waiting_semaphore.acquire(blocking=False):

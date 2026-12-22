@@ -28,7 +28,11 @@ from oyst_core.models import (
     ScanProfile,
     ScanResult,
 )
-from oyst_core.orchestrator_helpers import OrchestratorHelpersMixin
+from oyst_core.orchestrator_helpers import (
+    OPTIONAL_MISSING,
+    OrchestratorHelpersMixin,
+    log_pack_errors,
+)
 from oyst_core.orchestrator_scan_concert import mark_settled, run_privileged_scan_concert
 from oyst_core.privilege.plan import LOCAL_SCAN_PACKS, PRIVILEGED_SCAN_PACKS
 from oyst_core.privilege.recipes import split_scan_packs
@@ -167,7 +171,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                     status = pack.doctor()
                     if not status.installed:
                         result.pack_errors.append(
-                            PackError(pack=name, error="optional pack not installed"),
+                            PackError(pack=name, error=OPTIONAL_MISSING),
                         )
                         continue
                     installed_priv.append(name)
@@ -213,6 +217,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                                 error=f"required pack missing: {status.install_hint}",
                             )
                         )
+                        log_pack_errors(result)
                         result.finalize()
                         self._emit_progress(
                             job_id,
@@ -223,9 +228,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                             on_progress=on_progress,
                         )
                         return result, ExitCode.PACK_MISSING
-                    result.pack_errors.append(
-                        PackError(pack=name, error="optional pack not installed")
-                    )
+                    result.pack_errors.append(PackError(pack=name, error=OPTIONAL_MISSING))
                     continue
                 pct = ((done + idx) / total) * 100
                 self._emit_progress(
@@ -271,6 +274,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
             if quarantine or load_config().quarantine.auto:
                 self._quarantine_findings(result)
 
+            log_pack_errors(result)
             result.finalize()
             self.events.save_scan(result.model_dump(mode="json"))
             self.events.log(

@@ -7,10 +7,17 @@ import json
 import os
 from typing import Any
 
-from oyst_core import system_paths
+from oyst_core import system_paths, uq_diag
 from oyst_core.policy import now_iso
 
 MAX_LINES = 500
+# What is also a problem for uQ's Settings › Problems (uq/diag/oysterav.toml). The guard runs as
+# a systemd service, so its stderr is the journal; a person's terminal has the message already.
+PROBLEMS = {
+    "guard.fixed": "[OYSTERAV-009]",
+    "guard.altered": "[OYSTERAV-011]",
+    "vault.full": "[OYSTERAV-012]",
+}
 
 
 def caller_uid() -> int:
@@ -32,6 +39,8 @@ def caller_name() -> str:
 def record(kind: str, message: str, **data: Any) -> dict[str, Any]:
     """Add one line; the file is world-readable so the desktop can show it."""
     event: dict[str, Any] = {"at": now_iso(), "kind": kind, "message": message[:300]}
+    if kind in PROBLEMS and uq_diag.is_journal():
+        uq_diag.problem("oyst-helper", f"{PROBLEMS[kind]} {message}")
     if data:
         event["data"] = data
     path = system_paths.TAMPER_LOG

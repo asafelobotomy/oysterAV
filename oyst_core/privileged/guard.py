@@ -8,13 +8,14 @@ or removing the package ends it, and both are recorded.
 from __future__ import annotations
 
 import json
+import logging
 import pwd
 import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from oyst_core import system_paths
+from oyst_core import system_paths, uq_diag
 from oyst_core.config_models import ScheduleConfig
 from oyst_core.policy import Policy, load_policy, now_iso, read_guard_state
 from oyst_core.privileged import guard_upkeep
@@ -349,8 +350,13 @@ def run_guard(*, now: datetime | None = None) -> dict[str, Any]:
 
 
 def main() -> None:
+    before = read_guard_state().get("problems") or []
     state = run_guard()
     print(json.dumps(state))
+    # Only what is new: the guard runs every few minutes.
+    for problem in state["problems"]:
+        if problem not in before and uq_diag.is_journal():
+            uq_diag.problem("oyst-helper", f"[OYSTERAV-010] {problem}", logging.ERROR)
 
 
 if __name__ == "__main__":

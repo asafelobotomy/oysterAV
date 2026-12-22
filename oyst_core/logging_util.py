@@ -5,8 +5,9 @@ from __future__ import annotations
 import logging
 import os
 from io import TextIOWrapper
-from logging.handlers import RotatingFileHandler
+from logging.handlers import RotatingFileHandler, SysLogHandler
 
+from oyst_core import __version__, uq_diag
 from oyst_core.config import data_dir
 
 LOG_PATH = data_dir() / "oyst-cli.log"
@@ -38,7 +39,23 @@ def setup_logging(verbose: bool = False) -> logging.Logger:
         os.chmod(LOG_PATH, 0o600)
     except OSError:
         pass
-    stream = logging.StreamHandler()
-    stream.setLevel(logging.WARNING)
-    logger.addHandler(stream)
+    # Every part's warnings, in uQ's format (uq_diag.py); an error nothing caught leaves a record.
+    uq_diag.init("oyst-cli", __version__, logging.WARNING)
     return logger
+
+
+def log_to_journal(program: str = "oyst-cli") -> bool:
+    """For the backend the window starts, whose stderr is a file: problems go to the journal too,
+    where uQ's Settings › Problems reads them. False when there is no journal, or stderr is it."""
+    if uq_diag.is_journal():
+        return False
+    try:
+        handler = SysLogHandler("/dev/log", facility=SysLogHandler.LOG_USER)
+    except OSError:
+        return False
+    handler.ident = f"{program}: "
+    handler.append_nul = False
+    handler.setLevel(logging.WARNING)
+    handler.setFormatter(logging.Formatter("%(message)s"))
+    logging.getLogger().addHandler(handler)
+    return True

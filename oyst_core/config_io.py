@@ -79,7 +79,7 @@ def _migrate_raw_config(raw: dict[str, Any]) -> dict[str, Any]:
             DeprecationWarning,
             stacklevel=2,
         )
-        _log.warning(
+        _log.info(
             "Migrated deprecated [runtime].clamav_profile → [scan].clamav_profile "
             "(removed in 0.3.0)",
         )
@@ -117,9 +117,11 @@ def _recover_corrupt_config(path: Path, exc: Exception) -> OysterConfig:
     backup = path.with_name(f"{path.name}.corrupt-{int(time.time())}")
     try:
         os.replace(path, backup)
-        _log.error("config.toml is corrupt (%s); moved to %s, using defaults", exc, backup)
+        _log.error(
+            "[OYSTERAV-002] config.toml is corrupt (%s); moved to %s, using defaults", exc, backup
+        )
     except OSError as move_exc:
-        _log.error("config.toml is corrupt (%s); backup failed: %s", exc, move_exc)
+        _log.error("[OYSTERAV-002] config.toml is corrupt (%s); backup failed: %s", exc, move_exc)
     return _with_policy(OysterConfig().model_dump())
 
 
