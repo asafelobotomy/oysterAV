@@ -35,6 +35,20 @@ DEFAULT_FANGFRISCH_PROVIDERS: tuple[str, ...] = ("sanesecurity", "interserver")
 _RKHUNTER_TEST_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 _SIG_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 _MAX_FILESIZE_RE = re.compile(r"^\d+[KMGkmg]?$")
+_FILESIZE_UNITS = {"K": 1024, "M": 1024**2, "G": 1024**3}
+MAX_FILESIZE_LIMIT = 4 * 1024**3  # ClamAV's own ceiling for one file
+MAX_FILESIZE_HELP = "max_filesize must look like 25M or 100K, and be at most 4G"
+
+
+def max_filesize_ok(value: str) -> bool:
+    """A size ClamAV accepts: digits with K, M or G (none = bytes), no more than 4G."""
+    cleaned = value.strip()
+    if not _MAX_FILESIZE_RE.match(cleaned) or len(cleaned) > 12:
+        return False
+    unit = _FILESIZE_UNITS.get(cleaned[-1].upper(), 0)
+    number = int(cleaned[:-1] if unit else cleaned)
+    return number * (unit or 1) <= MAX_FILESIZE_LIMIT
+
 
 ScheduleFrequency = Literal["hourly", "daily", "weekly", "custom"]
 ScheduleQuarantine = Literal["auto", "on", "off"]
@@ -93,8 +107,10 @@ class ScanDefaults(BaseModel):
     @classmethod
     def _validate_max_filesize(cls, value: str) -> str:
         cleaned = value.strip()
-        if not _MAX_FILESIZE_RE.match(cleaned):
-            raise ValueError("max_filesize must look like 25M or 100K")
+        if _MAX_FILESIZE_RE.match(cleaned) and not max_filesize_ok(cleaned):
+            return "4G"  # a saved setting past the ceiling still loads; `config set` refuses it
+        if not max_filesize_ok(cleaned):
+            raise ValueError(MAX_FILESIZE_HELP)
         return cleaned
 
     @field_validator("max_recursion", "max_files")

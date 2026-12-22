@@ -76,7 +76,8 @@ def opened_source(source: str, threat_name: str = "") -> Iterator[OpenedSource]:
     src_fd = -1
     try:
         try:
-            flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+            # O_NONBLOCK: a named pipe must be refused below, not waited on for ever.
+            flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
             src_fd = os.open(resolved.name, flags, dir_fd=parent_fd)
         except FileNotFoundError as exc:
             raise FileNotFoundError(source) from exc

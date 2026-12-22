@@ -49,7 +49,7 @@ SCHEMA: tuple[dict[str, Any], ...] = (
         "group": "Scanning",
         "kind": "text",
         "label": "Biggest file scanned",
-        "help": "Like 25M or 100K.",
+        "help": "Like 25M or 100K, at most 4G.",
     },
     {
         "key": "scan.max_recursion",

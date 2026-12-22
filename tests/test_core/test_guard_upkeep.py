@@ -72,6 +72,7 @@ def test_user_runtime_mode_reads_the_config(monkeypatch, tmp_path) -> None:
 
     class Pw:
         pw_dir = str(tmp_path)
+        pw_uid = tmp_path.stat().st_uid
 
     monkeypatch.setattr(up.pwd, "getpwnam", lambda _u: Pw)
     assert up.user_runtime_mode("solon") == "full"

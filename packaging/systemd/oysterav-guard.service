@@ -5,6 +5,8 @@ Documentation=https://github.com/asafelobotomy/oysterAV/blob/main/docs/security/
 [Service]
 Type=oneshot
 ExecStart=/usr/lib/oysterav/oyst-helper guard
+# A run takes seconds. One that hangs is stopped, so the timer can start the next.
+TimeoutStartSec=10min
 # Light on the host: runs only when nothing else wants the CPU or the disk.
 Slice=background.slice
 CPUWeight=idle
