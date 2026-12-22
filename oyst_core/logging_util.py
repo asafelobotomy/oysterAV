@@ -44,18 +44,34 @@ def setup_logging(verbose: bool = False) -> logging.Logger:
     return logger
 
 
-def log_to_journal(program: str = "oyst-cli") -> bool:
-    """For the backend the window starts, whose stderr is a file: problems go to the journal too,
-    where uQ's Settings › Problems reads them. False when there is no journal, or stderr is it."""
-    if uq_diag.is_journal():
-        return False
+def _journal_handler(program: str) -> SysLogHandler | None:
+    """Writes to the journal, whatever stderr is. None on a system without one."""
     try:
         handler = SysLogHandler("/dev/log", facility=SysLogHandler.LOG_USER)
     except OSError:
-        return False
+        return None
     handler.ident = f"{program}: "
     handler.append_nul = False
     handler.setLevel(logging.WARNING)
     handler.setFormatter(logging.Formatter("%(message)s"))
-    logging.getLogger().addHandler(handler)
-    return True
+    return handler
+
+
+def log_to_journal(program: str = "oyst-cli") -> bool:
+    """For the backend the window starts, whose stderr is a file: problems go to the journal too,
+    where uQ's Settings › Problems reads them. False when there is no journal, or stderr is it."""
+    handler = None if uq_diag.is_journal() else _journal_handler(program)
+    if handler:
+        logging.getLogger().addHandler(handler)
+    return handler is not None
+
+
+def journal_problem(program: str, message: str) -> None:
+    """One problem to the journal, from a program whose stderr may belong to whoever started it."""
+    if uq_diag.is_journal():
+        uq_diag.problem(program, message)
+        return
+    handler = _journal_handler(program)
+    if handler:
+        handler.emit(logging.LogRecord(program, logging.WARNING, "", 0, message, None, None))
+        handler.close()

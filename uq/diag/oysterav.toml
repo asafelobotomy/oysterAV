@@ -11,6 +11,7 @@ severity = "error"
 title = "oysterAV hit an internal error"
 means = "Something oysterAV was asked for stopped on a fault in the program itself. Protection that was already on stays on."
 fix = "Try it again. If it happens every time, copy a report and open an issue for oysterAV."
+page = "oysterav-security"
 
 [[code]]
 id = "OYSTERAV-002"
@@ -18,6 +19,7 @@ severity = "error"
 title = "oysterAV's settings file couldn't be read"
 means = "config.toml has a mistake in it, so oysterAV put it aside and started again with its default settings."
 fix = "Check your settings in oysterAV. The old file is beside the new one, with `corrupt` in its name, if you want to copy something back."
+page = "oysterav-security"
 
 [[code]]
 id = "OYSTERAV-003"
@@ -32,6 +34,7 @@ severity = "warn"
 title = "oysterAV's tray icon can't show"
 means = "Nothing on the desktop shows tray icons, so oysterAV has only its window. Protection doesn't depend on it."
 fix = "On uQ, turn on the Tray island in Settings › Bar. Elsewhere, install a tray host."
+page = "oysterav-security"
 
 [[code]]
 id = "OYSTERAV-005"
@@ -39,6 +42,8 @@ severity = "warn"
 title = "oysterAV couldn't copy to the clipboard"
 means = "What you asked it to copy isn't on the clipboard."
 fix = "Install wl-clipboard, then copy again."
+page = "oysterav-security"
+command = "sudo pacman -S --needed wl-clipboard"
 
 [[code]]
 id = "OYSTERAV-006"
@@ -86,6 +91,7 @@ title = "Security programs were changed"
 means = "Files of oysterAV or ClamAV are no longer the ones their packages installed. An unfinished update can do that, and so can an attacker."
 fix = "Reinstall the oysterav and clamav packages, then run a full scan."
 page = "oysterav-security"
+command = "paru -S clamav $(pacman -Qqo /usr/bin/oyst-cli)"
 
 [[code]]
 id = "OYSTERAV-012"

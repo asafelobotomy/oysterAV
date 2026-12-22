@@ -21,7 +21,7 @@ version = "1.0.0"
 files = ["uq/pages/oysterav-security/uq-page.js"]
 
 [uq-diag]
-version = "1.1.0"
+version = "1.1.2"
 files = ["oyst_core/uq_diag.py"]
 codes = "uq/diag/oysterav.toml"
 sources = ["oyst_core", "oyst_cli", "oysterav"]

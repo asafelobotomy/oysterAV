@@ -9,8 +9,9 @@ from pathlib import Path
 
 import pytest
 
+from oyst_cli.cli_group import OystGroup
 from oyst_core import logging_util, system_paths, uq_diag
-from oyst_core.models import PackError, ScanProfile, ScanResult
+from oyst_core.models import ExitCode, PackError, ScanProfile, ScanResult
 from oyst_core.orchestrator_helpers import OPTIONAL_MISSING, log_pack_errors
 from oyst_core.privileged import guard, tamper_log
 
@@ -76,10 +77,29 @@ def test_the_backends_warnings_go_to_the_journal(
             assert logging_util.log_to_journal()
             logging.getLogger("oyst.scan").warning("[OYSTERAV-007] clamav: %s", "gone")
             assert journald.recv(500) == b"<12>oyst-cli: [OYSTERAV-007] clamav: gone"
+            # The root helper, whose stderr the window reads.
+            logging_util.journal_problem("oyst-helper", "[OYSTERAV-012] the vault is full")
+            assert journald.recv(500) == b"<12>oyst-helper: [OYSTERAV-012] the vault is full"
         finally:
             for handler in [h for h in root.handlers if h not in before]:
                 root.removeHandler(handler)
                 handler.close()
+
+
+def test_an_error_the_command_line_catches_leaves_a_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path))
+    monkeypatch.setattr(uq_diag, "_recorded", set())
+    group = OystGroup("t")
+
+    @group.command()
+    def boom() -> None:
+        raise KeyError("nope")
+
+    assert group._run(["boom"], "t", None) == ExitCode.ERROR
+    (saved,) = tmp_path.glob("uq/crashes/oyst-cli-*/crash.json")
+    assert "KeyError" in saved.read_text()
 
 
 def _at(real: type, path: str):  # type: ignore[no-untyped-def]

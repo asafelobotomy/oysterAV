@@ -7,12 +7,12 @@ import json
 import os
 from typing import Any
 
-from oyst_core import system_paths, uq_diag
+from oyst_core import logging_util, system_paths
 from oyst_core.policy import now_iso
 
 MAX_LINES = 500
-# What is also a problem for uQ's Settings › Problems (uq/diag/oysterav.toml). The guard runs as
-# a systemd service, so its stderr is the journal; a person's terminal has the message already.
+# What is also a problem for uQ's Settings › Problems (uq/diag/oysterav.toml). They go
+# to the journal however the helper was started: the guard's service, or pkexec for the window.
 PROBLEMS = {
     "guard.fixed": "[OYSTERAV-009]",
     "guard.altered": "[OYSTERAV-011]",
@@ -39,8 +39,8 @@ def caller_name() -> str:
 def record(kind: str, message: str, **data: Any) -> dict[str, Any]:
     """Add one line; the file is world-readable so the desktop can show it."""
     event: dict[str, Any] = {"at": now_iso(), "kind": kind, "message": message[:300]}
-    if kind in PROBLEMS and uq_diag.is_journal():
-        uq_diag.problem("oyst-helper", f"{PROBLEMS[kind]} {message}")
+    if kind in PROBLEMS:
+        logging_util.journal_problem("oyst-helper", f"{PROBLEMS[kind]} {message}")
     if data:
         event["data"] = data
     path = system_paths.TAMPER_LOG
