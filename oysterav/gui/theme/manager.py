@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import gi
 
 gi.require_version("Gtk", "4.0")
@@ -13,7 +15,7 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 from oyst_core.ui_theme import DEFAULT_UI_THEME, UiThemeId, normalize_ui_theme
 from oysterav.gui.theme.css import build_theme_css
 from oysterav.gui.theme.palettes import SemanticColors, is_dark_theme, semantic_colors_for
-from oysterav.gui.theme.uq_tokens import resolve_uq_theme, tokens_path
+from oysterav.gui.theme.uq_tokens import highlight_changed_setting, resolve_uq_theme, tokens_path
 
 _provider: Gtk.CssProvider | None = None
 _provider_added = False
@@ -67,6 +69,32 @@ def current_theme() -> UiThemeId:
     return _current_theme if _current_theme is not None else DEFAULT_UI_THEME
 
 
+_highlight: bool | None = None
+_highlight_listeners: list[Callable[[], None]] = []
+
+
+def highlight_changed() -> bool:
+    """uQ's "Highlight changed settings" switch; on when uQ isn't here."""
+    global _highlight
+    if _highlight is None:
+        _highlight = highlight_changed_setting()
+    return _highlight
+
+
+def on_highlight_changed(callback: Callable[[], None]) -> None:
+    """Call ``callback`` whenever that switch changes."""
+    _highlight_listeners.append(callback)
+
+
+def _reload_highlight() -> None:
+    global _highlight
+    now = highlight_changed_setting()
+    if now != _highlight:
+        _highlight = now
+        for callback in _highlight_listeners:
+            callback()
+
+
 def install_app_stylesheet() -> None:
     """Compat shim: install default theme CSS (same as apply_theme default)."""
     apply_theme(DEFAULT_UI_THEME)
@@ -93,6 +121,7 @@ def _reload_now() -> bool:
         _last_tokens = data
         if current_theme() == "uq":
             apply_theme("uq")
+        _reload_highlight()
     return False
 
 
