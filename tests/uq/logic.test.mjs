@@ -331,6 +331,16 @@ test("parseDoctor, parseHelper and parseAudit", () => {
   assert.equal(a.rows[0].failed, false);
 });
 
+test("preferences that aren't at their default are named with it", () => {
+  const answer = fixture("config.json");
+  assert.deepEqual(plain(logic.changedPrefs(logic.parseConfig(ok(answer)))), {}, "an older oysterAV gives no defaults");
+  answer.defaults = { ...answer.values };
+  assert.deepEqual(plain(logic.changedPrefs(logic.parseConfig(ok(answer)))), {});
+  answer.values = { ...answer.values, "scan.backend": "clamscan", "scan.max_files": 5, "clamonacc.paths": ["/srv"], "clamonacc.enabled": !answer.values["clamonacc.enabled"] };
+  assert.deepEqual(plain(logic.changedPrefs(logic.parseConfig(ok(answer)))), { "scan.backend": "Automatic", "scan.max_files": "10000", "clamonacc.paths": "~/Downloads, ~/Desktop" });
+  assert.deepEqual(plain(logic.changedPrefs(null)), {});
+});
+
 test("parseConfig groups the schema, and prefValue/prefText/prefProblem go both ways", () => {
   const c = logic.parseConfig(ok(fixture("config.json")));
   assert.equal(c.ok, true);

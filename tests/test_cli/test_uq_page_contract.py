@@ -46,7 +46,7 @@ def test_config_show_has_a_value_and_a_schema_for_every_key() -> None:
     assert doc["path"].endswith("config.toml")
     keys = [item["key"] for item in doc["schema"]]
     assert len(keys) == len(set(keys))
-    assert set(keys) == set(doc["values"])
+    assert set(keys) == set(doc["values"]) == set(doc["defaults"])
     for item in doc["schema"]:
         assert item["kind"] in {"bool", "choice", "int", "text", "list"}
         assert item["group"] and item["label"]

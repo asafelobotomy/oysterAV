@@ -130,6 +130,12 @@ label.oyster-section-heading.oyster-scan-section {
 }
 
 
+/* A setting that is not at its default (widgets/settings_changed.py). */
+row.oyster-changed {
+  background-color: alpha(@accent_bg_color, 0.13);
+  box-shadow: inset 3px 0 0 @accent_bg_color;
+}
+
 /* Shell status bar under the header — fixed-height slot (status / ticker). */
 .oyster-status-bar {
   padding-top: 2px;

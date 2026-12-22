@@ -47,6 +47,12 @@ def load_tokens(path: Path | None = None) -> dict[str, Any] | None:
         return None
 
 
+def highlight_changed_setting(path: Path | None = None) -> bool:
+    """uQ's "Highlight changed settings"; True when uQ is absent or older than the setting."""
+    tokens = load_tokens(path)
+    return tokens is None or tokens.get("highlightChanged") is not False
+
+
 def _luminance(color: str) -> float:
     r, g, b = (int(color[i : i + 2], 16) / 255 for i in (1, 3, 5))
     return 0.2126 * r + 0.7152 * g + 0.0722 * b
