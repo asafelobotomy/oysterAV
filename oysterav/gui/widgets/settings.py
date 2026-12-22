@@ -38,6 +38,7 @@ from oysterav.gui.widgets.common import (
     show_command_dialog,
 )
 from oysterav.gui.widgets.packs import PackListWidget
+from oysterav.gui.widgets.settings_changed import mark_changed_rows
 from oysterav.gui.widgets.services_ui import build_services_group
 from oysterav.gui.widgets.settings_const import SETTINGS_SECTION_IDS, SETTINGS_SECTIONS
 from oysterav.gui.widgets.settings_general_ui import apply_settings_data
@@ -151,6 +152,7 @@ class SettingsPage:
         settings_terminal_ui.build_terminal_section(self)
         settings_maintenance_ui.build_maintenance_group(self)
         self._build_packs_section()
+        self.changed_rows = mark_changed_rows(self)
 
         paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL, wide_handle=True)
         paned.set_start_child(self._sidebar)
