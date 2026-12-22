@@ -27,5 +27,5 @@ codes = "uq/diag/oysterav.toml"
 sources = ["oyst_core", "oyst_cli", "oysterav"]
 
 [uq-speed]
-version = "1.0.0"
+version = "1.0.1"
 files = ["scripts/check-uq-speed.py"]
