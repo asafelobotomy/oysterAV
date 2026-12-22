@@ -53,7 +53,7 @@ jobs:
       - name: Opens fast, rests, quits
         run: |
           sudo apt-get install -y --no-install-recommends xvfb dbus libegl1 libgl1-mesa-dri
-          python3 scripts/check-uq-speed.py --settle 10 --hides -- uv run oysterav
+          python3 scripts/check-uq-speed.py --settle 10 --hides -- uv run python scripts/speed_check_app.py
       - name: Security property suite
         run: uv run pytest -m security -q --no-cov
       - name: Security module coverage (≥85%)

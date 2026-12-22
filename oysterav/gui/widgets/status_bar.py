@@ -60,6 +60,8 @@ class StatusBar(Gtk.Box):
         self._updates: list[dict[str, Any]] = []
         self._update_index = 0
         self._marquee_id = 0
+        self._window: Gtk.Window | None = None
+        self._active_id = 0
         self._restore_id = 0
         self._rotate_id = 0
         self._scroll_pos = 0.0
@@ -107,6 +109,21 @@ class StatusBar(Gtk.Box):
         self._scroll.set_child(self._news_label)
         self._slot.add_named(self._scroll, "news")
         self.append(self._slot)
+        self.connect("map", self._on_map)
+        self.connect("unmap", self._on_unmap)
+
+    def _on_map(self, *_args: object) -> None:
+        root = self.get_root()
+        if isinstance(root, Gtk.Window):
+            self._window = root
+            self._active_id = root.connect("notify::is-active", lambda *_a: self._sync_marquee())
+        self._sync_marquee()
+
+    def _on_unmap(self, *_args: object) -> None:
+        if self._window is not None:
+            self._window.disconnect(self._active_id)
+            self._window = None
+        self._stop_marquee()
 
     def set_status(self, text: str) -> None:
         self._operational = text or "Ready"
@@ -220,7 +237,7 @@ class StatusBar(Gtk.Box):
         if show_news:
             self._news_label.set_text(f"{self._headline_text}     ···     {self._headline_text}")
             self._slot.set_visible_child_name("news")
-            self._start_marquee()
+            self._sync_marquee()
             return
 
         self._op_label.add_css_class("dim-label")
@@ -246,6 +263,25 @@ class StatusBar(Gtk.Box):
         if self._rotate_id:
             GLib.source_remove(self._rotate_id)
             self._rotate_id = 0
+
+    def _may_scroll(self) -> bool:
+        """The headlines move only in the window in use, and never with animations off.
+
+        Moving text redraws the window all the time, so it rests in the background and the tray.
+        """
+        settings = Gtk.Settings.get_default()
+        return (
+            self._window is not None
+            and self._window.is_active()
+            and self._slot.get_visible_child_name() == "news"
+            and (settings is None or bool(settings.get_property("gtk-enable-animations")))
+        )
+
+    def _sync_marquee(self) -> None:
+        if self._may_scroll():
+            self._start_marquee()
+        else:
+            self._stop_marquee()
 
     def _start_marquee(self) -> None:
         if self._marquee_id:
