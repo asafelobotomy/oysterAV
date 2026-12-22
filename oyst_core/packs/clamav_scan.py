@@ -19,7 +19,9 @@ from oyst_core.packs.base import resolve_pack_binary
 from oyst_core.packs.clamav_output import (
     count_files,
     file_counter,
+    fold_not_checked,
     keep_line,
+    only_limit_errors,
     parse_clamscan_stdout,
 )
 from oyst_core.packs.clamd_client import clamdscan_argv
@@ -94,7 +96,8 @@ class ClamavScanMixin:
             argv = clamdscan_argv(bin_path, targets[0], multiscan=multiscan)
             argv.extend(targets[1:])
         else:
-            argv = [bin_path, "-r", "--stdout", "--no-summary"]
+            # Name what a limit skipped (fold_not_checked) instead of counting it clean.
+            argv = [bin_path, "-r", "--stdout", "--no-summary", "--alert-exceeds-max=yes"]
             argv.extend(clamscan_database_args())
             self._append_profile_flags(argv, profile)
             self._append_exclude_dirs(argv)
@@ -121,6 +124,21 @@ class ClamavScanMixin:
         profile: ScanProfile | str = ScanProfile.QUICK,
         should_cancel: Callable[[], bool] | None = None,
         on_progress: Callable[[int, int | None], None] | None = None,
+    ) -> list[Finding]:
+        try:
+            found = self._scan_paths(paths, backend, profile, should_cancel, on_progress)
+        except PartialScanError as exc:
+            exc.findings[:] = fold_not_checked(self.name, exc.findings)
+            raise
+        return fold_not_checked(self.name, found)
+
+    def _scan_paths(
+        self,
+        paths: list[str],
+        backend: str,
+        profile: ScanProfile | str,
+        should_cancel: Callable[[], bool] | None,
+        on_progress: Callable[[int, int | None], None] | None,
     ) -> list[Finding]:
         resolved = self.resolve_backend(backend)
         if resolved == "engine":
@@ -162,7 +180,7 @@ class ClamavScanMixin:
                 continue
             # clamscan/clamdscan: 0 clean, 1 virus found, >=2 error (DB load failure,
             # unreadable files, bad option). An error is never a clean result.
-            if res.returncode not in (0, 1):
+            if res.returncode not in (0, 1) and not only_limit_errors(res.stdout, res.stderr):
                 detail = (res.stderr or "").strip().splitlines() or [
                     ln for ln in res.stdout.splitlines() if ln.startswith("ERROR:")
                 ]

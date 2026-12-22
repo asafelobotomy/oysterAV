@@ -109,8 +109,11 @@ def refuse_words(reason: str) -> str:
 
 def grade_malware(finding: Finding) -> None:
     """Grade one ClamAV / maldet / yara hit in place."""
+    from oyst_core.packs.clamav_output import NOT_CHECKED
     from oyst_core.quarantine_guards import quarantine_refuse_reason
 
+    if finding.threat_name == NOT_CHECKED:
+        return  # a note about skipped files, already worded; nothing to grade or move
     if is_own_data(finding.path):
         finding.severity = FindingSeverity.INFO
         finding.note = OWN_DATA_NOTE

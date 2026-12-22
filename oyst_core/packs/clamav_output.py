@@ -81,6 +81,56 @@ def parse_clamscan_stdout(pack: str, stdout: str) -> list[Finding]:
     return findings
 
 
+# With AlertExceedsMax ClamAV names what it skipped for a limit instead of calling it clean.
+LIMIT_PREFIX = "Heuristics.Limits.Exceeded"
+NOT_CHECKED = "Not checked: over the scan limits"
+
+
+def only_limit_errors(stdout: str, stderr: str) -> bool:
+    """clamscan 1.5 exits 2 over a skipped-for-size file (``<path>: Virus(es) detected ERROR``
+    after its ``Heuristics.Limits.Exceeded`` line). True when that is the only kind of error."""
+    limited = {
+        line.rpartition(": ")[0]
+        for line in stdout.split("\n")
+        if line.rpartition(": ")[2].startswith(LIMIT_PREFIX) and line.endswith(" FOUND")
+    }
+    errors = [line for line in stdout.split("\n") if line.endswith(" ERROR")]
+    errors += [line for line in stderr.split("\n") if line.startswith("ERROR:")]
+    return bool(errors) and all(
+        line.endswith(": Virus(es) detected ERROR")
+        and line[: -len(": Virus(es) detected ERROR")] in limited
+        for line in errors
+    )
+
+
+def fold_not_checked(pack: str, findings: list[Finding]) -> list[Finding]:
+    """Real findings, plus ONE note for every file a size or depth limit kept from a check.
+
+    Such a file is neither clean nor a threat. Until 0.28.1 it was silently counted as clean.
+    """
+    skipped = [f.path for f in findings if f.threat_name.startswith(LIMIT_PREFIX)]
+    if not skipped:
+        return findings
+    real = [f for f in findings if not f.threat_name.startswith(LIMIT_PREFIX)]
+    count = len(skipped)
+    shown = ", ".join(skipped[:5]) + (f" and {count - 5} more" if count > 5 else "")
+    words = "1 file was" if count == 1 else f"{count} files were"
+    note = Finding(
+        pack=pack,
+        path=skipped[0] if count == 1 else f"{count} files",
+        threat_name=NOT_CHECKED,
+        severity=FindingSeverity.INFO,
+        message=f"{words} too large or too deeply packed to check: {shown}",
+        raw_line="\n".join(skipped[:200]),
+        note=(
+            f"{words} over the scan limits, so not checked. That is neither clean nor a threat. "
+            "To check them, raise Largest file to scan in Preferences, or scan the file itself."
+        ),
+        resolved=True,
+    )
+    return [*real, note]
+
+
 def file_counter(
     on_progress: Callable[[int, int | None], None], total: int | None
 ) -> Callable[[str], None]:

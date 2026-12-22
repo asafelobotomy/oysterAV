@@ -88,6 +88,7 @@ def build_conf(limits: list[str], exclude_regexes: list[str]) -> str:
         "MaxQueue 200",
         "MaxConnectionQueueLength 30",
         "ConcurrentDatabaseReload no",  # a reload must not double the ~1 GB it holds
+        "AlertExceedsMax yes",  # name what a limit skipped; never count it clean
         "SelfCheck 0",  # oysterAV restarts it when signatures change (fingerprint)
     ]
     for flag in limits:
