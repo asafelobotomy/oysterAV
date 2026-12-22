@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from oyst_core.policy import Policy
+from oyst_core.safe_read import read_small
 
 HOST_DB = Path("/var/lib/clamav")
 DAEMON = "clamav-freshclam.service"
@@ -46,8 +47,10 @@ def pick_updater(
 def user_runtime_mode(user: str) -> str:
     """``runtime.mode`` from the scan user's oysterAV config ("" when it can't be read)."""
     try:
-        home = Path(pwd.getpwnam(user).pw_dir)
-        doc = tomllib.loads((home / ".config/oysterav/config.toml").read_text(encoding="utf-8"))
+        who = pwd.getpwnam(user)
+        # Theirs to write, so never trusted: a pipe or an endless file must not hang the guard.
+        path = Path(who.pw_dir) / ".config/oysterav/config.toml"
+        doc = tomllib.loads(read_small(path, owner=who.pw_uid))
     except (KeyError, OSError, ValueError):
         return ""
     runtime = doc.get("runtime")

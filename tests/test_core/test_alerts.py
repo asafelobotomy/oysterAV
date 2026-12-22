@@ -102,8 +102,11 @@ def test_what_a_click_does(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assert alert_actions.act("undo", gone["id"])["ok"] is False
     assert alerts.get(gone["id"])["done"] is False, "the choice stays"
     vault.restore.side_effect = None
+    vault.restore.return_value = Path(_file(home, "b"))
     assert alert_actions.act("undo", gone["id"])["ok"]
-    vault.restore.assert_called_with(7, stop_flagging=True)
+    vault.restore.assert_called_with(7, allow_detected=True)  # back, but never approved too
+    asked = [r for r in alerts.listing() if r.get("why") == alert_actions.PUT_BACK]
+    assert len(asked) == 1 and asked[0]["kind"] == alerts.HELD and asked[0]["threat"] == "T"
     assert alert_actions.act("quarantine", held["id"])["ok"]
     assert vault.add.call_args.args == (path, "T")
     assert alert_actions.act("quarantine", held["id"])["ok"] is False, "once is enough"

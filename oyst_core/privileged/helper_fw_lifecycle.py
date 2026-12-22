@@ -18,6 +18,7 @@ from oyst_core.privileged.helper_validate import (
     _validate_run_argv,
     resolve_trusted_argv,
 )
+from oyst_core.privileged.limits import CONTROL_S
 
 _BACKEND_PACKAGE = {"ufw": "ufw", "firewalld": "firewalld"}
 
@@ -59,6 +60,7 @@ def _run_cmd(cmd: list[str]) -> tuple[int, str]:
         capture_output=True,
         text=True,
         env=_secure_env(),
+        timeout=CONTROL_S,
     )
     detail = (proc.stderr or proc.stdout or "").strip()
     return proc.returncode, detail

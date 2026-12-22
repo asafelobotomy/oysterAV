@@ -16,6 +16,7 @@ from oyst_core.privileged.helper_validate import (
     _SHA256_HEX_RE,
     resolve_trusted_binary,
 )
+from oyst_core.privileged.limits import INSTALL_S
 from oyst_core.privileged.pins import require_pinned_maldet_sha256
 
 
@@ -126,6 +127,7 @@ def seal_and_run_install_tarball(tarball_path: str, expected_sha256: str) -> int
             cwd=str(install_dirs[0]),
             check=False,
             env=_secure_exec_env(),
+            timeout=INSTALL_S,
         )
         return proc.returncode
     finally:

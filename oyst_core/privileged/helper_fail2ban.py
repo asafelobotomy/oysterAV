@@ -10,6 +10,7 @@ from pathlib import Path
 
 from oyst_core.privileged.helper_firewall import _has_flag, _parse_flag
 from oyst_core.privileged.helper_validate import resolve_trusted_argv
+from oyst_core.privileged.limits import CONTROL_S
 from oyst_core.privileged.safe_write import write_text_nofollow
 from oyst_core.privileged.validators import validate_ip, validate_jail
 
@@ -30,6 +31,7 @@ def _run_fail2ban_client(argv: list[str]) -> None:
         capture_output=True,
         text=True,
         env=_secure_exec_env(),
+        timeout=CONTROL_S,
     )
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "fail2ban-client failed").strip()

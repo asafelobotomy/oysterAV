@@ -17,6 +17,7 @@ from oyst_core.packs.rkhunter_overlay import prune_overlay
 from oyst_core.privileged.helper_clamd import _parse_flag, _parse_multi
 from oyst_core.privileged.helper_setup_harden import _has_bool, _step
 from oyst_core.privileged.helper_validate import resolve_trusted_argv, resolve_trusted_binary
+from oyst_core.privileged.limits import SCAN_S
 from oyst_core.privileged.rkhunter_settle import settle_step
 
 _JOB_ID_RE = re.compile(r"^[0-9a-fA-F-]{8,64}$")
@@ -132,6 +133,7 @@ def _run_trusted(basename: str, argv_tail: list[str]) -> tuple[int, str]:
         capture_output=True,
         text=True,
         env=_secure_env(),
+        timeout=SCAN_S,
     )
     return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
 

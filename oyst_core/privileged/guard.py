@@ -62,9 +62,18 @@ def _sc(*args: str) -> tuple[int, str]:
     return _run([SYSTEMCTL, *args])
 
 
+# Which unit files exist does not change within one run: asked once each, not four times.
+_known: dict[str, bool] | None = None
+
+
 def _has_unit(unit: str) -> bool:
+    if _known is not None and unit in _known:
+        return _known[unit]
     code, out = _sc("list-unit-files", "--no-legend", unit)
-    return code == 0 and any(line.split()[:1] == [unit] for line in out.splitlines())
+    found = code == 0 and any(line.split()[:1] == [unit] for line in out.splitlines())
+    if _known is not None:
+        _known[unit] = found
+    return found
 
 
 def _full(unit: str) -> str:
@@ -197,7 +206,9 @@ def _scan_timer(policy: Policy, fixed: list[str], problems: list[str], quiet: bo
     keep_running(system_paths.SCAN_TIMER, fixed, problems, quiet=quiet or changed)
 
 
-def enforce(policy: Policy, *, apply: bool = False) -> tuple[list[str], list[str]]:
+def enforce(
+    policy: Policy, *, apply: bool = False, units: dict[str, str] | None = None
+) -> tuple[list[str], list[str]]:
     """Make the machine match the policy. Returns (what was fixed, what could not be).
 
     ``apply`` is for a change an administrator just made: nothing is reported
@@ -205,7 +216,7 @@ def enforce(policy: Policy, *, apply: bool = False) -> tuple[list[str], list[str
     """
     fixed: list[str] = []
     problems: list[str] = []
-    units = unit_names()
+    units = units or unit_names()
     _scan_timer(policy, fixed, problems, apply)
     realtime = policy.locked.get("clamonacc.enabled")
     if not policy.on:
@@ -301,7 +312,15 @@ def _tell_new(problems: list[str], previous: dict[str, Any]) -> list[str]:
 
 
 def run_guard(*, now: datetime | None = None) -> dict[str, Any]:
-    moment = now or datetime.now()
+    global _known
+    _known = {}
+    try:
+        return _run_guard(now or datetime.now())
+    finally:
+        _known = None
+
+
+def _run_guard(moment: datetime) -> dict[str, Any]:
     policy = load_policy()
     previous = read_guard_state()
     state: dict[str, Any] = {
@@ -313,8 +332,9 @@ def run_guard(*, now: datetime | None = None) -> dict[str, Any]:
         "integrity_at": previous.get("integrity_at", ""),
     }
     if policy.on:
-        fixed, problems = enforce(policy)
-        note = _signature_problem(unit_names(), policy)
+        units = unit_names()
+        fixed, problems = enforce(policy, units=units)
+        note = _signature_problem(units, policy)
         if note:
             problems.append(note)
         try:
@@ -338,7 +358,7 @@ def run_guard(*, now: datetime | None = None) -> dict[str, Any]:
             )
         guard_upkeep.park_idle_clamd(
             policy,
-            unit_names()["clamd"],
+            units["clamd"],
             state,
             previous,
             enabled=lambda u: _is(u, "is-enabled"),

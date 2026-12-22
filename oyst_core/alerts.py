@@ -21,6 +21,7 @@ from typing import Any
 
 from oyst_core import system_paths
 from oyst_core.config import data_dir
+from oyst_core.safe_read import read_small
 
 QUARANTINED = "quarantined"  # a confirmed threat, moved away by oysterAV
 FAILED = "failed"  # a confirmed threat that couldn't be moved: still there
@@ -31,6 +32,7 @@ SYSTEM = "system"  # the rootkit check, integrity check or the guard found somet
 NEEDS_YOU = frozenset({FAILED, HELD, SUSPICIOUS})
 
 MAX_ALERTS = 200
+MAX_FILE = 4 * 1024 * 1024  # far above 90 days of alerts; a file past it is not ours
 KEEP = timedelta(days=90)
 # The same news isn't told again for this long, so a check that repeats stays quiet.
 QUIET = timedelta(days=7)
@@ -62,7 +64,7 @@ def when(row: dict[str, Any], key: str = "at") -> datetime:
 
 def read_file(path: Path) -> list[dict[str, Any]]:
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_small(path, MAX_FILE))
     except (OSError, ValueError):
         return []
     return [r for r in data if isinstance(r, dict) and r.get("id")] if type(data) is list else []

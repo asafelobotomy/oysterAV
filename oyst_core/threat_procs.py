@@ -28,17 +28,33 @@ def file_id(path: str, *, follow: bool = False) -> FileId | None:
     return st.st_dev, st.st_ino
 
 
+# Options whose next argument is their value, not the script (python -W ignore x.py,
+# bash -o pipefail x.sh, node -r mod x.js, perl -I lib x.pl).
+_TAKES_VALUE = frozenset(
+    {"-W", "-X", "-o", "-O", "+o", "+O", "-r", "-I", "--require", "--import", "--loader"}
+    | {"--rcfile", "--init-file", "--experimental-loader"}
+)
+
+
 def _script_of(proc: Path) -> str:
-    """The script an interpreter runs: its first argument that is not an option."""
+    """The script an interpreter runs: its first argument that is not an option or the value
+    of one. Later arguments are the script's own and never count: a program that was handed
+    the file (a scanner, an editor) is not running it."""
     try:
         if not _INTERPRETER.match(os.path.basename(os.readlink(proc / "exe")).split(" ")[0]):
             return ""
-        args = (proc / "cmdline").read_bytes().split(b"\0")
-        for raw in args[1:]:
-            arg = os.fsdecode(raw)
-            if arg in ("-c", "-m", "-e"):
+        args = [os.fsdecode(raw) for raw in (proc / "cmdline").read_bytes().split(b"\0")]
+        skip = False
+        for arg in args[1:]:
+            if skip:
+                skip = False
+            elif arg in ("-c", "-m", "-e", "-p", "--eval", "--print"):
                 return ""  # code from the command line, not a file
-            if arg and not arg.startswith("-"):
+            elif arg == "--":
+                skip = False
+            elif arg in _TAKES_VALUE:
+                skip = True
+            elif arg and not arg.startswith(("-", "+")):
                 return os.path.join(os.readlink(proc / "cwd"), arg)
     except OSError:
         pass

@@ -215,16 +215,6 @@ def build_polkit_policy() -> str:
             argv1="install-script",
             allow_active="auth_admin",
         ),
-        _action_xml(
-            action_id="io.github.asafelobotomy.helper.run-sealed",
-            description="Run oysterAV sealed runtime scanners",
-            message=(
-                "Authentication is required to run a hash-verified copy of an "
-                "oysterAV runtime scanner"
-            ),
-            argv1="run-sealed",
-            allow_active="auth_admin",
-        ),
         *_protection_actions(),
     ]
     body = "\n".join(actions)

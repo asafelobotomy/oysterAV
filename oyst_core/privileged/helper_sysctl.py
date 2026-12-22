@@ -15,6 +15,7 @@ from oyst_core import hardening_extra as extra
 from oyst_core.hardening_fix import ACTIONS, DROPIN, HEADER, dropin_text
 from oyst_core.privileged.helper_clamd_unit import _secure_exec_env
 from oyst_core.privileged.helper_validate import resolve_trusted_binary
+from oyst_core.privileged.limits import CONTROL_S
 from oyst_core.privileged.safe_write import write_text_nofollow
 
 
@@ -25,6 +26,7 @@ def _sysctl(args: list[str]) -> int:
         env=_secure_exec_env(),
         capture_output=True,
         text=True,
+        timeout=CONTROL_S,
     )
     if proc.returncode != 0:
         print((proc.stderr or proc.stdout).strip()[:500], file=sys.stderr)

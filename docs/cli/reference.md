@@ -253,8 +253,10 @@ oyst-cli sandbox clean                                  # delete every sandbox's
 
 The file is copied to `~/.local/share/oysterav/sandbox/NAME/app/`, the copy is scanned
 (`oyst-cli scan --ndjson`: exit 0 clean runs it, 1 threat and anything else delete it and
-refuse), then it runs under bubblewrap with its own home (`NAME/home`), `/usr` and `/etc`
-read-only, Wayland and the GPU, no network unless `--network`, no X11, session bus or sound,
+refuse), then it runs under bubblewrap with its own home (`NAME/home`), `/usr` read-only and
+only the `/etc` files a program needs, a restricted Wayland display (no screen capture or
+clipboard manager, where the compositor supports `wp_security_context_v1`) and the GPU, no
+network unless `--network`, no X11, session bus or sound,
 and a clean environment (`oyst_core/app_sandbox.py`). AppImages run with
 `APPIMAGE_EXTRACT_AND_RUN=1`. Dolphin offers it as "Open in a sandbox (oysterAV)". Windows apps
 belong in uQexec, and Flatpak apps are sandboxed already.

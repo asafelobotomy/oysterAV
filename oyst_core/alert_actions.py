@@ -9,6 +9,7 @@ from typing import Any
 
 from oyst_core import alerts
 
+PUT_BACK = "You put it back. The next scan removes it again unless you say it's safe"
 ACTIONS = ("undo", "delete", "quarantine", "quarantine-all", "approve", "details", "dismiss")
 
 
@@ -90,8 +91,20 @@ def act(action: str, alert_id: str) -> dict[str, Any]:
             if not entry:
                 return {"ok": False, "error": "That file isn't in quarantine."}
             if action == "undo":
-                _vault().restore(entry, stop_flagging=True)
-                message = "It is back where it was and isn't flagged again unless it changes."
+                # One click puts it back; it never also approves known malware for good. That
+                # is its own, deliberate answer to the alert this leaves behind.
+                back = _vault().restore(entry, allow_detected=True)
+                source = str(row.get("source") or "scan")
+                alerts.add(
+                    [
+                        alerts.make(
+                            alerts.HELD, path=str(back), threat=threat, source=source, why=PUT_BACK
+                        )
+                    ]
+                )
+                message = (
+                    "It is back where it was. It still counts as a threat until you say it's safe."
+                )
             else:
                 _vault().delete(entry)
                 message = "Deleted for good."

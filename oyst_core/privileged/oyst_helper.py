@@ -58,6 +58,7 @@ from oyst_core.privileged.helper_validate import (
     resolve_trusted_argv,
     resolve_trusted_binary,
 )
+from oyst_core.privileged.limits import CONTROL_S, SCAN_S, TIMED_OUT
 
 __all__ = [
     "ALLOWED_OYSTERAV_PACKAGES",
@@ -101,7 +102,7 @@ def _run_validated(cmd: list[str]) -> int:
     if cmd == ["true"]:
         return 0
     resolved = resolve_trusted_argv(cmd)
-    proc = subprocess.run(resolved, check=False, env=_secure_exec_env())
+    proc = subprocess.run(resolved, check=False, env=_secure_exec_env(), timeout=CONTROL_S)
     if os.path.basename(resolved[0]) == "firewall-cmd" and "--permanent" in resolved:
         if proc.returncode == 0:
             reload_bin = resolve_trusted_binary("firewall-cmd")
@@ -109,6 +110,7 @@ def _run_validated(cmd: list[str]) -> int:
                 [reload_bin, "--reload"],
                 check=False,
                 env=_secure_exec_env(),
+                timeout=CONTROL_S,
             )
             return reload_proc.returncode
     return proc.returncode
@@ -178,7 +180,7 @@ def run_helper_argv(argv: Sequence[str]) -> int:
         except ValueError as exc:
             print(str(exc), file=sys.stderr)
             return 2
-        proc = subprocess.run(cmd, check=False, env=_secure_exec_env())
+        proc = subprocess.run(cmd, check=False, env=_secure_exec_env(), timeout=SCAN_S)
         return proc.returncode
     if subcommand == "run-sealed":
         # Retired: the expected digest came from the unprivileged caller and the
@@ -230,7 +232,13 @@ def run_helper_argv(argv: Sequence[str]) -> int:
 
 
 def main() -> None:
-    raise SystemExit(run_helper_argv(sys.argv[1:]))
+    try:
+        code = run_helper_argv(sys.argv[1:])
+    except subprocess.TimeoutExpired as exc:
+        name = os.path.basename(str(exc.cmd[0] if isinstance(exc.cmd, list) else exc.cmd))
+        print(f"{name} did not finish in {int(exc.timeout)} s and was stopped", file=sys.stderr)
+        code = TIMED_OUT
+    raise SystemExit(code)
 
 
 if __name__ == "__main__":

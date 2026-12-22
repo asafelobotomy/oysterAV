@@ -10,6 +10,7 @@ from typing import Any
 
 from oyst_core.privileged.helper_clamd import _parse_flag
 from oyst_core.privileged.helper_validate import resolve_trusted_argv
+from oyst_core.privileged.limits import CONTROL_S
 from oyst_core.unit_files import list_argv, listed
 
 # Only names validate_unit() allowlists: Debian/Arch ship clamav-daemon,
@@ -41,6 +42,7 @@ def _unit_listed(unit: str) -> bool:
             capture_output=True,
             text=True,
             env=_secure_env(),
+            timeout=CONTROL_S,
         )
     except (OSError, ValueError):
         return False

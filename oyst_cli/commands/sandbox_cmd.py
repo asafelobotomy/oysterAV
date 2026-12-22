@@ -9,6 +9,7 @@ sandbox's private home.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import shutil
@@ -101,18 +102,28 @@ def sandbox_run_cmd(
         if code == 1:
             refuse(f"Not started: oysterAV found {found or 'a threat'} in {path.name}.", 1)
         refuse(f"Not started: {path.name} couldn't be checked ({found or 'scanner busy'}).", 3)
-    argv = sb.bwrap_argv(
-        app,
-        sb.sandbox_dir(name) / "home",
-        kind,
-        network=network,
-        env=dict(os.environ),
-        args=list(args),
-    )
-    argv[0] = shutil.which("bwrap") or "bwrap"
-    if not json_mode:
-        click.echo(f"Scanned clean. Starting {path.name} in a sandbox ({sb.sandbox_dir(name)}).")
-    rc = subprocess.run(argv, check=False).returncode  # noqa: S603 (argv built from fixed parts)
+    from oyst_core.wayland_context import Unavailable, restricted_display
+
+    env = dict(os.environ)
+    home = sb.sandbox_dir(name) / "home"
+    with contextlib.ExitStack() as stack:
+        display, note = None, ""
+        runtime = env.get("XDG_RUNTIME_DIR", "")
+        try:
+            display = stack.enter_context(
+                restricted_display(runtime, env.get("WAYLAND_DISPLAY", ""), name, Path(runtime))
+            )
+        except Unavailable as exc:
+            if env.get("WAYLAND_DISPLAY"):
+                note = f" This desktop can't hold the screen and clipboard back from it ({exc})."
+        argv = sb.bwrap_argv(
+            app, home, kind, network=network, env=env, args=list(args), display=display
+        )
+        argv[0] = shutil.which("bwrap") or "bwrap"
+        if not json_mode:
+            where = sb.sandbox_dir(name)
+            click.echo(f"Scanned clean. Starting {path.name} in a sandbox ({where}).{note}")
+        rc = subprocess.run(argv, check=False).returncode  # noqa: S603 (argv from fixed parts)
     if json_mode:
         emit({"ok": rc == 0, "path": str(path), "kind": kind, "exit_code": rc}, json_mode=True)
     raise SystemExit(rc)

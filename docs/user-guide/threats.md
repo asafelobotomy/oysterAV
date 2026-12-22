@@ -4,7 +4,7 @@ oysterAV acts on what it is sure of, and asks about the rest.
 
 | What was found | What oysterAV does by itself | What you can choose |
 |---|---|---|
-| **Confirmed threat**: known malware by name | Stops programs running from the file, moves the file to quarantine, tells you | Put it back (and stop flagging it), delete it now, or do nothing: it is deleted after `quarantine.keep_days` (90) |
+| **Confirmed threat**: known malware by name | Stops programs running from the file, moves the file to quarantine, tells you | Put it back (oysterAV then asks once whether it is safe; until you say so the next scan removes it again), delete it now, or do nothing: it is deleted after `quarantine.keep_days` (90) |
 | Confirmed, but **one rule matched more than 15 files** in a scan | Nothing: that is what a bad signature update looks like | Quarantine all, or decide file by file |
 | Confirmed, in a file that **holds other things of yours** (mailbox, database, disk image, over 1 GiB) | Nothing | Quarantine, or "It's safe" |
 | Confirmed, in a **system file** | Nothing; a file that is exactly what its package ships is a false alarm | Reinstall its package |

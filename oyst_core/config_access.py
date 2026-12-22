@@ -9,10 +9,10 @@ from typing import Any, cast
 
 from oyst_core.config_io import load_config, save_config
 from oyst_core.config_models import (
-    _MAX_FILESIZE_RE,
     _RKHUNTER_TEST_RE,
     _SIG_NAME_RE,
     KNOWN_FANGFRISCH_PROVIDERS,
+    MAX_FILESIZE_HELP,
     ApplyLimitsTo,
     ClamavProfile,
     OysterConfig,
@@ -21,6 +21,7 @@ from oyst_core.config_models import (
     ScheduleConfig,
     ScheduleFrequency,
     ScheduleQuarantine,
+    max_filesize_ok,
 )
 from oyst_core.ui_theme import UI_THEME_ID_SET, UiThemeId
 
@@ -145,8 +146,8 @@ def set_config_value(key: str, value: str, *, dry_run: bool = False) -> str | No
             raise KeyError("scan.clamav_profile must be 'full' or 'linux-only'")
         cfg.scan.clamav_profile = cast(ClamavProfile, value)
     elif key == "scan.max_filesize":
-        if not _MAX_FILESIZE_RE.match(value.strip()):
-            raise KeyError("scan.max_filesize must look like 25M or 100K")
+        if not max_filesize_ok(value):
+            raise KeyError(f"scan.{MAX_FILESIZE_HELP}")
         cfg.scan.max_filesize = value.strip()
     elif key == "scan.max_recursion":
         try:

@@ -34,6 +34,7 @@ from oyst_core.privileged.helper_fw_lifecycle import (
 )
 from oyst_core.privileged.helper_services import _build_systemctl_argv
 from oyst_core.privileged.helper_validate import resolve_trusted_argv
+from oyst_core.privileged.limits import CONTROL_S
 from oyst_core.privileged.validators import validate_unit
 
 
@@ -74,6 +75,7 @@ def _run_cmd(cmd: list[str]) -> tuple[int, str]:
         capture_output=True,
         text=True,
         env=_secure_env(),
+        timeout=CONTROL_S,
     )
     detail = (proc.stderr or proc.stdout or "").strip()
     return proc.returncode, detail
