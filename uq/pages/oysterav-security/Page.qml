@@ -208,7 +208,7 @@ SettingsPage {
         page.write("cancel", "scan-cancel", [], () => page.loadJob(), "Asked the scan to stop. It stops between scanners.");
     }
 
-    /// Approves, repairs or quarantines a finding (or "checks": every Check); the plan sheet shows it first.
+    /// Deals with a finding (or "checks", "threats": all of them) or a removed file; the plan sheet shows it first.
     function settle(action, ref) {
         page.setNote("findings", null);
         page.write("f:" + ref, "finding-do", [action, ref], result => {

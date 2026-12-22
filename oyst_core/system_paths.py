@@ -20,6 +20,8 @@ ALLOWED_FILE = STATE_DIR / "allowed.json"
 GUARD_STATE = STATE_DIR / "guard.json"
 # World-readable: things the guard put right, and who turned protection off.
 TAMPER_LOG = STATE_DIR / "tamper.jsonl"
+# One file per person (0600, theirs) and all.json: what root did or found (root_alerts.py).
+ALERTS_DIR = STATE_DIR / "alerts"
 POLICY_FILE = Path("/etc/oysterav/policy.toml")
 SYSTEMD_DIR = Path("/etc/systemd/system")
 

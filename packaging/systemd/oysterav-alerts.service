@@ -1,0 +1,13 @@
+[Unit]
+Description=Show oysterAV's threat alerts
+Documentation=https://github.com/asafelobotomy/oysterAV
+# Several threats in a row are several starts.
+StartLimitIntervalSec=60
+StartLimitBurst=30
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/oyst-cli alerts show --wait 60
+# Each notification is a small notify-send that waits for a click after this has ended.
+KillMode=process
+SuccessExitStatus=2

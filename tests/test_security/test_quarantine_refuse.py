@@ -76,12 +76,12 @@ def test_virusevent_handle_surfaces_refuse(tmp_path: Path, monkeypatch: pytest.M
     with (
         patch("oyst_core.virusevent.EventLog"),
         patch("oyst_core.virusevent.SecurityAudit"),
-        patch("oyst_core.virusevent._notify"),
+        patch("oyst_core.virusevent.alerts.add"),
     ):
         result = handle_virusevent(
             env={
                 "CLAM_VIRUSEVENT_FILENAME": str(scanner),
-                "CLAM_VIRUSEVENT_VIRUSNAME": "Eicar-Test-Signature",
+                "CLAM_VIRUSEVENT_VIRUSNAME": "Win.Trojan.Agent-1",
             },
             quarantine=True,
         )

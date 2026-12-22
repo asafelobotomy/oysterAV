@@ -2,18 +2,25 @@
 
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
+from oyst_core import threat_response
+from oyst_core.approvals import apply_approvals
 from oyst_core.audit import SecurityAudit
 from oyst_core.config import load_config
+from oyst_core.finding_grade import grade_findings
 from oyst_core.finding_status import MALWARE_PACKS
+from oyst_core.mail_sigs import drop_mail_only
 from oyst_core.models import Finding, FindingSeverity, ScanResult
+from oyst_core.orchestrator_scan_concert import mark_settled
 from oyst_core.packs.clamd_onaccess import probe_onaccess_prevention
 from oyst_core.quarantine import QuarantineVault
+from oyst_core.quarantine_allow import drop_allowed
 from oyst_core.quarantine_guards import quarantine_refuse_reason
 from oyst_core.quarantine_meta import found_context
 from oyst_core.vaults import open_vault
@@ -25,6 +32,17 @@ if TYPE_CHECKING:
 
 # Must stay well under events_jobs.STALE_JOB_HEARTBEAT.
 JOB_HEARTBEAT_INTERVAL_SEC = 60.0
+# A scanner that was never installed isn't a fault: the scan ran without it, as before.
+OPTIONAL_MISSING = "optional pack not installed"
+
+_logger = logging.getLogger("oyst.scan")
+
+
+def log_pack_errors(result: ScanResult) -> None:
+    """The scanners that didn't do their part, a line each."""
+    for err in result.pack_errors:
+        if err.error != OPTIONAL_MISSING:
+            _logger.warning("[OYSTERAV-007] %s: %s", err.pack, err.error)
 
 
 class OrchestratorHelpersMixin:
@@ -153,6 +171,33 @@ class OrchestratorHelpersMixin:
             ),
         ]
 
+    def _settle(
+        self,
+        result: ScanResult,
+        concert_steps: list[dict[str, Any]],
+        *,
+        quarantine: bool,
+        auto: bool | None,
+        unattended: bool,
+    ) -> None:
+        """Grade what the scanners found, then act on it (a cancelled scan's finds too)."""
+        # The yara pack too, so a rule that misfires can be told to stop (quarantine allow).
+        result.findings = drop_allowed(result.findings, MALWARE_PACKS | {"yara"})
+        result.findings = drop_mail_only(result.findings)
+        result.findings = grade_findings(result.findings)
+        mark_settled(result.findings, concert_steps)
+        apply_approvals(result.findings)
+        if quarantine:
+            self._quarantine_findings(result)
+        threat_response.respond(
+            result.findings,
+            job_id=result.job_id,
+            act=load_config().quarantine.auto if auto is None else auto,
+            unattended=unattended,
+            source="scheduled scan" if unattended else "scan",
+            vault_factory=lambda: open_vault(QuarantineVault),
+        )
+
     def _quarantine_findings(self, result: ScanResult) -> None:
         vault = open_vault(QuarantineVault)
         audit = SecurityAudit()
@@ -178,8 +223,13 @@ class OrchestratorHelpersMixin:
                         context=found_context(finding.pack, result.job_id, "scan"),
                     )
                     finding.quarantined = True
-                except (OSError, FileNotFoundError, ValueError, RuntimeError):
-                    pass
+                except (OSError, ValueError, RuntimeError) as exc:
+                    audit.log(
+                        "quarantine.failed",
+                        finding.path,
+                        success=False,
+                        data={"reason": str(exc), "threat": finding.threat_name},
+                    )
 
     def cancel_job(
         self,

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 MALWARE_PACKS = frozenset({"clamav", "maldet"})
+FILE_PACKS = MALWARE_PACKS | {"yara"}  # their findings are files, not system settings
 # Grades that turn the status red; medium and low are "to check", info is a note (finding_grade.py).
 THREAT_SEVERITIES = frozenset({"high", "critical"})
 

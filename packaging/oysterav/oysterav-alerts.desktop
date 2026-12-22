@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=oysterAV alerts
+Comment=Shows what oysterAV did or found while you were signed out
+Exec=systemctl --user start --no-block oysterav-alerts.service
+Icon=oysterav
+NoDisplay=true
+X-GNOME-Autostart-enabled=true

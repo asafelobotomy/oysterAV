@@ -4,6 +4,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.uq.settings
 import "logic.js" as Logic
+import "removed.js" as Removed
 
 SettingsTab {
     id: tab
@@ -84,12 +85,12 @@ SettingsTab {
         }
     }
 
-    // What the last scan left open, whoever started it, with what oysterAV can do about each.
+    // What is left open, from the last scan or real-time protection, with what can be done about each.
     SettingsCard {
         objectName: "to-handle"
-        title: "From the last scan"
+        title: "For you to decide"
         iconName: tab.stateIcon()
-        help: "oysterAV settles what installed software explains by itself. For the rest: Repair puts a changed system file back from its package, Quarantine moves a file out of the way, and Approve stops reporting it until it changes. Undo an approval under Quarantine."
+        help: "oysterAV removes known malware by itself and settles what installed software explains. For the rest: Repair puts a changed system file back from its package, Quarantine moves a file out of the way, and Approve stops reporting it until it changes. Undo an approval under Quarantine."
         wide: true
         visible: tab.summary !== null && tab.summary.ok && (tab.summary.toHandle.length > 0 || findings.said)
         Layout.fillWidth: true
@@ -98,6 +99,25 @@ SettingsTab {
             id: findings
             host: tab.host
             rows: tab.summary !== null ? tab.summary.toHandle : []
+            Layout.fillWidth: true
+        }
+    }
+
+    // Threats oysterAV acted on by itself in the last week, until they are dealt with.
+    SettingsCard {
+        id: removedCard
+        readonly property var removed: tab.summary !== null && tab.summary.ok ? Removed.rows(tab.summary.removed) : []
+        objectName: "removed"
+        title: "Removed by oysterAV"
+        iconName: "security-high"
+        help: "Known malware is stopped and moved to quarantine at once. It can't run there. Put back returns the file and stops reporting it, Delete removes it for good, and left alone it is deleted after its keep time."
+        wide: true
+        visible: removedCard.removed.length > 0
+        Layout.fillWidth: true
+
+        RemovedList {
+            host: tab.host
+            rows: removedCard.removed
             Layout.fillWidth: true
         }
     }

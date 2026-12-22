@@ -78,9 +78,9 @@ function parseQuarantine(result) {
     return { ok: true, problem: "", rows: rows };
 }
 
-/// What a scan found without the finding `ref` ("checks": every Check), once it has been dealt with.
+/// What a scan found without the finding `ref` ("checks": every Check, "threats": every threat), once it has been dealt with.
 function withoutFinding(outcome, ref) {
-    var left = !outcome ? [] : outcome.threats.filter(function (f) { return ref === "checks" ? f.grade !== "Check" : f.ref !== ref; });
+    var left = !outcome ? [] : outcome.threats.filter(function (f) { return ref === "checks" ? f.grade !== "Check" : (ref === "threats" ? !(f.isThreat && f.canQuarantine) : f.ref !== ref); });
     return !outcome ? null : { message: left.length > 0 ? Logic.verdict(left) : "Everything found is dealt with.", failed: false, threatCount: left.filter(function (f) { return f.isThreat; }).length, threats: left };
 }
 

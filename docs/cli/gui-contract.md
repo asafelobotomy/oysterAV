@@ -155,7 +155,7 @@ Dashboard “Open Settings” (missing required packs) deep-links to **Security 
 | News freshness (7/14/30 days) | `config.set ui.security_news_max_age_days` | `oyst-cli config set ui.security_news_max_age_days 7\|14\|30` (default 14); `news list --max-age-days …` |
 | News sources (multi-select) | `config.set ui.security_news_sources` + force `news.refresh` | `oyst-cli config set ui.security_news_sources arch,ubuntu,debian,fedora,opensuse,oss-security[,gentoo]`; `news list --sources …` |
 | Refresh security news | `news.refresh` | `oyst-cli news refresh [--json] [--sources …]` |
-| Auto-quarantine threats | `config.set quarantine.auto` | `oyst-cli config set quarantine.auto true` |
+| Remove confirmed threats automatically (on by default) | `config.set quarantine.auto` | `oyst-cli config set quarantine.auto true` |
 | Scan backend | `config.set scan.backend` | `oyst-cli config set scan.backend auto\|clamd\|clamscan` |
 | Default scan profile | `config.set scan.profile` | `oyst-cli config set scan.profile quick\|…` (Scan tab + CLI default) |
 | Clamonacc enable | Real-time switch → `clamonacc.enable/disable` | Services shows status only (no duplicate toggle) |
@@ -478,12 +478,12 @@ contract they rely on; it needs no running GUI and no extra flag.
 | Input | One or more **absolute** paths (files or folders), no `--profile` needed (the default is fine). Relative paths are the caller's mistake, not oysterAV's. |
 | stdout | `{"event":"progress",…}` lines, then one `{"event":"result","clean":bool,"findings":[{"path","threat_name"}],"pack_errors":[{"error"}],…}` line. Callers read the **last** `result` line and ignore unknown events and keys. |
 | Exit 0 | Clean (`clean: true`, no `pack_errors`) |
-| Exit 1 | Threats found: `findings` names the file (`path`) and `threat_name` |
+| Exit 1 | Threats found, also when oysterAV already quarantined them: `findings` names the file (`path`), `threat_name` and `quarantined` |
 | Exit 2 | Error: no `result`, or `pack_errors` set; the first stderr line is the reason to show |
 | Exit 3 | Job busy: another oysterAV job is running and this one can't run beside it. Callers **wait and ask again** (they use 5 s, about 60 times) rather than fail. Since 0.21.0 a plain check of named paths (no `--quarantine`, only the ClamAV/YARA packs, which is what these callers send) runs **beside** a long job instead, so they rarely see it |
 | Exit 5 | Required pack (ClamAV) missing |
 | Clean vs unknown | Only an exit-0 `clean: true` answer is "clean". Anything else is "threat" or "could not check", never silently treated as clean |
-| Quarantine | **Never automatic from these callers.** They do not pass `--quarantine`; they show the verdict and leave the file where it is. What to do with it is chosen in oysterAV (Quarantine tab, `oyst-cli quarantine add`) |
+| Quarantine | Callers never pass `--quarantine` and never move or delete the file themselves. Since 0.28.0 oysterAV itself removes a **confirmed** threat at once (known malware by name, unless `quarantine.auto` is off) and tells the person. The answer is still exit 1 with `clean: false`, and that finding has `"quarantined": true`: the file is no longer at its path. Anything less certain stays where it is and is chosen in oysterAV |
 | Testing | Callers take the CLI path from an environment variable (`HAULER_OYST_CLI`, `APPOFHOLDING_OYST_CLI`, `ROMFORGE_OYST_CLI`, `UQEXEC_OYST_CLI`) so their tests can use a fake script that prints the lines above |
 
 Each of those apps keeps its own setting (off, warn or block; or on and off) for what to do

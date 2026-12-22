@@ -42,8 +42,8 @@ var SERVICES = [
 var FOLDER = "^/[^\\x00-\\x1f\\x7f]*$";
 var ENTRY = "^[1-9][0-9]{0,8}$";
 var ENTRY_OR_ALL = "^([1-9][0-9]{0,8}|all)$"; // delete: one entry, or "all" (Delete all)
-var FINDING_ACTION = "^(approve|repair|quarantine|unapprove)$";
-var FINDING = "^([0-9a-f]{12}|checks)$"; // one finding, or every "Check" of the last scan
+var FINDING_ACTION = "^(approve|repair|quarantine|unapprove|undo|delete)$";
+var FINDING = "^([0-9a-f]{12}|checks|threats)$"; // one finding, or every Check or threat
 var SERVICE = "^(clamd|clamonacc|freshclam-timer|fail2ban|maldet-monitor|schedule-linger|protection)$";
 // The firewall's values (oyst-cli firewall ...). A port is one number or a range "1714:1764"; a source is
 // "anywhere" or an address or network.
@@ -203,7 +203,7 @@ var CHECK_LABELS = { firewall: "Firewall", protection: "Tamper protection", boot
 function parseSummary(result) {
     var env = envelope(result);
     if (!env.ok || !isObject(env.output))
-        return { ok: false, problem: env.ok ? "oysterAV printed no status." : env.error, state: "", title: "Status unavailable", reasons: [], scanning: false, lastScan: "never", sigText: "", sigStale: false, quarantined: 0, open: 0, toHandle: [], checks: [], setupDone: true };
+        return { ok: false, problem: env.ok ? "oysterAV printed no status." : env.error, state: "", title: "Status unavailable", reasons: [], scanning: false, lastScan: "never", sigText: "", sigStale: false, quarantined: 0, open: 0, toHandle: [], removed: [], checks: [], setupDone: true };
     var d = env.output;
     var state = d.state === "ok" || d.state === "threat" ? d.state : "warning";
     var reasons = Array.isArray(d.reasons) ? d.reasons.slice(0, 20).map(clip) : [];
@@ -220,6 +220,7 @@ function parseSummary(result) {
         quarantined: Number(d.quarantine_count) || 0,
         open: Number(d.open_findings) || 0,
         toHandle: findings({ findings: d.to_handle }),
+        removed: Array.isArray(d.removed) ? d.removed.slice(0, 20).filter(isObject) : [],
         checks: Array.isArray(d.checks) ? d.checks.slice(0, 10).filter(isObject).map(function (c) {
             return { id: clip(c.id || ""), label: CHECK_LABELS[c.id] || clip(c.id || ""), state: c.state === "ok" ? "ok" : "warn", detail: clip(c.detail || "") };
         }) : [],

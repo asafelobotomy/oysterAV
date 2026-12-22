@@ -23,11 +23,13 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from oyst_core.config import data_dir
-from oyst_core.finding_status import MALWARE_PACKS
+from oyst_core.finding_status import FILE_PACKS, MALWARE_PACKS
 from oyst_core.models import Finding, FindingSeverity
 
 # Signature families that are rules of thumb rather than a sample of known malware.
 HEURISTIC_PREFIXES = ("Heuristics.", "PUA.", "{YARA}", "YARA.", "Sanesecurity.", "SecuriteInfo.")
+# maldet names that mean "looks like obfuscated code", not a known piece of malware.
+VAGUE_MALDET = (".generic", ".unclassed", "gzbase64", ".mailer")
 TEST_PREFIXES = ("Eicar", "Clamav.Test", "Win.Test.EICAR", "Rig.Eicar")
 
 OWN_DATA_NOTE = (
@@ -71,11 +73,31 @@ def is_own_data(path: str) -> bool:
 
 
 def _signature_grade(name: str) -> tuple[FindingSeverity, str]:
+    name = name.removeprefix("{CAV}")  # maldet passing on ClamAV's own name
     if name.startswith(TEST_PREFIXES):
         return FindingSeverity.LOW, TEST_NOTE
     if name.endswith(".UNOFFICIAL") or name.startswith(HEURISTIC_PREFIXES):
         return FindingSeverity.MEDIUM, HEURISTIC_NOTE
+    if name.startswith("{HEX}") and any(word in name for word in VAGUE_MALDET):
+        return FindingSeverity.MEDIUM, HEURISTIC_NOTE
     return FindingSeverity.HIGH, THREAT_NOTE
+
+
+def confirmed_name(name: str) -> bool:
+    """True when a signature names known malware, not a rule of thumb or a test file."""
+    return bool(name) and _signature_grade(name)[0] == FindingSeverity.HIGH
+
+
+def is_confirmed(finding: Finding) -> bool:
+    """A threat oysterAV may act on by itself: known malware by name, still graded a threat
+    (not a file the distribution ships, not approved), in a file it is allowed to move."""
+    return (
+        finding.pack in MALWARE_PACKS
+        and finding.severity in (FindingSeverity.HIGH, FindingSeverity.CRITICAL)
+        and confirmed_name(finding.threat_name)
+        and not finding.quarantined
+        and not finding.resolved
+    )
 
 
 def refuse_words(reason: str) -> str:
@@ -101,7 +123,7 @@ def grade_malware(finding: Finding) -> None:
     except OSError:
         exists = False
     reason = quarantine_refuse_reason(finding.path) if exists else None
-    finding.can_quarantine = exists and finding.pack in MALWARE_PACKS and reason is None
+    finding.can_quarantine = exists and finding.pack in FILE_PACKS and reason is None
     if not exists and not finding.quarantined:
         finding.note += " The file is no longer there."
     elif reason:
@@ -131,22 +153,24 @@ def grade_findings(findings: Iterable[Finding]) -> list[Finding]:
 
     out = list(findings)
     for finding in out:
-        if finding.pack in MALWARE_PACKS or finding.pack == "yara":
+        if finding.pack in FILE_PACKS:
             grade_malware(finding)
         elif finding.pack == "lynis" and not finding.note:
             # A low score (under 65) is worth a look, never a threat; otherwise just a note.
             low = finding.severity != FindingSeverity.INFO
             finding.severity = FindingSeverity.LOW if low else FindingSeverity.INFO
             finding.note = LYNIS_LOW_NOTE if low else LYNIS_NOTE
-    _clear_official([f for f in out if f.pack in MALWARE_PACKS or f.pack == "yara"])
+    _clear_official([f for f in out if f.pack in FILE_PACKS])
     grade_system_findings([f for f in out if f.pack == "rkhunter"])
     return out
 
 
 __all__ = [
     "HEURISTIC_PREFIXES",
+    "confirmed_name",
     "grade_findings",
     "grade_malware",
+    "is_confirmed",
     "is_own_data",
     "refuse_words",
 ]

@@ -132,7 +132,10 @@ def test_own_signature_data_is_a_resolved_note(tmp_path: Path, monkeypatch) -> N
     ("name", "grade"),
     [
         ("Win.Trojan.Agent-1", FindingSeverity.HIGH),
-        ("{HEX}php.inject.generic.565", FindingSeverity.HIGH),
+        ("{HEX}php.inject.generic.565", FindingSeverity.MEDIUM),
+        ("{HEX}php.cmdshell.c99.247", FindingSeverity.HIGH),
+        ("{MD5}Win.Trojan.Zbot-1", FindingSeverity.HIGH),
+        ("{CAV}Heuristics.Phishing.Email", FindingSeverity.MEDIUM),
         ("Sanesecurity.Badmacro.Doc.123.UNOFFICIAL", FindingSeverity.MEDIUM),
         ("Heuristics.Encrypted.PDF", FindingSeverity.MEDIUM),
         ("PUA.Win.Packer.Upx", FindingSeverity.MEDIUM),

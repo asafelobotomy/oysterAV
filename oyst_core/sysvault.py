@@ -16,7 +16,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import IO, Any
 
-from oyst_core import system_paths
+from oyst_core import alerts, system_paths
 from oyst_core.audit import SecurityAudit
 from oyst_core.models import QuarantineEntry
 from oyst_core.privileged.helper import resolve_helper_path
@@ -124,19 +124,18 @@ class SystemVault:
         threat_name: str = "",
         *,
         context: dict[str, str] | None = None,
+        unattended: bool = False,
     ) -> QuarantineEntry:
+        """``unattended``: never ask for a password. A file this user may not remove is taken
+        only if root's own scan confirms it as known malware."""
         try:
             with opened_source(source, threat_name) as src:
                 original = str(src.path)
                 args = ["add", "--path", original, "--threat", threat_name]
                 args += ["--meta", capture_metadata(src.st, fd=src.fd, context=context)]
-                scanner = 0 < os.geteuid() < 1000  # clamd's account: root removes the file
-                taken = _checked(
-                    call_helper("vault", [*args, "--take"] if scanner else args, stdin=src.fd)
-                )
+                taken = _checked(call_helper("vault", args, stdin=src.fd))
                 try:
-                    if not scanner:
-                        src.unlink_if_unchanged()
+                    src.unlink_if_unchanged()
                 except (OSError, ValueError):
                     with contextlib.suppress(Exception):
                         call_helper("vault", ["undo", str(taken["id"]), str(taken["undo"])])
@@ -144,6 +143,9 @@ class SystemVault:
         except PermissionError:
             # Not ours to read: root takes it, which is worth a password.
             path = str(Path(source).expanduser().resolve())
+            if unattended:
+                reply = _checked(call_helper("vault", ["take-verified", path]))
+                return QuarantineEntry.model_validate(reply["entry"])
             reply = _checked(call_helper("vault-admin", ["take", path, "--threat", threat_name]))
             return QuarantineEntry.model_validate(reply["entry"])
         SecurityAudit().log(
@@ -243,6 +245,7 @@ class SystemVault:
         forced = allow_detected or stop_flagging
         audit = {"dest": str(restored), "rescanned": rescan, "forced": forced, "vault": "system"}
         SecurityAudit().log("quarantine.restore", str(entry_id), success=True, data=audit)
+        alerts.entry_gone(entry_id)
         return restored
 
     def delete(self, entry_id: int, *, reason: str = "") -> None:
@@ -253,6 +256,7 @@ class SystemVault:
             raise ValueError(str(reply.get("error") or "could not delete"))
         data = {"vault": "system", **({"reason": reason} if reason else {})}
         SecurityAudit().log("quarantine.delete", str(entry_id), success=True, data=data)
+        alerts.entry_gone(entry_id)
 
     def delete_all(self, ids: list[int] | None = None) -> dict[str, Any]:
         """Every entry this user may touch, in one administrator prompt (``ids`` unused)."""
@@ -262,6 +266,8 @@ class SystemVault:
             raise ValueError(str(reply.get("error") or "could not empty the quarantine"))
         data = {"vault": "system", "failed": reply.get("failed") or []}
         count = len(reply.get("deleted") or [])
+        if reply.get("ok"):
+            alerts.entry_gone(None)
         SecurityAudit().log(
             "quarantine.purge_all", str(count), success=bool(reply.get("ok")), data=data
         )

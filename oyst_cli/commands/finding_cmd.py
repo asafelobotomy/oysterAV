@@ -11,6 +11,7 @@ from oyst_core.events import EventLog
 from oyst_core.finding_actions import (
     ACTIONS,
     CHECKS,
+    THREATS,
     approved_list,
     open_findings,
     plan_action,
@@ -63,6 +64,8 @@ def approved_cmd(json_mode: bool) -> None:
 Examples:
   oyst-cli finding do approve 1a2b3c4d5e6f --dry-run --json
   oyst-cli finding do approve {CHECKS} --confirm      # every "Check" of the last scan
+  oyst-cli finding do quarantine {THREATS} --confirm  # every open threat
+  oyst-cli finding do undo 1a2b3c4d5e6f --confirm     # put back what oysterAV removed
   oyst-cli finding do repair 1a2b3c4d5e6f --confirm   # reinstall the file's package
   oyst-cli finding do unapprove 1a2b3c4d5e6f --confirm   # report an approved one again
 """,
@@ -73,7 +76,7 @@ Examples:
 @click.option("--dry-run", is_flag=True)
 @json_option
 def do_cmd(action: str, ref: str, confirm: bool, dry_run: bool, json_mode: bool) -> None:
-    """Approve, repair, quarantine or unapprove the finding named REF (see `finding list`)."""
+    """Deal with the finding named REF (see `finding list` and `alerts list`)."""
     require_confirm(confirm, dry_run=dry_run, message=f"--confirm required to {action} a finding")
     if dry_run:
         plan = plan_action(action, ref)

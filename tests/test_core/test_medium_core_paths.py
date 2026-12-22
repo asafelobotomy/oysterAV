@@ -76,19 +76,19 @@ def test_virusevent_keeps_exact_filename(tmp_path: Path) -> None:
     victim.write_bytes(b"x")
     stripped = tmp_path / "bad.bin"
     stripped.write_bytes(b"innocent")
-    env = {ENV_FILENAME: str(victim), ENV_VIRUSNAME: "Eicar"}
+    env = {ENV_FILENAME: str(victim), ENV_VIRUSNAME: "Win.Trojan.Agent-1"}
     with (
         patch("oyst_core.virusevent.EventLog"),
         patch("oyst_core.virusevent.SecurityAudit"),
         patch("oyst_core.virusevent.QuarantineVault") as vault_cls,
-        patch("oyst_core.virusevent._notify"),
+        patch("oyst_core.virusevent.alerts.add"),
         patch("oyst_core.virusevent.load_config"),
     ):
         vault_cls.return_value.add = MagicMock()
         result = handle_virusevent(env=env, quarantine=True)
     assert result["path"] == str(victim)
     (path, threat), options = vault_cls.return_value.add.call_args
-    assert (path, threat) == (str(victim), "Eicar")
+    assert (path, threat) == (str(victim), "Win.Trojan.Agent-1")
     assert options["context"]["found_by"] == "real-time protection"
 
 

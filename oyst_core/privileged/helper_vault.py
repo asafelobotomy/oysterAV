@@ -1,7 +1,8 @@
 """oyst-helper vault / vault-admin: the only way into the root-owned vault.
 
 ``vault`` needs no password: handing a file over, listing your own entries and
-checking them only ever add protection. ``vault-admin`` (restore, delete,
+checking them only ever add protection (helper_threat.py: what it does about
+a confirmed threat, which it proves by itself). ``vault-admin`` (restore, delete,
 take a file you cannot read, forget an allowed file) asks for an
 administrator, because those are what malware would want to do.
 
@@ -17,20 +18,19 @@ import stat
 import sys
 from collections.abc import Sequence
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
+from oyst_core.privileged import helper_threat
 from oyst_core.privileged.tamper_log import caller_name, caller_uid, record
 from oyst_core.privileged.vault_store import SystemVaultStore, allow_system, forget_system
 from oyst_core.quarantine_allow import valid_sha
 from oyst_core.quarantine_guards import root_take_refuse_reason
-from oyst_core.quarantine_meta import found_context, read_metadata
+from oyst_core.quarantine_meta import read_metadata
 from oyst_core.quarantine_rescan import rescan_chunks
 from oyst_core.quarantine_seal import SealError
 
 MAX_PATH = 4096
 FIRST_HUMAN_UID = 1000
-SCANNER_ACCOUNTS = ("clamav", "clamscan")
 
 
 def _say(payload: dict[str, Any]) -> None:
@@ -72,48 +72,20 @@ def _add(store: SystemVaultStore, args: list[str]) -> dict[str, Any]:
     if not regular and not stat.S_ISFIFO(st.st_mode):
         raise ValueError("vault add reads the file from standard input")
     uid = caller_uid()
-    # A scanner service (clamd) hands files over for the person who owns them.
     owner = uid if uid >= FIRST_HUMAN_UID or not regular else st.st_uid
-    remove = _flag(args, "--take")
-    if remove:
-        # Real-time protection runs as the scanner's own account, which cannot
-        # delete from a home folder; root removes the very file it was handed.
-        refuse = None if regular and caller_name() in SCANNER_ACCOUNTS else "not allowed"
-        refuse = refuse or root_take_refuse_reason(original)
-        if refuse:
-            raise ValueError(refuse)
     taken = store.take_stream(
         0, original=original, threat_name=threat, metadata=metadata, owner_uid=owner, when=when
     )
-    if remove:
-        try:
-            _unlink_same_file(original, st)
-        except (OSError, ValueError):
-            store.delete(int(taken["id"]), reason="original could not be removed")
-            raise
-        record("vault.realtime", f"Real-time protection quarantined {original} ({threat})")
     entry = store.get(int(taken["id"]))
     return {**taken, "entry": entry.model_dump(mode="json") if entry else None}
-
-
-def _unlink_same_file(path: str, st: os.stat_result) -> None:
-    from oyst_core.quarantine import _open_dir_nofollow
-
-    parent_fd = _open_dir_nofollow(Path(path).parent)
-    try:
-        name = os.path.basename(path)
-        current = os.stat(name, dir_fd=parent_fd, follow_symlinks=False)
-        if (current.st_dev, current.st_ino) != (st.st_dev, st.st_ino):
-            raise ValueError("the file changed while it was being quarantined")
-        os.unlink(name, dir_fd=parent_fd)
-    finally:
-        os.close(parent_fd)
 
 
 def run_vault(argv: Sequence[str]) -> int:
     args = list(argv)
     if not args:
-        print("usage: oyst-helper vault add|undo|list|verify", file=sys.stderr)
+        print(
+            "usage: oyst-helper vault add|take-verified|realtime|undo|list|verify", file=sys.stderr
+        )
         return 2
     action = args.pop(0)
     uid = caller_uid()
@@ -121,6 +93,13 @@ def run_vault(argv: Sequence[str]) -> int:
         store = SystemVaultStore()
         if action == "add":
             _say({"ok": True, **_add(store, args)})
+        elif action == "take-verified":
+            _say(helper_threat.take_verified(store, args[0], uid))
+        elif action == "realtime":
+            if uid != 0 and caller_name() not in helper_threat.SCANNER_ACCOUNTS:
+                raise ValueError("not allowed")
+            threat = _clean_text(_option(args, "--threat"), 200)
+            _say(helper_threat.realtime(store, _option(args, "--path"), threat))
         elif action == "undo":
             _say({"ok": store.undo(int(args[0]), args[1])})  # the token is the proof
         elif action == "list":
@@ -205,10 +184,8 @@ def _restore(store: SystemVaultStore, entry_id: int, args: list[str]) -> int:
 def run_vault_admin(argv: Sequence[str]) -> int:
     args = list(argv)
     if len(args) < 2:
-        print(
-            "usage: oyst-helper vault-admin restore|delete|purge-all|take|allow|forget <what>",
-            file=sys.stderr,
-        )
+        actions = "restore|delete|purge-all|take|allow|allow-file|forget"
+        print(f"usage: oyst-helper vault-admin {actions} <what>", file=sys.stderr)
         return 2
     action, target = args[0], args[1]
     rest = args[2:]
@@ -217,6 +194,12 @@ def run_vault_admin(argv: Sequence[str]) -> int:
         store = SystemVaultStore()
         if action == "forget":
             _say({"ok": forget_system(target)})
+            return 0
+        if action == "allow-file":  # one real-time protection won't let its owner read
+            sha = helper_threat.sha_of(target)
+            allow_system(sha, os.path.basename(target), _clean_text(_option(rest, "--threat"), 200))
+            record("vault.allow", f"{caller_name()} approved a file as not a threat")
+            _say({"ok": True, "sha256": sha})
             return 0
         if action == "allow":  # a file approved where it is, by its SHA-256
             if not valid_sha(target):
@@ -240,8 +223,7 @@ def run_vault_admin(argv: Sequence[str]) -> int:
             if refuse:
                 raise ValueError(refuse)
             threat = _clean_text(_option(rest, "--threat"), 200)
-            entry = store.add(target, threat, context=found_context("", "", "you"))
-            store.set_owner(entry.id, uid)
+            entry = helper_threat.take_for(store, target, threat, uid)
             record("vault.take", f"{caller_name()} quarantined {entry.original_path}")
             _say({"ok": True, "entry": entry.model_dump(mode="json")})
             return 0

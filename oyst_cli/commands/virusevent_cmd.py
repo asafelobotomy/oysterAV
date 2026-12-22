@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 import click
 
 from oyst_cli.confirm import require_confirm
@@ -24,6 +26,10 @@ def virusevent_group() -> None:
 )
 def virusevent_handle_cmd(json_mode: bool, no_quarantine: bool) -> None:
     """Handle one event using CLAM_VIRUSEVENT_* env vars (called by clamd)."""
+    if 0 < os.geteuid() < 1000 and os.fork() > 0:
+        # clamd waits for this command, and with it every program opening a watched file:
+        # answer at once and carry on in a child.
+        os._exit(0)
     result = handle_virusevent(quarantine=False if no_quarantine else None)
     emit(result, json_mode=json_mode)
     if not result.get("ok"):

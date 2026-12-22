@@ -8,16 +8,17 @@ or removing the package ends it, and both are recorded.
 from __future__ import annotations
 
 import json
+import logging
 import pwd
 import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from oyst_core import system_paths
+from oyst_core import system_paths, uq_diag
 from oyst_core.config_models import ScheduleConfig
 from oyst_core.policy import Policy, load_policy, now_iso, read_guard_state
-from oyst_core.privileged import guard_upkeep
+from oyst_core.privileged import guard_upkeep, root_alerts
 from oyst_core.privileged.safe_write import write_text_nofollow
 from oyst_core.privileged.tamper_log import record
 
@@ -285,6 +286,20 @@ def _signature_problem(units: dict[str, str], policy: Policy) -> str | None:
     return f"virus signatures are {int(age // 24)} days old; update them in oysterAV"
 
 
+def _tell_new(problems: list[str], previous: dict[str, Any]) -> list[str]:
+    """Alert the person about a problem that is still there on the second look, once while it
+    lasts. Returns what they have been told."""
+    told = [str(p) for p in previous.get("told") or [] if p in problems]
+    before = previous.get("problems") or []
+    for problem in problems:
+        if problem in before and problem not in told:
+            text = f"Protection needs a look: {problem}."
+            day = f"{datetime.now():%Y-%m-%d}"
+            root_alerts.tell_system(text, "protection guard", key=day)
+            told.append(problem)
+    return told
+
+
 def run_guard(*, now: datetime | None = None) -> dict[str, Any]:
     moment = now or datetime.now()
     policy = load_policy()
@@ -343,14 +358,20 @@ def run_guard(*, now: datetime | None = None) -> dict[str, Any]:
             store.write_stamp()
     except Exception as exc:  # the vault must never stop the guard
         state["problems"].append(f"quarantine upkeep failed: {exc}"[:200])
+    state["told"] = _tell_new(state["problems"], previous)
     state["ok"] = policy.on and not state["problems"]
     write_text_nofollow(system_paths.GUARD_STATE, json.dumps(state, indent=1) + "\n", mode=0o644)
     return state
 
 
 def main() -> None:
+    before = read_guard_state().get("problems") or []
     state = run_guard()
     print(json.dumps(state))
+    # Only what is new: the guard runs every few minutes.
+    for problem in state["problems"]:
+        if problem not in before and uq_diag.is_journal():
+            uq_diag.problem("oyst-helper", f"[OYSTERAV-010] {problem}", logging.ERROR)
 
 
 if __name__ == "__main__":

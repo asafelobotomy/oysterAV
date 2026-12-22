@@ -9,12 +9,8 @@ from pathlib import Path
 from typing import Any
 
 from oyst_core import side_check
-from oyst_core.approvals import apply_approvals
-from oyst_core.config import load_config
 from oyst_core.events import EventLog
-from oyst_core.finding_grade import grade_findings
-from oyst_core.finding_status import MALWARE_PACKS, scan_is_clean
-from oyst_core.mail_sigs import drop_mail_only
+from oyst_core.finding_status import scan_is_clean
 from oyst_core.models import (
     AUDIT_ONLY_PACKS,
     PROFILE_AUDIT_PACKS,
@@ -28,11 +24,14 @@ from oyst_core.models import (
     ScanProfile,
     ScanResult,
 )
-from oyst_core.orchestrator_helpers import OrchestratorHelpersMixin
-from oyst_core.orchestrator_scan_concert import mark_settled, run_privileged_scan_concert
+from oyst_core.orchestrator_helpers import (
+    OPTIONAL_MISSING,
+    OrchestratorHelpersMixin,
+    log_pack_errors,
+)
+from oyst_core.orchestrator_scan_concert import run_privileged_scan_concert
 from oyst_core.privilege.plan import LOCAL_SCAN_PACKS, PRIVILEGED_SCAN_PACKS
 from oyst_core.privilege.recipes import split_scan_packs
-from oyst_core.quarantine_allow import drop_allowed
 from oyst_core.registry import get_registry
 
 
@@ -96,9 +95,17 @@ class JobOrchestrator(OrchestratorHelpersMixin):
         packs: list[str] | None = None,
         backend: str = "auto",
         quarantine: bool = False,
+        auto: bool | None = None,
+        unattended: bool = False,
         on_progress: Callable[[str, float], None] | None = None,
         job_id: str | None = None,
     ) -> tuple[ScanResult, ExitCode]:
+        """Scan, grade, and deal with confirmed threats.
+
+        ``quarantine``: move every malware match that can be moved (the person asked for it).
+        ``auto``: act on confirmed threats by itself; None follows ``quarantine.auto``.
+        ``unattended``: nobody is watching, so anything doubtful is told as an alert too.
+        """
         job_id = job_id or str(uuid.uuid4())
         side = False
         if not self.events.acquire_job_lock(job_id):
@@ -140,6 +147,13 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                 paths=scan_paths,
                 started_at=datetime.now(),
             )
+            concert_steps: list[dict[str, Any]] = []
+
+            def settle() -> None:
+                self._settle(
+                    result, concert_steps, quarantine=quarantine, auto=auto, unattended=unattended
+                )
+
             self.events.log("scan", f"started {profile.value}", {"job_id": job_id})
             self._emit_progress(
                 job_id,
@@ -150,12 +164,12 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                 on_progress=on_progress,
             )
 
-            concert_steps: list[dict[str, Any]] = []
             total = max(len(privileged) + len(local_path), 1)
             done = 0
 
             if privileged:
                 if cancelled():
+                    settle()
                     return self._cancel_result(result, job_id, on_progress)
                 # Skip packs that are not installed.
                 installed_priv: list[str] = []
@@ -167,7 +181,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                     status = pack.doctor()
                     if not status.installed:
                         result.pack_errors.append(
-                            PackError(pack=name, error="optional pack not installed"),
+                            PackError(pack=name, error=OPTIONAL_MISSING),
                         )
                         continue
                     installed_priv.append(name)
@@ -199,6 +213,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
 
             for idx, name in enumerate(local_path):
                 if cancelled():
+                    settle()
                     return self._cancel_result(result, job_id, on_progress)
                 pack = self.registry.get(name)
                 if pack is None:
@@ -213,6 +228,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                                 error=f"required pack missing: {status.install_hint}",
                             )
                         )
+                        log_pack_errors(result)
                         result.finalize()
                         self._emit_progress(
                             job_id,
@@ -223,9 +239,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                             on_progress=on_progress,
                         )
                         return result, ExitCode.PACK_MISSING
-                    result.pack_errors.append(
-                        PackError(pack=name, error="optional pack not installed")
-                    )
+                    result.pack_errors.append(PackError(pack=name, error=OPTIONAL_MISSING))
                     continue
                 pct = ((done + idx) / total) * 100
                 self._emit_progress(
@@ -249,6 +263,7 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                 except PartialScanError as exc:
                     result.findings.extend(exc.findings)
                     if cancelled():
+                        settle()
                         return self._cancel_result(result, job_id, on_progress)
                     result.pack_errors.append(PackError(pack=name, error=str(exc)))
                 except Exception as exc:  # noqa: BLE001 — pack boundary
@@ -262,15 +277,8 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                     on_progress=on_progress,
                 )
 
-            # The yara pack too, so a rule that misfires can be told to stop (quarantine allow).
-            result.findings = drop_allowed(result.findings, MALWARE_PACKS | {"yara"})
-            result.findings = drop_mail_only(result.findings)
-            result.findings = grade_findings(result.findings)
-            mark_settled(result.findings, concert_steps)
-            apply_approvals(result.findings)
-            if quarantine or load_config().quarantine.auto:
-                self._quarantine_findings(result)
-
+            settle()
+            log_pack_errors(result)
             result.finalize()
             self.events.save_scan(result.model_dump(mode="json"))
             self.events.log(
@@ -289,7 +297,12 @@ class JobOrchestrator(OrchestratorHelpersMixin):
             # Exit code reflects open findings; pack errors are handled below
             # (result.clean is False for either, so it can't distinguish them).
             has_open = not scan_is_clean(result.findings)
-            code = ExitCode.THREATS_FOUND if has_open else ExitCode.SUCCESS
+            # A threat this scan moved away was still a threat: whoever asked (an app checking
+            # its download) must never read "clean". The saved report counts it as handled.
+            handled = any(f.quarantined for f in result.findings)
+            if handled:
+                result.clean = False
+            code = ExitCode.THREATS_FOUND if has_open or handled else ExitCode.SUCCESS
             if result.pack_errors and not result.findings:
                 required_failed = any(
                     ((p := self.registry.get(e.pack)) is not None and p.tier == PackTier.REQUIRED)

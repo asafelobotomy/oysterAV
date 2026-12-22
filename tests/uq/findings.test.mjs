@@ -47,5 +47,17 @@ test("a finding says what can be done about it, and leaves the list once it is",
   assert.deepEqual(plain(logic.withoutFinding(outcome, "checks")).threats.map((f) => f.ref), ["1a2b3c4d5e6f"]);
   assert.equal(logic.withoutFinding({ ...outcome, threats: [rows[0]] }, rows[0].ref).message, "Everything found is dealt with.");
   assert.equal(logic.withoutFinding(null, "checks"), null, "no scan was run from this page");
-  for (const bad of [["delete", "checks"], ["approve", "all"], ["approve", "1A2B3C4D5E6F"]]) assert.notEqual(logic.argsProblem("finding-do", bad), "");
+  for (const good of [["undo", "1a2b3c4d5e6f"], ["quarantine", "threats"]]) assert.equal(logic.argsProblem("finding-do", good), "");
+  for (const bad of [["remove", "checks"], ["approve", "all"], ["approve", "1A2B3C4D5E6F"]]) assert.notEqual(logic.argsProblem("finding-do", bad), "");
+});
+
+test("what oysterAV removed by itself: named by its file, and only with a usable name", () => {
+  const removed = loadLogic(join(pageDir, "removed.js"), scripts);
+  const rows = plain(removed.rows([
+    { id: "0a1b2c3d4e5f", at: "2026-12-22T00:35:57", path: "/home/me/a.exe", threat: "Win.X", source: "scheduled scan", stopped: 0 },
+    { id: "; rm", path: "/x" }, null
+  ]));
+  assert.deepEqual(rows.map((r) => [r.ref, r.title, r.threat]), [["0a1b2c3d4e5f", "a.exe", "Win.X"]]);
+  assert.match(rows[0].detail, /^Found by a scheduled scan on 2026-12-22/);
+  assert.deepEqual(plain(removed.rows(undefined)), []);
 });

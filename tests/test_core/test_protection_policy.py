@@ -33,7 +33,7 @@ def _write_policy(**fields: object) -> Policy:
 def test_no_policy_means_nothing_is_locked(home: Path) -> None:
     pol = load_policy()
     assert not pol.exists and not pol.on and pol.locked == {}
-    assert config_mod.load_config().quarantine.auto is False
+    assert config_mod.load_config().quarantine.auto is True  # confirmed threats only
 
 
 def test_policy_text_round_trips_every_kind_of_value() -> None:

@@ -1,6 +1,6 @@
 [project]
 name = "oysterav"
-version = "0.27.1"
+version = "0.28.0"
 description = "Linux security orchestrator (CLI-first). Prefer AUR/deb/rpm for Polkit helper; pip is for CLI discovery."
 readme = "README.md"
 license = { text = "GPL-3.0-or-later" }
@@ -74,7 +74,7 @@ fail_under = 65
 line-length = 100
 target-version = "py312"
 # uQ's uq-theme, vendored unchanged (uq/native.toml; scripts/check-uq-native.sh)
-extend-exclude = ["oysterav/gui/theme/uq_theme.py", "oysterav/gui/uq_copy.py"]
+extend-exclude = ["oysterav/gui/theme/uq_theme.py", "oysterav/gui/uq_copy.py", "oyst_core/uq_diag.py"]
 
 [tool.ruff.format]
 quote-style = "double"

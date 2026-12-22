@@ -8,6 +8,7 @@ these files unless uQ is installed; every oysterAV package (Arch, Debian, RPM, t
 |---|---|---|
 | `widgets/oysterav/` | `/usr/share/uq/shell/widgets/oysterav/` | A **Security** tile in quick settings: ok / needs attention / threat found, and the last scan time. Click for the reasons, signature age and quarantine count. |
 | `pages/oysterav-security/` | `/usr/share/uq/settings/pages/oysterav-security/` | A **Security** page in uQ Settings with eight tabs: Overview, Scans, Quarantine, Schedule, Protection, Firewall, Preferences, System (below). |
+| `diag/oysterav.toml` | `/usr/share/uq/diag/oysterav.toml` | What each of oysterAV's problem codes (`OYSTERAV-NNN`) means and what to do, for Settings › Problems, `uqctl explain` and `uqctl report --app oysterav`. |
 
 ## The Security page
 

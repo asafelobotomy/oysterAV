@@ -82,7 +82,7 @@ def test_realtime_mail_rule_is_not_quarantined(tmp_path: Path) -> None:
         patch("oyst_core.virusevent.is_allowed", return_value=False),
         patch("oyst_core.virusevent.SecurityAudit"),
         patch("oyst_core.virusevent.QuarantineVault") as vault_cls,
-        patch("oyst_core.virusevent._notify") as notify,
+        patch("oyst_core.virusevent.alerts.add") as notify,
     ):
         result = handle_virusevent(env=env, quarantine=True)
     assert result["mail_rule"] is True

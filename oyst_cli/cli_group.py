@@ -9,6 +9,7 @@ from typing import Any
 
 import click
 
+from oyst_core import __version__, uq_diag
 from oyst_core.models import ExitCode
 
 _LOG = logging.getLogger(__name__)
@@ -101,7 +102,9 @@ class OystGroup(click.Group):
         except SystemExit as exc:
             return _exit_code_from(exc.code)
         except Exception as exc:  # noqa: BLE001
-            _LOG.exception("unhandled oyst-cli error")
+            _LOG.exception("[OYSTERAV-001] internal error")
+            # Caught here, so the crash hook never sees it: uQ shows its record all the same.
+            uq_diag.record_exception("oyst-cli", __version__, exc)
             click.echo(f"Error: {type(exc).__name__}: {exc}", err=True)
             return int(ExitCode.ERROR)
         return rv if isinstance(rv, int) and not isinstance(rv, bool) else 0

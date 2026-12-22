@@ -76,8 +76,9 @@ uv run oyst-cli clamav clamd ensure
 ```
 
 Keep signatures fresh with `oyst-cli updates apply` or `maintenance post-update`
-(freshclam → fangfrisch → rkhunter propupd). Leave `quarantine.auto` off until you
-are comfortable reviewing findings first.
+(freshclam → fangfrisch → rkhunter propupd). Known malware is
+quarantined by itself and you are told; [what happens to a threat](threats.md) has the details
+and how to turn it off.
 
 Scan tuning keys (`scan.max_filesize`, `fangfrisch.providers`, `clamav.ignore_sigs`,
 …) are documented in [docs/cli/pack-commands.md](../cli/pack-commands.md#scan-tuning-configtoml).

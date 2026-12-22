@@ -234,7 +234,8 @@ def test_run_scheduled_scan_passes_packs_and_paths() -> None:
     kwargs = orch.run_scan.call_args.kwargs
     assert kwargs["packs"] == ["clamav"]
     assert kwargs["paths"] == ["/tmp/scan-me"]
-    assert kwargs["quarantine"] is True
+    assert kwargs["auto"] is True and kwargs["unattended"] is True
+    assert "quarantine" not in kwargs, "nobody is there to ask: confirmed threats only"
     assert kwargs["backend"] == "clamscan"
 
 

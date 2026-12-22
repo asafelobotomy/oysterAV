@@ -24,6 +24,7 @@ from oyst_core import system_paths
 from oyst_core.audit import SecurityAudit
 from oyst_core.config import load_config
 from oyst_core.models import QuarantineEntry
+from oyst_core.privileged import clamav_approved
 from oyst_core.privileged.safe_write import write_text_nofollow
 from oyst_core.quarantine import QuarantineVault
 
@@ -135,6 +136,9 @@ class SystemVaultStore(QuarantineVault):
         super().delete(entry_id, reason=reason, wipe=wipe)
         self.write_stamp()
 
+    def _tell_alerts(self, entry_id: int) -> None:
+        del entry_id  # root has no alerts of its own; the user's side closes theirs
+
     def _refuse_when_full(self, owner_uid: int) -> None:
         cap = load_config().quarantine.max_mb * 1024 * 1024
         if cap <= 0:
@@ -226,6 +230,7 @@ def allow_system(sha256: str, name: str, threat_name: str = "") -> None:
         },
     )
     write_text_nofollow(system_paths.ALLOWED_FILE, json.dumps(rows, indent=1) + "\n", mode=0o644)
+    clamav_approved.sync(rows)
     SecurityAudit().log("quarantine.allow", sha256, success=True, data={"name": name[:255]})
 
 
@@ -235,5 +240,6 @@ def forget_system(sha256: str) -> bool:
     if len(kept) == len(rows):
         return False
     write_text_nofollow(system_paths.ALLOWED_FILE, json.dumps(kept, indent=1) + "\n", mode=0o644)
+    clamav_approved.sync(kept)
     SecurityAudit().log("quarantine.forget", sha256, success=True)
     return True

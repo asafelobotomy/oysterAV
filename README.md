@@ -162,6 +162,7 @@ uv run oyst-cli serve --foreground   # RPC for the GUI
 ## Docs
 
 - [Getting started](docs/user-guide/getting-started.md)
+- [When oysterAV finds a threat](docs/user-guide/threats.md)
 - [CLI reference](docs/cli/reference.md)
 - [Pack commands](docs/cli/pack-commands.md)
 - [Release / packaging](docs/packaging/release.md)

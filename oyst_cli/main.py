@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 
 import click
@@ -10,6 +11,7 @@ from oyst_cli.cli_group import OystGroup
 from oyst_cli.commands import folder_cmd as _folder_cmd  # noqa: F401
 from oyst_cli.commands import quarantine_allow as _quarantine_allow  # noqa: F401
 from oyst_cli.commands import quarantine_upkeep as _quarantine_upkeep  # noqa: F401
+from oyst_cli.commands.alerts_cmd import alerts_group
 from oyst_cli.commands.audit_cmd import audit_group
 from oyst_cli.commands.auth_cmd import auth_group
 from oyst_cli.commands.check_cmd import check_group
@@ -51,7 +53,7 @@ from oyst_cli.commands.version_cmd import version_cmd
 from oyst_cli.commands.virusevent_cmd import virusevent_group
 from oyst_cli.commands.yara_cmd import yara_group
 from oyst_core import __version__
-from oyst_core.logging_util import setup_logging
+from oyst_core.logging_util import log_to_journal, setup_logging
 from oyst_core.serve import SCHEMA_VERSION, RpcServer
 
 
@@ -108,11 +110,14 @@ def serve_cmd(socket: str | None, schema_version: int, foreground: bool, idle_ex
         raise SystemExit(2)
     path = Path(socket) if socket else None
     click.echo(f"oyst-cli serve on {path or 'default socket'} (schema v{SCHEMA_VERSION})")
+    if not sys.stderr.isatty():
+        log_to_journal()
     RpcServer(path, idle_exit=idle_exit).serve_forever()
 
 
 def _register_commands() -> None:
     cli.add_command(doctor_cmd)
+    cli.add_command(alerts_group)
     cli.add_command(version_cmd)
     cli.add_command(status_group)
     cli.add_command(hardening_group)

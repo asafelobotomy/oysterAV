@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 from typing import Any
 
-from oyst_core.config import load_config
 from oyst_core.models import ScanProfile
 from oyst_core.schedule_validate import validate_schedule_config
 
@@ -31,12 +30,8 @@ def run_scheduled_scan() -> dict[str, Any]:
     widened = profile != ScanProfile(sched.profile)
     packs = list(sched.packs) if sched.packs else None
     paths = None if widened else (list(sched.paths) if sched.paths else None)
-    if sched.quarantine == "on":
-        quarantine = True
-    elif sched.quarantine == "off":
-        quarantine = False
-    else:
-        quarantine = load_config().quarantine.auto
+    # Nobody is watching: confirmed threats only, whatever the setting.
+    auto = {"on": True, "off": False}.get(sched.quarantine)
 
     orch = JobOrchestrator()
     result, code = orch.run_scan(
@@ -44,7 +39,8 @@ def run_scheduled_scan() -> dict[str, Any]:
         paths=paths,
         packs=packs,
         backend=effective_schedule_backend(schedule=sched),
-        quarantine=quarantine,
+        auto=auto,
+        unattended=True,
     )
     if widened and int(code) in (0, 1):
         schedule_plan.mark_full()

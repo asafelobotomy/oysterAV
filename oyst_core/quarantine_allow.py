@@ -66,6 +66,14 @@ def allow(sha256: str, name: str, threat_name: str = "") -> None:
 def approve_file(path: str, threat_name: str = "") -> str:
     """Stop flagging exactly this file, where it is; returns its SHA-256."""
     sha = file_sha256(path)
+    if sha is None and _system() and os.path.lexists(path):  # real-time protection blocks it
+        from oyst_core.sysvault import call_helper
+
+        real = os.path.realpath(path)
+        reply = call_helper("vault-admin", ["allow-file", real, "--threat", threat_name])
+        if not reply.get("ok"):
+            raise ValueError(str(reply.get("error") or "the quarantine helper refused"))
+        return str(reply["sha256"])
     if sha is None:
         raise ValueError(f"{path} can't be read")
     name = Path(path).name

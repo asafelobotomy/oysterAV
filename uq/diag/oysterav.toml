@@ -1,0 +1,118 @@
+# oysterAV's problem codes for uQ (`uqctl log`, `uqctl explain`, Settings › Problems). Installed as
+# /usr/share/uq/diag/oysterav.toml. A code never changes meaning: set `retired = true` on one
+# nothing logs any more, and give a new problem the next number.
+app = "oysterAV"
+units = ["oysterav-scan.service"]
+identifiers = ["oysterav", "oyst-cli", "oyst-helper"]
+
+[[code]]
+id = "OYSTERAV-001"
+severity = "error"
+title = "oysterAV hit an internal error"
+means = "Something oysterAV was asked for stopped on a fault in the program itself. Protection that was already on stays on."
+fix = "Try it again. If it happens every time, copy a report and open an issue for oysterAV."
+page = "oysterav-security"
+
+[[code]]
+id = "OYSTERAV-002"
+severity = "error"
+title = "oysterAV's settings file couldn't be read"
+means = "config.toml has a mistake in it, so oysterAV put it aside and started again with its default settings."
+fix = "Check your settings in oysterAV. The old file is beside the new one, with `corrupt` in its name, if you want to copy something back."
+page = "oysterav-security"
+
+[[code]]
+id = "OYSTERAV-003"
+severity = "warn"
+title = "Security news couldn't be fetched"
+means = "A site oysterAV reads security news from didn't answer or sent something unreadable. The other sites' news still shows."
+fix = "Nothing to do if it was once. If it keeps happening, check the connection, or turn that source off in oysterAV's settings."
+
+[[code]]
+id = "OYSTERAV-004"
+severity = "warn"
+title = "oysterAV's tray icon can't show"
+means = "Nothing on the desktop shows tray icons, so oysterAV has only its window. Protection doesn't depend on it."
+fix = "On uQ, turn on the Tray island in Settings › Bar. Elsewhere, install a tray host."
+page = "oysterav-security"
+
+[[code]]
+id = "OYSTERAV-005"
+severity = "warn"
+title = "oysterAV couldn't copy to the clipboard"
+means = "What you asked it to copy isn't on the clipboard."
+fix = "Install wl-clipboard, then copy again."
+page = "oysterav-security"
+command = "sudo pacman -S --needed wl-clipboard"
+
+[[code]]
+id = "OYSTERAV-006"
+severity = "warn"
+title = "oysterAV's window couldn't reach its scanner for a moment"
+means = "The part that does the work couldn't take a new connection, usually because too many files were open. It keeps trying."
+fix = "Nothing to do if it was once. If it keeps happening, close oysterAV and open it again."
+
+[[code]]
+id = "OYSTERAV-007"
+severity = "warn"
+title = "Part of a scan didn't run"
+means = "One of the scanners failed or isn't installed, so the scan checked less than it should have. The message names the scanner and says why."
+fix = "Open oysterAV › Settings to see which scanners are ready, then run the scan again."
+page = "oysterav-security"
+
+[[code]]
+id = "OYSTERAV-008"
+severity = "warn"
+title = "Virus signatures couldn't be updated"
+means = "One of the lists of known threats didn't update, so the newest threats may be missed until it does."
+fix = "Check the connection, then press Update signatures on the Security page."
+page = "oysterav-security"
+
+[[code]]
+id = "OYSTERAV-009"
+severity = "warn"
+title = "Protection had been turned off, and is on again"
+means = "A part of your protection was stopped or switched off outside oysterAV. oysterAV's guard turned it back on."
+fix = "If you or an update did it, there is nothing to do. If you didn't, run a full scan. To turn protection off for good, use oysterAV itself."
+page = "oysterav-security"
+
+[[code]]
+id = "OYSTERAV-010"
+severity = "error"
+title = "Part of your protection isn't working"
+means = "oysterAV's guard found something it couldn't put right by itself, such as a scanner that won't start or signatures that are days old. The message says what."
+fix = "Open the Security page: it says what needs attention and what to press."
+page = "oysterav-security"
+
+[[code]]
+id = "OYSTERAV-011"
+severity = "error"
+title = "Security programs were changed"
+means = "Files of oysterAV or ClamAV are no longer the ones their packages installed. An unfinished update can do that, and so can an attacker."
+fix = "Reinstall the oysterav and clamav packages, then run a full scan."
+page = "oysterav-security"
+command = "paru -S clamav $(pacman -Qqo /usr/bin/oyst-cli)"
+
+[[code]]
+id = "OYSTERAV-012"
+severity = "warn"
+title = "Quarantine is full"
+means = "A file that should have been locked away wasn't, because quarantine has no room left."
+fix = "Delete old files from quarantine on the Security page, then scan again."
+page = "oysterav-security"
+
+[[code]]
+id = "OYSTERAV-013"
+severity = "error"
+title = "A threat could not be moved to quarantine"
+means = "oysterAV is sure this file is malware, but moving it away failed, so it is still there. The message says why."
+fix = "Don't open the file. Open the Security page and press Quarantine next to it, or delete the file yourself."
+page = "oysterav-security"
+
+[[code]]
+id = "OYSTERAV-014"
+severity = "warn"
+title = "A threat warning could not be shown"
+means = "oysterAV dealt with a threat, or needs your choice about one, but its notification could not be shown or saved."
+fix = "Open the Security page: it lists what was removed and what needs your choice."
+page = "oysterav-security"

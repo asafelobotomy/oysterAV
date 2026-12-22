@@ -10,6 +10,7 @@ check-up never rescans the whole system.
 from __future__ import annotations
 
 import hashlib
+import os
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -121,11 +122,52 @@ def scan_targets(
     return sorted(set(targets))
 
 
+def _respond(
+    hits: dict[str, str], live: dict[str, process_check.Proc]
+) -> dict[str, tuple[str, str]]:
+    """Act on what the check-up's virus scan named: {label: (state, what was done)}."""
+    from oyst_core import alerts, threat_procs, threat_response
+    from oyst_core.config import load_config
+    from oyst_core.finding_grade import confirmed_name, grade_findings
+    from oyst_core.models import Finding
+
+    act = load_config().quarantine.auto
+    done: dict[str, tuple[str, str]] = {}
+    findings: dict[str, Finding] = {}
+    for label, threat in hits.items():
+        proc = live.get(label)
+        image = threat_procs.file_id(f"/proc/{proc.pid}/exe", follow=True) if proc else None
+        if proc and image != threat_procs.file_id(proc.program):
+            # Runs from a file that is gone or was swapped: only the process can be stopped.
+            if not (act and confirmed_name(threat)):
+                continue
+            if threat_procs.stop_running(image, uid=os.getuid()):
+                row = alerts.make(
+                    alerts.STOPPED, path=proc.program, threat=threat, source="check-up"
+                )
+                alerts.add([row])
+                done[label] = ("info", "It was closed.")
+            continue
+        path = proc.program if proc else label
+        findings[label] = Finding(pack="clamav", path=path, threat_name=threat)
+    grade_findings(findings.values())
+    threat_response.respond(findings.values(), act=act, unattended=True, source="check-up")
+    for label, finding in findings.items():
+        if finding.quarantined:
+            done[label] = ("info", "It was moved to quarantine.")
+        elif finding.can_quarantine:
+            done[label] = ("warn", "The Overview tab has what you can do about it.")
+        else:
+            done[label] = ("warn", finding.note)
+    return done
+
+
 def run(*, scan: bool = False, online: bool = False, home: Path | None = None) -> dict[str, Any]:
     home = home or Path.home()
     items = startup_items.snapshot(home)
     procs = process_check.snapshot(home=home)
     hits: dict[str, str] = {}
+    answers: dict[str, tuple[str, str]] = {}
     problems: list[str] = []
     scanned = 0
     if scan:
@@ -133,6 +175,8 @@ def run(*, scan: bool = False, online: bool = False, home: Path | None = None) -
         scanned = len(targets)
         labels = {f"/proc/{p.pid}/exe": f"{p.program} (process {p.pid})" for p in procs}
         hits, problems = checkup_scan.scan(targets, labels)
+        live = {labels[f"/proc/{p.pid}/exe"]: p for p in procs}
+        answers = _respond(hits, live) if hits else {}
     rows = startup_rows(items) + process_rows(procs) + rootkit_rows()
     pkg_rows, packages = checkup_rows.package_rows(home, deep=scan, online=online)
     ext_rows, extensions = checkup_rows.browser_rows(home)
@@ -142,14 +186,15 @@ def run(*, scan: bool = False, online: bool = False, home: Path | None = None) -
     for n, problem in enumerate(problems):
         rows.append(_row("virus", f"unscanned-{n}", "Couldn't be scanned", "info", problem))
     for path, threat in hits.items():
+        state, answer = answers.get(path, ("warn", ""))
         rows.insert(
             0,
             _row(
                 "virus",
                 "virus-" + hashlib.sha256(path.encode()).hexdigest()[:12],
                 Path(path).name,
-                "warn",
-                f"The virus scan flagged it as {threat}: {path}",
+                state,
+                f"The virus scan flagged it as {threat}: {path}. {answer}".strip(),
             ),
         )
     counts = {s: sum(1 for r in rows if r["state"] == s) for s in ("warn", "info")}
