@@ -13,12 +13,15 @@ import shutil
 import sqlite3
 import subprocess
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
+from oyst_core.alerts import tells_you
 from oyst_core.events import EventLog
+from oyst_core.finding_status import FILE_PACKS, THREAT_SEVERITIES
 from oyst_core.health import SIGNATURE_STALE_HOURS
+from oyst_core.policy import read_guard_state
 
 SummaryState = Literal["ok", "warning", "threat"]
 
@@ -237,6 +240,41 @@ def _to_handle(last: dict[str, Any] | None) -> list[dict[str, Any]]:
     return open_findings(str(last["job_id"]))
 
 
+def _from_alerts(to_handle: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """What real-time protection left open and the last scan's list doesn't already have."""
+    from oyst_core.alert_actions import as_findings
+
+    known = {row["path"] for row in to_handle}
+    return [row for row in as_findings() if row["path"] not in known]
+
+
+def _without_files(
+    last: dict[str, Any] | None, to_handle: list[dict[str, Any]]
+) -> dict[str, Any] | None:
+    """The last scan without its file matches, which alerts tell the person about."""
+    if last is None:
+        return None
+    files = [r for r in to_handle if r["pack"] in FILE_PACKS]
+    sure = sum(1 for r in files if r["severity"] in THREAT_SEVERITIES)
+    left = max(0, int(last.get("open_findings_count") or 0) - len(files))
+    threats = max(0, int(last.get("open_threats_count") or 0) - sure)
+    return {**last, "open_findings_count": left, "open_threats_count": min(left, threats)}
+
+
+def recent_actions(now: datetime) -> list[dict[str, Any]]:
+    """Threats oysterAV removed by itself in the last week that nobody has looked at yet."""
+    from oyst_core import alerts
+
+    keys = ("id", "at", "path", "threat", "source", "entry", "stopped")
+    return [
+        {k: row.get(k) or "" for k in keys}
+        for row in alerts.listing()
+        if row["kind"] == alerts.QUARANTINED
+        and not row["done"]
+        and now - alerts.when(row) < timedelta(days=7)
+    ][:20]
+
+
 def scan_progress(job: dict[str, Any]) -> dict[str, Any]:
     """The running scan's progress for a status bar: percent 0-100, the pack and a short stage."""
     try:
@@ -269,6 +307,23 @@ def build_summary(
     last = rows[0] if rows else None
     sig = _signature_age_hours() if signature_age_hours == "probe" else signature_age_hours
     state, reasons = classify(last_scan=last, signature_age_hours=sig)
+    to_handle = _to_handle(last)
+    live = _from_alerts(to_handle)
+    live_threats = sum(1 for row in live if row["severity"] == "high")
+    if live_threats:
+        state = "threat"
+        waits = "threats are" if live_threats != 1 else "threat is"
+        reasons.insert(0, f"{live_threats} {waits} waiting for your choice")
+    elif live:
+        state = "warning" if state == "ok" else state
+        reasons.append(f"{len(live)} suspicious file{'s' * (len(live) != 1)} to check")
+    notify_state, notify_reasons = state, list(reasons)
+    told: list[str] = []
+    if tells_you():  # oysterAV's own alerts already said so: leave those parts out
+        notify_state, notify_reasons = classify(
+            last_scan=_without_files(last, to_handle), signature_age_hours=sig
+        )
+        told = [str(p) for p in read_guard_state().get("told") or []]
     if checks is None:
         checks = [firewall_check()]
         from oyst_core.protection import protection_check
@@ -281,8 +336,10 @@ def build_summary(
     for check in checks:
         if check["state"] == "warning":
             reasons.append(str(check["detail"]))
-            if state == "ok":
-                state = "warning"
+            state = "warning" if state == "ok" else state
+            if check["detail"] not in told:
+                notify_reasons.append(str(check["detail"]))
+                notify_state = "warning" if notify_state == "ok" else notify_state
     job = events.get_job_progress()
     scanning = bool(job["active"])
     last_at = str(last["finished_at"] or last["started_at"]) if last else None
@@ -290,6 +347,8 @@ def build_summary(
         "schema": SUMMARY_SCHEMA,
         "state": state,
         "reasons": reasons,
+        "notify_state": notify_state,
+        "notify_reasons": notify_reasons,
         "scanning": scanning,
         "scan_progress": scan_progress(job) if scanning else None,
         "last_scan_at": last_at,
@@ -297,9 +356,10 @@ def build_summary(
         "last_scan_job_id": last["job_id"] if last else None,
         "last_scan_profile": last["profile"] if last else None,
         "last_scan_state": last["state"] if last else None,
-        "open_findings": int(last.get("open_findings_count") or 0) if last else 0,
-        "open_threats": int(last.get("open_threats_count") or 0) if last else 0,
-        "to_handle": _to_handle(last),
+        "open_findings": len(live) + (int(last.get("open_findings_count") or 0) if last else 0),
+        "open_threats": live_threats + (int(last.get("open_threats_count") or 0) if last else 0),
+        "to_handle": live + to_handle,
+        "removed": recent_actions(now),
         "signature_age_hours": None if sig is None else round(sig, 1),
         "signatures_stale": sig is None or sig > SIGNATURE_STALE_HOURS,
         "quarantine_count": _count(vault_dir),

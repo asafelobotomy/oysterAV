@@ -26,12 +26,12 @@ def test_handle_quarantines_file(tmp_path: Path, monkeypatch) -> None:  # type: 
     monkeypatch.setenv("HOME", str(tmp_path))
     victim = tmp_path / "bad.bin"
     victim.write_bytes(b"eicar")
-    env = {ENV_FILENAME: str(victim), ENV_VIRUSNAME: "Eicar-Test"}
+    env = {ENV_FILENAME: str(victim), ENV_VIRUSNAME: "Win.Trojan.Agent-1"}
     with (
         patch("oyst_core.virusevent.EventLog") as elog,
         patch("oyst_core.virusevent.SecurityAudit") as audit,
         patch("oyst_core.virusevent.QuarantineVault") as vault_cls,
-        patch("oyst_core.virusevent._notify"),
+        patch("oyst_core.virusevent.alerts.add") as told,
         patch("oyst_core.virusevent.load_config") as load_cfg,
     ):
         load_cfg.return_value.quarantine.auto = True
@@ -42,6 +42,7 @@ def test_handle_quarantines_file(tmp_path: Path, monkeypatch) -> None:  # type: 
     assert result["ok"] is True
     assert result["quarantined"] is True
     vault_cls.return_value.add.assert_called_once()
+    assert [row["kind"] for row in told.call_args.args[0]] == ["quarantined"]
 
 
 def test_virusevent_status_detects_oysterav(tmp_path: Path) -> None:

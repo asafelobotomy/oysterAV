@@ -6,19 +6,28 @@ Does not rewrite host clamd.conf; operators set VirusEvent to the wrapper CLI.
 
 from __future__ import annotations
 
+import logging
 import os
 import shutil
 import subprocess
 from pathlib import Path
+from typing import Any
 
+from oyst_core import alerts
 from oyst_core.audit import SecurityAudit
 from oyst_core.config import data_dir, load_config
 from oyst_core.events import EventLog
+from oyst_core.finding_grade import confirmed_name
 from oyst_core.mail_sigs import is_mail_only
 from oyst_core.packs.clamd_onaccess import discover_clamd_conf_paths
 from oyst_core.quarantine import QuarantineVault
 from oyst_core.quarantine_allow import is_allowed
+from oyst_core.quarantine_meta import found_context
+from oyst_core.threat_response import HELD_CONTAINER, HELD_OFF, holds_other_things
 from oyst_core.vaults import open_vault
+
+_logger = logging.getLogger(__name__)
+SOURCE = "real-time protection"
 
 OYSTERAV_MARK = "oyst-virusevent"
 ENV_FILENAME = "CLAM_VIRUSEVENT_FILENAME"
@@ -181,27 +190,53 @@ def virusevent_status(*, conf_paths: list[Path] | None = None) -> dict[str, obje
     }
 
 
-def _notify(title: str, body: str) -> None:
-    notify = shutil.which("notify-send")
-    if not notify:
-        return
+def _tell(kind: str, path: str, threat: str, **extra: Any) -> None:
     try:
-        subprocess.run(
-            [
-                notify,
-                "--app-name=oysterAV",
-                "--urgency=critical",
-                # uQ's sound packs have a threat sound; other themes fall back to dialog-error.
-                "--hint=string:sound-name:uq-security-threat",
-                title,
-                body,
-            ],
-            check=False,
-            timeout=10,
-            capture_output=True,
-        )
-    except (OSError, subprocess.TimeoutExpired):
-        return
+        alerts.add([alerts.make(kind, path=path, threat=threat, source=SOURCE, **extra)])
+    except OSError as exc:
+        _logger.warning("[OYSTERAV-014] a real-time alert could not be recorded: %s", exc)
+
+
+def _by_root(path: str, threat: str) -> dict[str, object]:
+    """Hand it to root: clamd's account can't read a private home folder, and real-time
+    protection stops everyone else from opening the file (privileged/helper_threat.py)."""
+    from oyst_core.sysvault import call_helper
+
+    try:
+        done = call_helper("vault", ["realtime", "--path", path, "--threat", threat])
+    except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+        done = {"ok": False, "error": str(exc)}
+    error = str(done.get("error") or done.get("why") or "") or None
+    if not done.get("ok") or done.get("kind") == alerts.FAILED:
+        _logger.error("[OYSTERAV-013] a real-time threat was not quarantined: %s", error)
+    return {
+        "ok": bool(done.get("ok")),
+        "path": path,
+        "threat": threat,
+        "quarantined": bool(done.get("quarantined")),
+        "quarantine_error": error,
+    }
+
+
+def _in_own_vault(path: str, threat: str, do_quarantine: bool) -> tuple[bool, str | None]:
+    """No root helper here (a source checkout): this account's own vault and alerts."""
+    if not Path(path).is_file():
+        return False, "the file is no longer there"
+    if not confirmed_name(threat):  # a rule of thumb: never moved without asking
+        _tell(alerts.SUSPICIOUS, path, threat)
+        return False, None
+    if not do_quarantine or holds_other_things(path):
+        _tell(alerts.HELD, path, threat, why=HELD_CONTAINER if do_quarantine else HELD_OFF)
+        return False, None
+    try:
+        context = found_context("clamonacc", "", SOURCE)
+        entry = open_vault(QuarantineVault).add(path, threat, context=context)
+    except (OSError, RuntimeError, ValueError) as exc:
+        _logger.error("[OYSTERAV-013] a real-time threat was not quarantined: %s", exc)
+        _tell(alerts.FAILED, path, threat, why=str(exc))
+        return False, str(exc)
+    _tell(alerts.QUARANTINED, path, threat, entry=entry.id)
+    return True, None
 
 
 def handle_virusevent(
@@ -220,7 +255,6 @@ def handle_virusevent(
             "error": f"{ENV_FILENAME} missing — refuse to run without env (no %f)",
         }
 
-    path = Path(filename)
     if is_allowed(filename):  # restored by the owner with "stop flagging this file"
         SecurityAudit().log(
             "quarantine.allowed.skip", filename, success=True, data={"threat": virus}
@@ -244,25 +278,12 @@ def handle_virusevent(
         data={"path": filename, "threat": virus},
     )
 
-    cfg = load_config()
-    do_quarantine = cfg.quarantine.auto if quarantine is None else quarantine
-    quarantined = False
-    quarantine_error: str | None = None
-    if do_quarantine and path.is_file():
-        try:
-            from oyst_core.quarantine_meta import found_context
+    from oyst_core.sysvault import system_vault_active
 
-            open_vault(QuarantineVault).add(
-                str(path), virus, context=found_context("clamonacc", "", "real-time protection")
-            )
-            quarantined = True
-        except (OSError, FileNotFoundError, RuntimeError, ValueError) as exc:
-            quarantine_error = str(exc)
-
-    _notify(
-        "oysterAV on-access threat",
-        f"{virus}\n{filename}" + (" (quarantined)" if quarantined else ""),
-    )
+    if quarantine is not False and system_vault_active():
+        return _by_root(filename, virus)
+    auto = load_config().quarantine.auto if quarantine is None else quarantine
+    quarantined, quarantine_error = _in_own_vault(filename, virus, auto)
     return {
         "ok": True,
         "path": filename,

@@ -1,0 +1,12 @@
+[Unit]
+Description=Watch for oysterAV's threat alerts
+Documentation=https://github.com/asafelobotomy/oysterAV
+
+# This user's own scans, and what root did or found (real-time protection, the weekly and
+# monthly checks). Nothing runs until one of them writes an alert.
+[Path]
+PathChanged=%h/.local/share/oysterav/alerts.json
+PathChanged=/var/lib/oysterav/alerts
+
+[Install]
+WantedBy=default.target

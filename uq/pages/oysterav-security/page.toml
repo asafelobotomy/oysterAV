@@ -251,7 +251,7 @@ id = "preview-finding"
 argv = ["/usr/bin/oyst-cli", "finding", "do", "--dry-run", "--json"]
 output = "json"
 timeout_ms = 20000
-args = [{ name = "handling", pattern = '^(approve|repair|quarantine|unapprove)$' }, { name = "ref", pattern = '^([0-9a-f]{12}|checks)$' }]
+args = [{ name = "handling", pattern = '^(approve|repair|quarantine|unapprove|undo|delete)$' }, { name = "ref", pattern = '^([0-9a-f]{12}|checks|threats)$' }]
 
 [[command]]
 id = "preview-harden"
@@ -300,7 +300,8 @@ confirm = "Run the basic first-time setup? It installs the scanners and the scan
 preview = "preview-setup-basic"
 
 # ---- Scans ----------------------------------------------------------------------------------
-# Quick (ClamAV) or full (ClamAV and maldet) on one folder, as you; quarantines nothing.
+# Quick (ClamAV) or full (ClamAV and maldet) on one folder, as you; only confirmed threats are
+# quarantined, and only while quarantine.auto is on.
 # One JSON object per line: {event: progress, stage, percent}, then {event: result, ...}.
 # Exit 0 clean, 1 threats found, 2 error, 3 another scan is running, 5 a scanner is missing.
 # Settings kills a command after 10 minutes; scan very large trees from oysterAV itself.
@@ -333,14 +334,15 @@ output = "json"
 timeout_ms = 600000
 
 # ---- What a scan found ------------------------------------------------------------------------
-# One finding by the name `finding list` gives it, or every "Check" of the last scan. A repair
+# One finding by the name `finding list` gives it, every "Check" of the last scan, or every threat.
+# undo and delete are for what oysterAV removed by itself (the summary's "removed"). A repair
 # reinstalls the file's package (oysterAV's helper asks for the password).
 [[command]]
 id = "finding-do"
 argv = ["/usr/bin/oyst-cli", "finding", "do", "--confirm", "--json"]
 output = "json"
 timeout_ms = 600000
-args = [{ name = "handling", pattern = '^(approve|repair|quarantine|unapprove)$' }, { name = "ref", pattern = '^([0-9a-f]{12}|checks)$' }]
+args = [{ name = "handling", pattern = '^(approve|repair|quarantine|unapprove|undo|delete)$' }, { name = "ref", pattern = '^([0-9a-f]{12}|checks|threats)$' }]
 confirm = "Do you want oysterAV to %s this?"
 preview = "preview-finding"
 

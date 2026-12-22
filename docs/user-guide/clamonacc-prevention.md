@@ -219,8 +219,9 @@ Only when `DisableCache` is unset or already inside the oysterAV Harden markers.
 If an admin set `DisableCache no` outside those markers, oysterAV hands off.
 
 The handler reads `CLAM_VIRUSEVENT_FILENAME` / `CLAM_VIRUSEVENT_VIRUSNAME` only
-(never `%f`), logs audit events, optionally quarantines (`quarantine.auto`),
-and sends a desktop notification when `notify-send` is available.
+(never `%f`), answers clamd at once, then has root quarantine a confirmed threat
+(`quarantine.auto`, on by default) and tell the file's owner: see
+[How real-time quarantine works](threats.md#how-real-time-quarantine-works).
 
 ## Related
 

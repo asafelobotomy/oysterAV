@@ -109,8 +109,9 @@ SCHEMA: tuple[dict[str, Any], ...] = (
         "key": "quarantine.auto",
         "group": "Quarantine",
         "kind": "bool",
-        "label": "Quarantine what scans find",
-        "help": "Move infected files to the vault automatically.",
+        "label": "Remove confirmed threats automatically",
+        "help": "Known malware is stopped and quarantined at once, and you are told. "
+        "Doubtful finds are never moved without asking.",
     },
     {
         "key": "quarantine.secure_wipe",

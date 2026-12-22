@@ -12,17 +12,17 @@ from collections.abc import Mapping
 from datetime import datetime
 from typing import Any
 
-from oyst_core import approvals, quarantine_allow
+from oyst_core import alert_actions, alerts, approvals, quarantine_allow
 from oyst_core.events import EventLog
-from oyst_core.finding_status import MALWARE_PACKS, finding_is_open
+from oyst_core.finding_status import FILE_PACKS, finding_is_open, finding_is_threat
 from oyst_core.history_actions import patch_scan_finding, quarantine_and_patch
 from oyst_core.plan import change, plan_doc, refused
 from oyst_core.privilege.plan import PrivilegePlan, PrivilegeStep
 from oyst_core.privilege.run import run_privilege_concert
 
-ACTIONS = ("approve", "repair", "quarantine", "unapprove")
+ACTIONS = ("approve", "repair", "quarantine", "unapprove", "undo", "delete")
 CHECKS = "checks"  # every open finding graded Check in the last scan
-FILE_PACKS = MALWARE_PACKS | {"yara"}
+THREATS = "threats"  # every open threat: the last scan's and real-time protection's
 _RECENT_SCANS = 20
 _MAX_ITEMS = 50
 
@@ -47,8 +47,23 @@ def open_findings(job_id: str) -> list[dict[str, Any]]:
     return list(items.values())[:_MAX_ITEMS]
 
 
+def _all_threats() -> list[Found]:
+    rows: dict[str, Found] = {}
+    for scan in EventLog().list_full_scans(limit=1):
+        for f in scan.get("findings") or []:
+            if isinstance(f, dict) and finding_is_threat(f) and f.get("can_quarantine"):
+                job, at = str(scan.get("job_id") or ""), str(scan.get("started_at") or "")
+                rows.setdefault(str(f.get("path")), (job, f, at))
+    for f in alert_actions.as_findings():
+        if f["severity"] == "high" and f["can_quarantine"]:
+            rows.setdefault(f["path"], ("", f, str(f["at"])))
+    return [row for path, row in rows.items() if os.path.isfile(path)]
+
+
 def _targets(ref: str) -> list[Found]:
-    """The open findings ``ref`` names (one, or every Check of the last scan)."""
+    """The open findings ``ref`` names (one, every Check of the last scan, or every threat)."""
+    if ref == THREATS:
+        return _all_threats()
     for scan in EventLog().list_full_scans(limit=1 if ref == CHECKS else _RECENT_SCANS):
         found = [
             (str(scan.get("job_id") or ""), f, str(scan.get("started_at") or ""))
@@ -58,7 +73,10 @@ def _targets(ref: str) -> list[Found]:
         ]
         if found:  # the newest scan that saw it decides; handled there means handled
             return [row for row in found if finding_is_open(row[1])]
-    return []
+    if ref == CHECKS:
+        return []
+    # Not from a scan: real-time protection found it, and its alert has the same buttons.
+    return [("", f, str(f["at"])) for f in alert_actions.as_findings() if f["ref"] == ref]
 
 
 def _changed_since(path: str, started_at: str) -> bool:
@@ -101,7 +119,23 @@ def _approve_detail(finding: Mapping[str, Any]) -> str:
     return "Settled for this scan; the same change later is reported again"
 
 
+def _plan_removed(action: str, ref: str) -> dict[str, Any]:
+    """For a threat oysterAV removed by itself: put it back, or delete it for good."""
+    row = alerts.get(ref)
+    if row is None or row["done"] or not row.get("entry"):
+        return refused("That file is already dealt with.")
+    if action == "undo":
+        group, detail = "Put back", "not reported again unless the file changes"
+        summary = "Put this file back and stop reporting it"
+    else:
+        group, detail, summary = "Deleted for good", row["threat"], "Delete this file for good"
+    item = change(str(row["path"]), group=group, detail=detail, reversible=action == "undo")
+    return plan_doc(summary, [item])
+
+
 def plan_action(action: str, ref: str) -> dict[str, Any]:
+    if action in ("undo", "delete"):
+        return _plan_removed(action, ref)
     if action == "unapprove":
         rows = [r for r in approved_list() if r["ref"] == ref]
         if not rows:
@@ -123,8 +157,18 @@ def plan_action(action: str, ref: str) -> dict[str, Any]:
         )
     if action == "quarantine":
         return plan_doc(
-            "Move this file to quarantine",
-            [change(path, group="Moved to quarantine", detail=_name(first), reversible=True)],
+            f"Move {len(targets)} files to quarantine"
+            if len(targets) > 1
+            else "Move this file to quarantine",
+            [
+                change(
+                    str(f.get("path") or ""),
+                    group="Moved to quarantine",
+                    detail=_name(f),
+                    reversible=True,
+                )
+                for _job, f, _at in targets
+            ],
         )
     return plan_doc(
         "Approve as not a threat" if len(targets) == 1 else f"Approve {len(targets)} checks",
@@ -136,6 +180,9 @@ def plan_action(action: str, ref: str) -> dict[str, Any]:
 
 
 def _mark(job_id: str, finding: Mapping[str, Any]) -> None:
+    alert_actions.close_for(str(finding.get("path") or ""))
+    if not job_id:
+        return
     patch_scan_finding(
         job_id,
         pack=str(finding.get("pack") or ""),
@@ -166,6 +213,8 @@ def run_action(action: str, ref: str) -> dict[str, Any]:
     """Do it. ``{"ok", "handled", "message"}``, or ``{"ok": False, "error"}``."""
     if action not in ACTIONS:
         return {"ok": False, "error": f"unknown action: {action}"}
+    if action in ("undo", "delete"):
+        return alert_actions.act(action, ref)
     if action == "unapprove":
         kept = [r for r in approved_list() if r["ref"] == ref]
         gone = bool(kept) and (
@@ -186,7 +235,10 @@ def run_action(action: str, ref: str) -> dict[str, Any]:
             threat = str(finding.get("threat_name") or "")
             if action == "quarantine":
                 pack, message = str(finding.get("pack") or ""), str(finding.get("message") or "")
-                quarantine_and_patch(path, threat, job_id=job_id, pack=pack, message=message)
+                quarantine_and_patch(
+                    path, threat, job_id=job_id or None, pack=pack, message=message
+                )
+                alert_actions.close_for(path)
                 handled += 1
                 continue
             if action == "repair":
@@ -200,7 +252,10 @@ def run_action(action: str, ref: str) -> dict[str, Any]:
     except (OSError, ValueError, RuntimeError) as exc:
         return {"ok": False, "handled": handled, "error": str(exc) or "that didn't work"}
     done = {"approve": "Approved.", "repair": "Repaired.", "quarantine": "Moved to quarantine."}
-    message = f"Approved {handled} checks." if handled > 1 else done[action]
+    message = done[action]
+    if handled > 1:
+        many = {"approve": f"Approved {handled} checks.", "repair": f"Repaired {handled} files."}
+        message = many.get(action, f"Moved {handled} files to quarantine.")
     return {"ok": True, "handled": handled, "message": message}
 
 
@@ -224,4 +279,12 @@ def approved_list() -> list[dict[str, Any]]:
     return sorted([*files, *system], key=lambda r: r["approved_at"], reverse=True)
 
 
-__all__ = ["ACTIONS", "CHECKS", "approved_list", "open_findings", "plan_action", "run_action"]
+__all__ = [
+    "ACTIONS",
+    "CHECKS",
+    "THREATS",
+    "approved_list",
+    "open_findings",
+    "plan_action",
+    "run_action",
+]

@@ -327,6 +327,7 @@ class QuarantineVault(VaultUpkeep):
         forced = allow_detected or stop_flagging
         audit_data = {"dest": str(restored), "rescanned": rescan, "forced": forced}
         SecurityAudit().log("quarantine.restore", str(entry_id), success=True, data=audit_data)
+        self._tell_alerts(entry_id)
         return restored
 
     def delete(self, entry_id: int, *, reason: str = "", wipe: bool = False) -> None:
@@ -344,3 +345,10 @@ class QuarantineVault(VaultUpkeep):
             conn.execute("DELETE FROM entries WHERE id = ?", (entry_id,))
         data = {"reason": reason} if reason else None
         SecurityAudit().log("quarantine.delete", str(entry_id), success=True, data=data)
+        self._tell_alerts(entry_id)
+
+    def _tell_alerts(self, entry_id: int) -> None:
+        """The alert about this file needs nobody any more (root's store tells nobody)."""
+        from oyst_core import alerts
+
+        alerts.entry_gone(entry_id)

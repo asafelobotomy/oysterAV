@@ -43,6 +43,21 @@ PageHarness {
             verify(root.shown("Approved.") !== null, "and says so");
         }
 
+        function test_what_oysterav_removed_can_be_put_back_or_deleted() {
+            const summary = root.protectedSummary();
+            summary.output.removed = [{ id: "0a1b2c3d4e5f", at: "2026-12-22T00:35:57", path: "/home/me/Downloads/invoice.exe", threat: "Win.Trojan.X-1", source: "real-time protection", entry: 4, stopped: 1 }];
+            root.fakeCtx.commands.summary = summary;
+            root.open();
+            tryVerify(() => root.named("undo-0a1b2c3d4e5f") !== null);
+            verify(root.shown("invoice.exe · Win.Trojan.X-1") !== null);
+            verify(root.showing("The program running from it was closed.") !== null);
+            root.fakeCtx.commands["finding-do"] = root.ok({ ok: true, message: "Deleted for good." });
+            root.fakeCtx.commands.summary = root.protectedSummary();
+            root.press(root.named("delete-0a1b2c3d4e5f"));
+            tryVerify(() => root.named("delete-0a1b2c3d4e5f") === null);
+            compare(root.runs("finding-do")[0][2], ["delete", "0a1b2c3d4e5f"]);
+        }
+
         function test_a_protected_computer() {
             root.fakeCtx.commands.summary = root.protectedSummary();
             root.open();

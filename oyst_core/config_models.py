@@ -43,7 +43,8 @@ ScheduleBackend = Literal["inherit", "auto", "clamd", "clamscan"]
 
 
 class QuarantineConfig(BaseModel):
-    auto: bool = False
+    # Move confirmed threats (known malware by name) away without asking; threat_response.py.
+    auto: bool = True
     vault_dir: str = ""
     # Best-effort overwrite before unlink; SSDs may retain blocks until reclaim.
     secure_wipe: bool = False

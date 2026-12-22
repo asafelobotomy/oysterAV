@@ -61,6 +61,7 @@ def system_root(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Mo
     monkeypatch.setattr(system_paths, "VAULT_DIR", state / "quarantine")
     monkeypatch.setattr(system_paths, "VAULT_STAMP", state / "vault.json")
     monkeypatch.setattr(system_paths, "ALLOWED_FILE", state / "allowed.json")
+    monkeypatch.setattr(system_paths, "ALERTS_DIR", state / "alerts")
     monkeypatch.setattr(system_paths, "GUARD_STATE", state / "guard.json")
     monkeypatch.setattr(system_paths, "TAMPER_LOG", state / "tamper.jsonl")
     monkeypatch.setattr(system_paths, "POLICY_FILE", root / "etc" / "policy.toml")
@@ -69,6 +70,9 @@ def system_root(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.Mo
     from oyst_core import protection
 
     monkeypatch.setattr(protection, "_UNIT_DIRS", ())
+    from oyst_core.privileged import clamav_approved
+
+    monkeypatch.setattr(clamav_approved, "DB_DIR", root / "no-clamav")
     return root
 
 

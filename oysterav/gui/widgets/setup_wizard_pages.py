@@ -179,7 +179,7 @@ def _build_scans(wizard: SetupWizard) -> Gtk.Box:
     threat_group = Adw.PreferencesGroup(title="When a threat is found")
     wizard.auto_quarantine = switch_row(
         title="Move it to quarantine automatically",
-        subtitle="Off: oysterAV shows the finding and you decide",
+        subtitle="Only known malware, and you can undo it. Off: oysterAV tells you and you decide",
     )
     wizard.auto_quarantine.connect(
         "notify::active",

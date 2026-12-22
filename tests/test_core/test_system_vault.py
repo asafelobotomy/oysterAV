@@ -30,6 +30,9 @@ system_paths.VAULT_STAMP = state / "vault.json"
 system_paths.ALLOWED_FILE = state / "allowed.json"
 system_paths.TAMPER_LOG = state / "tamper.jsonl"
 system_paths.POLICY_FILE = state / "policy.toml"
+system_paths.ALERTS_DIR = state / "alerts"
+from oyst_core.privileged import clamav_approved
+clamav_approved.DB_DIR = state / "no-clamav"
 from oyst_core.privileged.oyst_helper import run_helper_argv
 raise SystemExit(run_helper_argv(sys.argv[2:]))
 """

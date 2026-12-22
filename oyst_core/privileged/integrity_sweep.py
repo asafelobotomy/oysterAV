@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from oyst_core import system_paths
+from oyst_core.privileged import root_alerts
 from oyst_core.privileged.safe_write import write_text_nofollow
 
 ENV = {"PATH": "/usr/bin:/usr/sbin:/bin:/sbin", "LC_ALL": "C", "HOME": "/root"}
@@ -222,6 +223,12 @@ def main() -> int:
         doc = sweep()
     doc["waited_for"] = waited
     write_text_nofollow(result_path(), json.dumps(doc, indent=1) + "\n", mode=0o644)
+    root_alerts.tell_check(
+        "weekly integrity check",
+        [f"hidden eBPF map {name}" for name in doc.get("bpf_rootkit") or []]
+        + [f"{f.get('path')} was changed" for f in doc.get("changed") or []]
+        + [f"{path} runs as its owner and no package installed it" for path in doc["suid"]],
+    )
     print(json.dumps({"changed": len(doc["changed"]), "suid": len(doc.get("suid", []))}))
     return 0
 

@@ -98,9 +98,10 @@ def build_general_section(page: SettingsPage) -> None:
 
     general_scan = Adw.PreferencesGroup(title="Scan defaults")
 
-    page.auto_quarantine_row = switch_row(title="Quarantine threats automatically")
+    page.auto_quarantine_row = switch_row(title="Remove confirmed threats automatically")
     page.auto_quarantine_row.set_subtitle(
-        "Lock away anything a scan finds. Scheduled scans can use their own setting.",
+        "Known malware is stopped and quarantined at once, and you are told. "
+        "Doubtful finds are never moved without asking.",
     )
     page.auto_quarantine_row.connect(
         "notify::active",

@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import Any
 
 from oyst_core import system_paths
+from oyst_core.privileged import root_alerts
 from oyst_core.privileged.safe_write import write_text_nofollow
 
 ENV = {"PATH": "/usr/bin:/usr/sbin:/bin:/sbin", "LC_ALL": "C", "HOME": "/root"}
@@ -124,6 +125,14 @@ def main() -> int:
         doc = sweep()
     doc["waited_for"] = waited
     write_text_nofollow(result_path(), json.dumps(doc, indent=1) + "\n", mode=0o644)
+    root_alerts.tell_check(
+        "monthly rootkit check",
+        [
+            f"{f['what']} ({tool})"
+            for tool, r in doc["tools"].items()
+            for f in r.get("findings", [])
+        ],
+    )
     print(json.dumps({"found": doc["found"]}))
     return 0
 

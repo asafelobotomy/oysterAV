@@ -10,6 +10,7 @@ from oyst_cli.cli_group import OystGroup
 from oyst_cli.commands import folder_cmd as _folder_cmd  # noqa: F401
 from oyst_cli.commands import quarantine_allow as _quarantine_allow  # noqa: F401
 from oyst_cli.commands import quarantine_upkeep as _quarantine_upkeep  # noqa: F401
+from oyst_cli.commands.alerts_cmd import alerts_group
 from oyst_cli.commands.audit_cmd import audit_group
 from oyst_cli.commands.auth_cmd import auth_group
 from oyst_cli.commands.check_cmd import check_group
@@ -113,6 +114,7 @@ def serve_cmd(socket: str | None, schema_version: int, foreground: bool, idle_ex
 
 def _register_commands() -> None:
     cli.add_command(doctor_cmd)
+    cli.add_command(alerts_group)
     cli.add_command(version_cmd)
     cli.add_command(status_group)
     cli.add_command(hardening_group)

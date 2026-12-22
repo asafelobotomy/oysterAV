@@ -13,6 +13,7 @@ ColumnLayout {
     /// Logic.findings() rows.
     property var rows: []
     readonly property int checks: list.rows.filter(f => f.grade === "Check" && f.ref !== "").length
+    readonly property int threats: list.rows.filter(f => f.isThreat && f.canQuarantine && f.ref !== "").length
     /// Whether the last action has something to say here.
     readonly property bool said: !!list.host && list.host.noteFor("findings") !== null
 
@@ -22,6 +23,19 @@ ColumnLayout {
     Outcome {
         host: list.host
         noteKey: "findings"
+        Layout.fillWidth: true
+    }
+    QQC2.Button {
+        objectName: "quarantine-threats"
+        text: "Quarantine all " + list.threats + " threats…"
+        icon.name: "security-medium"
+        visible: list.threats > 1
+        enabled: !!list.host && !list.host.busy
+        onClicked: list.host.settle("quarantine", "threats")
+    }
+    Outcome {
+        host: list.host
+        noteKey: "f:threats"
         Layout.fillWidth: true
     }
     QQC2.Button {
