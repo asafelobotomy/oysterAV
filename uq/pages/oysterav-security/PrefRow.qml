@@ -16,6 +16,8 @@ ColumnLayout {
     /// The row's icon (its card's, as the settings come without one).
     property string iconName: ""
     property string settingId: ""
+    /// Names the row in the page's changedSettings.
+    readonly property string changedKey: row.def ? row.def.key : ""
     readonly property string shown: Reports.prefText(row.def)
     readonly property string noteKey: "pref:" + row.def.key
     readonly property int rev: row.host ? row.host.prefsRev : 0

@@ -21,7 +21,9 @@ var QUARANTINE_MODES = ["auto", "on", "off"];
 // Preferences shown on the Protection tab, beside on-access scanning, instead of under Preferences.
 // clamonacc.enabled and maldet_monitor.enabled are the Protection switches themselves, so they show nowhere else.
 var ON_ACCESS_KEYS = ["clamonacc.prevention", "clamonacc.paths", "clamonacc.exclude_paths"];
-var PREFS_ELSEWHERE = ["clamonacc.enabled", "clamonacc.prevention", "clamonacc.paths", "clamonacc.exclude_paths", "maldet_monitor.enabled"];
+// Switched by their service on the Protection tab, so they have no preference row.
+var PREFS_AS_SERVICES = ["clamonacc.enabled", "maldet_monitor.enabled"];
+var PREFS_ELSEWHERE = PREFS_AS_SERVICES.concat(ON_ACCESS_KEYS);
 var QUARANTINE_LABELS = { auto: "As in preferences", on: "Always", off: "Never" };
 
 // What each service is for, in the order the Protection tab lists them.
