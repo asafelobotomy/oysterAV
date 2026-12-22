@@ -115,6 +115,10 @@ def act(action: str, alert_id: str) -> dict[str, Any]:
     except (OSError, ValueError, RuntimeError) as exc:
         return {"ok": False, "error": str(exc) or "that didn't work"}
     alerts.mark([row], done=True, shown=True)
+    if action in ("quarantine", "approve"):
+        from oyst_core.finding_actions import settle_path
+
+        settle_path(path)
     return {"ok": True, "message": message}
 
 

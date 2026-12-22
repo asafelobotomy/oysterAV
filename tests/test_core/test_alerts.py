@@ -144,3 +144,28 @@ def test_the_summary_lists_what_was_removed(home: Path) -> None:
     alerts.mark([row], done=True)
     assert recent_actions(datetime.now()) == []
     assert plan_action("undo", row["id"])["would_refuse"] is True
+
+
+def test_an_alerts_button_settles_the_scans_finding_too(
+    home: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from oyst_core.events import EventLog
+    from oyst_core.finding_actions import open_findings
+    from oyst_core.finding_grade import grade_findings
+    from oyst_core.models import Finding
+
+    monkeypatch.setattr("oyst_core.quarantine_allow.approve_file", lambda *_a: None)
+    monkeypatch.setattr("oyst_core.quarantine_guards.quarantine_refuse_reason", lambda _p: None)
+    path = _file(home, "a")
+    finding = Finding(pack="yara", path=path, threat_name="Rule_X")
+    grade_findings([finding])
+    assert finding.can_quarantine, "a YARA match is the person's choice, never oysterAV's"
+    now = datetime.now().isoformat()
+    scan = {"job_id": "j1", "profile": "quick", "paths": [path], "started_at": now}
+    found = [finding.model_dump(mode="json")]
+    EventLog().save_scan({**scan, "finished_at": now, "clean": False, "findings": found})
+    assert [f["path"] for f in open_findings("j1")] == [path]
+    row = alerts.make(alerts.SUSPICIOUS, path=path, threat="Rule_X")
+    alerts.add([row])
+    assert alert_actions.act("approve", row["id"])["ok"]
+    assert open_findings("j1") == []

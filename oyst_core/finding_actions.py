@@ -193,6 +193,15 @@ def _mark(job_id: str, finding: Mapping[str, Any]) -> None:
     )
 
 
+def settle_path(path: str) -> None:
+    """An alert's button dealt with this file: the last scan's list needs nobody for it either."""
+    for scan in EventLog().list_full_scans(limit=1):
+        for f in scan.get("findings") or []:
+            if isinstance(f, dict) and f.get("path") == path and f.get("pack") in FILE_PACKS:
+                if finding_is_open(f):
+                    _mark(str(scan.get("job_id") or ""), f)
+
+
 def _repair(package: str) -> None:
     step = PrivilegeStep(id="reinstall", label=f"Reinstall {package}")
     plan = PrivilegePlan(

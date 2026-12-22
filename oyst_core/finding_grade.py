@@ -23,7 +23,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from oyst_core.config import data_dir
-from oyst_core.finding_status import MALWARE_PACKS
+from oyst_core.finding_status import FILE_PACKS, MALWARE_PACKS
 from oyst_core.models import Finding, FindingSeverity
 
 # Signature families that are rules of thumb rather than a sample of known malware.
@@ -123,7 +123,7 @@ def grade_malware(finding: Finding) -> None:
     except OSError:
         exists = False
     reason = quarantine_refuse_reason(finding.path) if exists else None
-    finding.can_quarantine = exists and finding.pack in MALWARE_PACKS and reason is None
+    finding.can_quarantine = exists and finding.pack in FILE_PACKS and reason is None
     if not exists and not finding.quarantined:
         finding.note += " The file is no longer there."
     elif reason:
@@ -153,14 +153,14 @@ def grade_findings(findings: Iterable[Finding]) -> list[Finding]:
 
     out = list(findings)
     for finding in out:
-        if finding.pack in MALWARE_PACKS or finding.pack == "yara":
+        if finding.pack in FILE_PACKS:
             grade_malware(finding)
         elif finding.pack == "lynis" and not finding.note:
             # A low score (under 65) is worth a look, never a threat; otherwise just a note.
             low = finding.severity != FindingSeverity.INFO
             finding.severity = FindingSeverity.LOW if low else FindingSeverity.INFO
             finding.note = LYNIS_LOW_NOTE if low else LYNIS_NOTE
-    _clear_official([f for f in out if f.pack in MALWARE_PACKS or f.pack == "yara"])
+    _clear_official([f for f in out if f.pack in FILE_PACKS])
     grade_system_findings([f for f in out if f.pack == "rkhunter"])
     return out
 
