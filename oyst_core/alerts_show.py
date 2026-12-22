@@ -54,7 +54,7 @@ def buttons(row: dict[str, Any]) -> list[Button]:
 
     kind = row.get("kind")
     if kind == alerts.QUARANTINED:
-        out: list[Button] = [("undo", "It's safe, put it back")]
+        out: list[Button] = [("undo", "Put it back")]
         if system_vault_active():  # the password prompt is the "are you sure"
             out.append(("delete", "Delete now"))
         return [*out, DETAILS]
@@ -75,10 +75,10 @@ def describe(row: dict[str, Any]) -> tuple[str, str]:
     if row.get("kind") == alerts.QUARANTINED:
         closed = " The program running from it was closed." if row.get("stopped") else ""
         days = _keep_days()
-        end = f" and is deleted after {days} days" if days else ""
+        end = f" Deleted after {days} days." if days else ""
         return (
             f"Threat removed: {name}",
-            f"{found} and moved to quarantine.{closed} It can't run there{end}.",
+            f"{found} and moved to quarantine.{closed}{end}",
         )
     if row.get("kind") == alerts.STOPPED:
         return (

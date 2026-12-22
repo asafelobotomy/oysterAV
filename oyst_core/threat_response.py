@@ -44,12 +44,11 @@ _MAIL_FOLDERS = frozenset({".thunderbird", ".mozilla-thunderbird", "Maildir", "I
 _HEADERS = (b"SQLite format 3\0", b"QFI\xfb", b"From ", b"KDMV")
 
 HELD_MANY = (
-    "The same rule matched {n} files at once, which usually means the rule is wrong, "
-    "so oysterAV left them where they are"
+    "One rule matched {n} files at once, which usually means the rule is wrong, "
+    "so nothing was moved"
 )
 HELD_CONTAINER = (
-    "This file holds other things of yours (a mailbox, database or disk image), "
-    "so oysterAV left it where it is"
+    "It holds other things of yours (a mailbox, database or disk image), so it was not moved"
 )
 HELD_SYSTEM = "This is a system file, so oysterAV left it: reinstall its package"
 HELD_OFF = "Automatic quarantine is off, so oysterAV left it where it is"
