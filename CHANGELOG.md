@@ -2,6 +2,17 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.27.1 - 2026-12-21
+
+### Documentation
+
+- *(changelog)* V0.27.0; pin release checksums
+
+
+### Other
+
+- 0.27.1 — the uQ tile rests while quick settings is closed (#149)
+
 ## 0.27.0 - 2026-12-21
 
 ### Documentation
