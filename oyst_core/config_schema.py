@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 from oyst_core.config_io import config_path, load_config
+from oyst_core.config_models import OysterConfig
 from oyst_core.security_news_sources import ALLOWED_MAX_AGE_DAYS
 from oyst_core.ui_theme import UI_THEME_IDS
 
@@ -293,15 +294,19 @@ def _value(flat: dict[str, Any], key: str) -> Any:
     return cur
 
 
-def show() -> dict[str, Any]:
-    """Current values of every key in SCHEMA, the schema, and the config file's path."""
-    flat = load_config().model_dump()
+def _values(flat: dict[str, Any]) -> dict[str, Any]:
     values = {item["key"]: _value(flat, item["key"]) for item in SCHEMA}
     for item in SCHEMA:  # a choice is always text, so the page can find it in `choices`
         if item["kind"] == "choice":
             values[item["key"]] = str(values[item["key"]])
+    return values
+
+
+def show() -> dict[str, Any]:
+    """Current values and defaults of every key in SCHEMA, the schema, and the file they are in."""
     return {
         "path": str(config_path()),
-        "values": values,
+        "values": _values(load_config().model_dump()),
+        "defaults": _values(OysterConfig().model_dump()),
         "schema": [dict(item) for item in SCHEMA],
     }

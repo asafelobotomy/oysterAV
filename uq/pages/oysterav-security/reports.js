@@ -1,5 +1,6 @@
 .pragma library
 .import "logic.js" as Logic
+.import "uq-page.js" as UqPage
 
 // What oysterAV reports about the past and the machine: scan history, the quarantine, the
 // schedule, its services, the system check (scanners, helper, audit) and preferences. No Qt
@@ -289,7 +290,9 @@ function parseConfig(result) {
             kind: ["bool", "choice", "int", "text", "list"].indexOf(s.kind) >= 0 ? s.kind : "text",
             choices: Array.isArray(s.choices) ? s.choices.map(String) : [],
             min: typeof s.min === "number" ? s.min : undefined,
-            value: values[s.key]
+            value: values[s.key],
+            // Undefined before oysterAV 0.28: such a row is never marked as changed.
+            standard: isObject(env.output.defaults) ? env.output.defaults[s.key] : undefined
         };
         byKey[row.key] = row;
         if (!groups[row.group]) {
@@ -299,6 +302,26 @@ function parseConfig(result) {
         groups[row.group].push(row);
     });
     return { ok: true, problem: "", path: clip(env.output.path || ""), groups: order.map(function (g) { return { title: g, rows: groups[g] }; }), byKey: byKey };
+}
+
+/// The preferences that aren't at their default, {key: the default in words}: Settings marks them.
+function changedPrefs(prefs) {
+    var rows = prefs && prefs.ok ? prefs.byKey : {};
+    return UqPage.changedSettings(Object.keys(rows).filter(function (key) {
+        return rows[key].standard !== undefined && Logic.PREFS_AS_SERVICES.indexOf(key) < 0;
+    }).map(function (key) {
+        var def = rows[key];
+        return { id: key, value: def.value, "default": def.standard, words: standardWords(def) };
+    }));
+}
+
+/// A preference's default as its row would show it.
+function standardWords(def) {
+    if (def.kind === "bool")
+        return def.standard ? "On" : "Off";
+    if (def.kind === "choice")
+        return choiceLabels(def)[def.choices.indexOf(String(def.standard))] || String(def.standard);
+    return prefText({ kind: def.kind, value: def.standard }) || "Empty";
 }
 
 var GROUP_ICONS = { Scanning: "system-search", Quarantine: "security-medium", Protection: "security-high", Updates: "system-software-update", "System scans": "utilities-system-monitor", "Security news": "news-subscribe", App: "preferences-system" };

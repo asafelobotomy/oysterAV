@@ -357,4 +357,6 @@ def apply_settings_data(page: SettingsPage, data: dict[str, Any]) -> bool:
         page.schedule_status_row.set_subtitle(format_timer_status(schedule_status))
 
     page._loading = False
+    for mark in page.changed_rows:
+        mark.refresh()
     return False

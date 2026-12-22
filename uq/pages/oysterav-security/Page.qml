@@ -259,6 +259,14 @@ SettingsPage {
         return page.prefs && page.prefs.ok ? (page.prefs.byKey[key] || null) : null;
     }
 
+    /// The preferences that aren't at their default, which Settings marks and can put back.
+    readonly property var changedSettings: Reports.changedPrefs(page.prefs)
+    function resetSetting(settingId) {
+        const def = page.pref(settingId);
+        if (def)
+            page.setPref(settingId, Reports.prefValue(def, Reports.prefText({ value: def.standard })));
+    }
+
     /// Writes one preference; oysterAV checks the value and says why it refused. The file is followed, so
     /// the row shows what was written once it is.
     function setPref(key, value) {
