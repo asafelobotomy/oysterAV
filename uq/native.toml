@@ -5,7 +5,7 @@ version = "1.2.0"
 files = ["oysterav/gui/theme/uq_theme.py"]
 
 [uq-loc]
-version = "1.0.0"
+version = "1.0.1"
 files = ["scripts/check-loc.sh"]
 
 [uq-pagetest]
@@ -19,3 +19,7 @@ files = ["oysterav/gui/uq_copy.py"]
 [uq-page]
 version = "1.0.0"
 files = ["uq/pages/oysterav-security/uq-page.js"]
+
+[uq-speed]
+version = "1.0.0"
+files = ["scripts/check-uq-speed.py"]
