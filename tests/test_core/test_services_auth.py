@@ -39,7 +39,7 @@ def test_polkit_policy_has_argv1_scoped_actions() -> None:
     assert 'org.freedesktop.policykit.exec.argv1">scan-concert<' in policy
     assert 'org.freedesktop.policykit.exec.argv1">update-concert<' in policy
     assert 'org.freedesktop.policykit.exec.argv1">install-script<' in policy
-    assert 'org.freedesktop.policykit.exec.argv1">run-sealed<' in policy
+    assert "run-sealed" not in policy  # retired: the helper refuses it, so no rule offers it
     assert "io.github.asafelobotomy.run-helper" not in policy
     assert POLICY_VERSION >= 12
     assert 'allow_active">auth_admin<' in policy or "auth_admin" in policy
@@ -83,7 +83,6 @@ def test_packaging_policy_matches_builder() -> None:
         "scan-concert",
         "update-concert",
         "install-script",
-        "run-sealed",
     ):
         assert f'exec.argv1">{argv1}</annotate>' in packaged
         assert f'exec.argv1">{argv1}</annotate>' in built

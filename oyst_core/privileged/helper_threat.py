@@ -148,7 +148,19 @@ def _take(store: SystemVaultStore, path: str, owner: int, found_by: str) -> dict
 
 def take_verified(store: SystemVaultStore, path: str, uid: int) -> dict[str, Any]:
     """Quarantine a file its finder may not move, if root's own scan names known malware."""
-    done = _take(store, path, uid, "scan")
+    # The entry belongs to whoever's file it was, and they hear of it: one person's scan must
+    # not make another person's file vanish without a word.
+    try:
+        owner = owner_of(path, os.lstat(path).st_uid)
+    except OSError:
+        owner = None
+    done = _take(store, path, uid if owner is None else owner, "scan")
+    if owner not in (None, uid):
+        extra = {"entry": done["entry"]["id"], "stopped": done["stopped"]}
+        with contextlib.suppress(OSError):
+            tell(
+                [alerts.make(alerts.QUARANTINED, path=path, threat=done["threat"], **extra)], owner
+            )
     record("vault.take", f"oysterAV quarantined {path} ({done['threat']}) for {caller_name()}")
     return {"ok": True, **done}
 

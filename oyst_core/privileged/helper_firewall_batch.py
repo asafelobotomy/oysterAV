@@ -11,6 +11,7 @@ from typing import Any
 
 from oyst_core.privileged.helper_firewall import _build_ufw_argv
 from oyst_core.privileged.helper_validate import resolve_trusted_argv
+from oyst_core.privileged.limits import CONTROL_S
 from oyst_core.privileged.validators import (
     UFW_DELETE_VERBS,
     UFW_RULE_ACTIONS,
@@ -55,6 +56,7 @@ def _run_cmd(cmd: list[str]) -> tuple[int, str]:
         capture_output=True,
         text=True,
         env=_secure_env(),
+        timeout=CONTROL_S,
     )
     detail = (proc.stderr or proc.stdout or "").strip()
     return proc.returncode, detail

@@ -128,3 +128,22 @@ def test_rkhunter_propupd_nonzero_is_soft_fail(capsys: pytest.CaptureFixture[str
     step = json.loads(capsys.readouterr().out.strip())["steps"][0]
     assert step["ok"] is False
     assert step["soft_fail"] is True
+
+
+def test_propupd_refreshes_only_files_their_packages_vouch_for(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from oyst_core import finding_grade_system as grade
+    from oyst_core.privileged import rkhunter_settle
+
+    asked: list[list[str]] = []
+    monkeypatch.setattr(
+        rkhunter_settle, "snapshot_paths", lambda: {"/usr/bin/ls", "/usr/bin/cat", "bad path"}
+    )
+    monkeypatch.setattr(grade, "_pacman", lambda: "/usr/bin/pacman")
+    monkeypatch.setattr(grade, "official_files", lambda paths: {"/usr/bin/ls": "coreutils"})
+    monkeypatch.setattr(rkhunter_settle, "refresh_snapshot", lambda p: asked.append(p) or "")
+    assert run_update_concert(["--rkh-propupd"]) == 0
+    step = json.loads(capsys.readouterr().out.strip())["steps"][0]
+    assert asked == [["/usr/bin/ls"]], "the altered cat is never made the new normal"
+    assert step["ok"] and "1 are left" in step["message"]

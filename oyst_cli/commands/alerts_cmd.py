@@ -57,7 +57,7 @@ def alerts_show_cmd(wait_s: float, json_mode: bool) -> None:
 def alerts_do_cmd(action: str, alert_id: str, confirm: bool, json_mode: bool) -> None:
     """Do what was picked for an alert, and say how it went.
 
-    undo puts a quarantined file back and stops flagging it; delete removes it for good.
+    undo puts a quarantined file back and asks whether it is safe; delete removes it for good.
     """
     import sys
 

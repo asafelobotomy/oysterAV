@@ -15,6 +15,7 @@ from oyst_core.packs.rkhunter_resolve import (
 )
 from oyst_core.privileged.auth_grant import assert_lifecycle_grant_not_stale
 from oyst_core.privileged.helper_validate import resolve_trusted_argv
+from oyst_core.privileged.limits import CONTROL_S
 from oyst_core.privileged.safe_write import write_text_nofollow
 from oyst_core.privileged.validators import (
     validate_monitor_mode,
@@ -102,6 +103,7 @@ def _build_maldet_config_argv(argv: Sequence[str]) -> list[str]:
             capture_output=True,
             text=True,
             env=_secure_exec_env(),
+            timeout=CONTROL_S,
         )
         if proc.returncode != 0:
             detail = (proc.stderr or proc.stdout or "systemctl enable --now failed").strip()

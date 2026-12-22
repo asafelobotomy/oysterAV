@@ -309,9 +309,10 @@ SettingsPage {
     }
     Component.onDestruction: page.alive = false
 
-    // A scan started from anywhere shows its progress here, and ends by itself.
+    // A scan started from anywhere shows its progress here, and ends by itself. Each look starts
+    // oyst-cli (a quarter second of CPU): often only while a scan runs, else twice a minute.
     Timer {
-        interval: 3000
+        interval: page.job.active ? 3000 : 30000
         repeat: true
         running: page.ctx !== null && page.ctx !== undefined && page.visible && !page.streaming
         onTriggered: page.loadJob()

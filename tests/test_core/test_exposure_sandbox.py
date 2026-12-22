@@ -114,6 +114,17 @@ def test_kind_and_bwrap_argv(tmp_path: Path) -> None:
     ]
     assert "/run/user/1000/wayland-1" in argv and "APPIMAGE_EXTRACT_AND_RUN" in argv
     assert "DBUS_SESSION_BUS_ADDRESS" not in argv
+    assert "/etc" not in [argv[i + 1] for i, a in enumerate(argv) if a == "--ro-bind"]
+    held = sb.bwrap_argv(
+        app, tmp_path / "home", "script", network=False, env=env, display=tmp_path / "sock"
+    )
+    at = held.index(str(tmp_path / "sock"))
+    assert held[at - 1 : at + 2] == [
+        "--ro-bind",
+        str(tmp_path / "sock"),
+        "/run/user/1000/wayland-0",
+    ]
+    assert "/run/user/1000/wayland-1" not in held  # the real display stays outside
     net = sb.bwrap_argv(app, tmp_path, "script", network=True, env={})
     assert "--share-net" in net and "APPIMAGE_EXTRACT_AND_RUN" not in net
 

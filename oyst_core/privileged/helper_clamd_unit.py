@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 
 from oyst_core.privileged.helper_validate import resolve_trusted_argv
+from oyst_core.privileged.limits import CONTROL_S
 from oyst_core.privileged.safe_write import write_text_nofollow
 from oyst_core.privileged.validators import validate_unit
 from oyst_core.unit_files import list_argv, listed
@@ -87,6 +88,7 @@ def _run_systemctl(args: list[str]) -> None:
         capture_output=True,
         text=True,
         env=_secure_exec_env(),
+        timeout=CONTROL_S,
     )
     if proc.returncode != 0:
         detail = (proc.stderr or proc.stdout or "systemctl failed").strip()
@@ -101,6 +103,7 @@ def _systemctl_show(unit: str, prop: str) -> str:
         capture_output=True,
         text=True,
         env=_secure_exec_env(),
+        timeout=CONTROL_S,
     )
     if proc.returncode != 0:
         return ""
@@ -177,6 +180,7 @@ def _unit_file_listed(unit: str) -> bool:
             capture_output=True,
             text=True,
             env=_secure_exec_env(),
+            timeout=CONTROL_S,
         )
     except (OSError, ValueError):
         return False

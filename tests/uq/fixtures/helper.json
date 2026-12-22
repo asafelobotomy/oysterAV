@@ -16,8 +16,7 @@
     "io.github.asafelobotomy.helper.setup-concert",
     "io.github.asafelobotomy.helper.scan-concert",
     "io.github.asafelobotomy.helper.update-concert",
-    "io.github.asafelobotomy.helper.install-script",
-    "io.github.asafelobotomy.helper.run-sealed"
+    "io.github.asafelobotomy.helper.install-script"
   ],
   "actions_present": [],
   "policy_current": false,

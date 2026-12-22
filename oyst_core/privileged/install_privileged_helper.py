@@ -27,7 +27,7 @@ HELPER_PATH_LEGACY = Path("/usr/local/lib/oysterav/oyst-helper")
 POLKIT_PATH = Path("/usr/share/polkit-1/actions/io.github.asafelobotomy.policy")
 
 # Bump when action IDs / argv1 annotations / exec.path change (helper-status reports this).
-POLICY_VERSION = 15
+POLICY_VERSION = 16
 
 POLKIT_ACTION_IDS = (
     "io.github.asafelobotomy.helper.systemctl",
@@ -43,7 +43,6 @@ POLKIT_ACTION_IDS = (
     "io.github.asafelobotomy.helper.scan-concert",
     "io.github.asafelobotomy.helper.update-concert",
     "io.github.asafelobotomy.helper.install-script",
-    "io.github.asafelobotomy.helper.run-sealed",
     "io.github.asafelobotomy.helper.vault",
     "io.github.asafelobotomy.helper.vault-admin",
     "io.github.asafelobotomy.helper.policy-set",
