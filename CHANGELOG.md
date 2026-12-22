@@ -2,6 +2,19 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.28.1 - 2026-12-22
+
+### Documentation
+
+- *(changelog)* V0.28.0; pin release checksums
+
+
+### Other
+
+- Uq-speed 1.0.1, whose clean-up can't fail the check (#154)
+
+- 0.28.1 — fixes from the full audit (#155)
+
 ## 0.28.0 - 2026-12-22
 
 ### Bug Fixes
