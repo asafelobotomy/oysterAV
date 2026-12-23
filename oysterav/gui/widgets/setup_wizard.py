@@ -22,6 +22,7 @@ from oysterav.gui.widgets.schedule_ui import (
     timer_is_present,
 )
 from oysterav.gui.widgets.packs import PackListWidget
+from oysterav.gui.widgets.plain_rows import list_row
 from oysterav.gui.widgets.setup_wizard_pages import build_pages
 from oysterav.gui.widgets.setup_wizard_text import (
     PAGE_LAST,
@@ -201,7 +202,7 @@ class SetupWizard:
         self._sidebar.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self._sidebar.add_css_class("navigation-sidebar")
         for number, title in enumerate(PAGE_TITLES, start=1):
-            row = Gtk.ListBoxRow()
+            row = list_row(f"{number}. {title}")
             row.set_child(
                 Gtk.Label(label=f"{number}.  {title}", xalign=0, margin_start=12, margin_end=12),
             )

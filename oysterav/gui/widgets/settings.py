@@ -13,7 +13,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gtk  # noqa: E402
 
 from oyst_core.client import OystClient
-from oysterav.gui.widgets.plain_rows import action_row, switch_row
+from oysterav.gui.widgets.plain_rows import action_row, list_row, switch_row
 from oysterav.gui.widgets import (
     settings_general_ui,
     settings_host_audit_ui,
@@ -134,7 +134,7 @@ class SettingsPage:
         self._sidebar.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self._sidebar.add_css_class("navigation-sidebar")
         for _section_id, title in SETTINGS_SECTIONS:
-            row = Gtk.ListBoxRow()
+            row = list_row(title)
             row.set_child(Gtk.Label(label=title, xalign=0, margin_start=12, margin_end=12))
             self._sidebar.append(row)
         self._sidebar.connect("row-selected", self._on_sidebar_selected)

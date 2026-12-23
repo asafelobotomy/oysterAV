@@ -22,6 +22,7 @@ from oysterav.gui.widgets.common import (
     make_section_heading,
     run_in_thread,
 )
+from oysterav.gui.widgets.plain_rows import list_row
 
 
 class QuarantinePage:
@@ -151,9 +152,7 @@ class QuarantinePage:
 
         self.empty_page.set_visible(False)
         for entry in entries:
-            row = Gtk.ListBoxRow()
             entry_id = int(entry.get("id", 0))
-            self._row_ids[row] = entry_id
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             box.set_margin_start(12)
             box.set_margin_end(12)
@@ -165,6 +164,8 @@ class QuarantinePage:
             title.add_css_class("heading")
             threat = entry.get("threat_name", "")
             when = format_relative_time(entry.get("quarantined_at"))
+            row = list_row(basename, threat, when)
+            self._row_ids[row] = entry_id
             subtitle = Gtk.Label(
                 label=f"{threat} · {when}",
                 xalign=0,

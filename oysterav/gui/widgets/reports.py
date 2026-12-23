@@ -28,6 +28,7 @@ from oysterav.gui.widgets.finding_list import (
     build_findings_summary_labels,
     populate_findings_list,
 )
+from oysterav.gui.widgets.plain_rows import list_row
 
 
 class ReportsPage:
@@ -220,8 +221,6 @@ class ReportsPage:
             job_id = str(item.get("job_id") or "")
             if not job_id:
                 continue
-            row = Gtk.ListBoxRow()
-            self._row_ids[row] = job_id
             box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
             box.set_margin_start(12)
             box.set_margin_end(12)
@@ -232,6 +231,8 @@ class ReportsPage:
             title.add_css_class("heading")
             when = format_relative_time(item.get("started_at"))
             badge_text, badge_class = reports_format.status_label(item)
+            row = list_row(f"{profile} scan", when, badge_text)
+            self._row_ids[row] = job_id
             subtitle = Gtk.Label(label=when, xalign=0)
             subtitle.add_css_class("dim-label")
             badge = make_status_badge(badge_text, badge_class)
