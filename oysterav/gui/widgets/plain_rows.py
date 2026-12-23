@@ -93,6 +93,17 @@ def preferences_row(**kwargs: Any) -> Adw.PreferencesRow:
     return _plain(Adw.PreferencesRow, kwargs)
 
 
+def list_row(*said: object) -> Gtk.ListBoxRow:
+    """An empty list row that a screen reader reads as *said*, joined with commas.
+
+    GTK does not name a plain row after the labels inside it, so it is announced as "list item".
+    """
+    row = Gtk.ListBoxRow()
+    name = ", ".join(str(part) for part in said if part)
+    row.update_property([Gtk.AccessibleProperty.LABEL], [name])
+    return row
+
+
 def banner(**kwargs: Any) -> Adw.Banner:
     return _plain(Adw.Banner, kwargs)
 

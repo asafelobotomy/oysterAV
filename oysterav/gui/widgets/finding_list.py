@@ -50,6 +50,7 @@ from oysterav.gui.widgets.finding_actions_ui import (
     copy_text,
     disabled_label_button,
 )
+from oysterav.gui.widgets.plain_rows import list_row
 
 
 def build_findings_summary_labels(findings: list[dict[str, Any]]) -> tuple[str, str]:
@@ -146,7 +147,7 @@ def _render_findings(
     grouped = group_by_pack(visible)
 
     for pack, rows in grouped:
-        header = Gtk.ListBoxRow()
+        header = list_row(f"{pack} ({len(rows)})")
         header.set_activatable(False)
         header.set_selectable(False)
         hlabel = make_section_heading(f"{pack} ({len(rows)})")
@@ -171,7 +172,7 @@ def _render_findings(
             )
 
     if hidden > 0 and on_need_show_all is not None:
-        more = Gtk.ListBoxRow()
+        more = list_row(f"Show all ({hidden} more)")
         more.set_activatable(True)
         btn = make_button(f"Show all ({hidden} more)")
         btn.set_halign(Gtk.Align.START)
@@ -221,8 +222,6 @@ def _finding_row(
     vault_paths: set[str],
     overlay_text: str,
 ) -> Gtk.ListBoxRow:
-    frow = Gtk.ListBoxRow()
-    frow.set_activatable(False)
     outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
     outer.set_margin_start(8)
     outer.set_margin_end(8)
@@ -243,7 +242,10 @@ def _finding_row(
         sub_parts.append(row.path)
     if row.threat_name:
         sub_parts.append(row.threat_name)
-    subtitle = Gtk.Label(label=" · ".join(sub_parts) if sub_parts else row.pack, xalign=0)
+    about = " · ".join(sub_parts) if sub_parts else row.pack
+    frow = list_row(title_text, about, grade_word(row.severity))
+    frow.set_activatable(False)
+    subtitle = Gtk.Label(label=about, xalign=0)
     subtitle.add_css_class("dim-label")
     subtitle.set_wrap(True)
     subtitle.set_selectable(True)
