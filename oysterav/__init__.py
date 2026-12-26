@@ -1,3 +1,3 @@
 """oysterAV GTK4 GUI — thin client over oyst-cli."""
 
-__version__ = "0.28.3"
+__version__ = "0.28.4"

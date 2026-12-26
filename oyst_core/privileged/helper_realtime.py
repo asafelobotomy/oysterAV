@@ -25,7 +25,7 @@ from oyst_core.privileged.helper_clamd import (
     _validate_include,
     _validate_uname,
 )
-from oyst_core.privileged.helper_clamd_unit import ensure_fdpass_dropin
+from oyst_core.privileged.helper_clamd_unit import ensure_fdpass_dropin, stays_up
 from oyst_core.privileged.helper_harden_reprobe import probe_clamd_conf, probe_clamonacc_unit
 from oyst_core.privileged.validators import validate_unit
 
@@ -83,7 +83,10 @@ def apply(
         ensure_fdpass_dropin(unit)
         rc, detail = run(enable_argv(["enable-now", unit]))
         if rc == 0:  # already running from an earlier setup: pick up the new folders
-            run(enable_argv(["restart", unit]))
+            rc, detail = run(enable_argv(["restart", unit]))
+        if rc == 0 and not stays_up(unit):
+            rc = 1
+            detail = f"the real-time scanner stops right after it starts (journalctl -u {unit})"
     except (OSError, ValueError) as exc:
         return {"step": "harden-realtime", "ok": False, "message": str(exc), "soft_fail": True}
     ok = rc == 0

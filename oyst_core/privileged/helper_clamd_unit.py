@@ -10,6 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from oyst_core import system_paths
 from oyst_core.privileged.helper_validate import resolve_trusted_argv
 from oyst_core.privileged.limits import CONTROL_S
 from oyst_core.privileged.safe_write import write_text_nofollow
@@ -28,6 +29,11 @@ _CLAMD_SOCKETS = (
     "/var/run/clamav/clamd.ctl",
     "/var/run/clamav/clamd.sock",
 )
+# ClamAV's own unit says --move=/root/quarantine, a folder nothing creates: clamonacc exits at
+# once. Where it exists, a threat lands there instead of in oysterAV's quarantine.
+_PACKAGED_MOVE_DIR = "/root/quarantine"
+_MOVE_FLAGS = ("--move", "--copy")
+_SETTLE_SEC = 2.0
 _WAIT_TIMEOUT_SEC = 30.0
 _WAIT_POLL_SEC = 0.5
 
@@ -144,6 +150,28 @@ def _validate_clamonacc_argv(argv: list[str]) -> list[str]:
     return list(argv)
 
 
+def without_dead_move(argv: list[str]) -> list[str]:
+    """``argv`` without a --move/--copy to the packaged folder or to one that is missing.
+
+    A folder an administrator chose and created is kept.
+    """
+    out: list[str] = []
+    i = 0
+    while i < len(argv):
+        flag, joined, target = argv[i].partition("=")
+        width = 1
+        if flag in _MOVE_FLAGS and not joined:
+            target = argv[i + 1] if i + 1 < len(argv) else ""
+            width = 2
+        dead = (
+            target.rstrip("/") == _PACKAGED_MOVE_DIR or not Path(target or "/nonexistent").is_dir()
+        )
+        if flag not in _MOVE_FLAGS or not dead:
+            out.extend(argv[i : i + width])
+        i += width
+    return out
+
+
 def _resolve_clamonacc_bin() -> str:
     for candidate in ("/usr/bin/clamonacc", "/usr/sbin/clamonacc", shutil.which("clamonacc")):
         if candidate and Path(candidate).is_file():
@@ -157,7 +185,7 @@ def _resolve_clamonacc_bin() -> str:
 def build_fdpass_dropin_body(vendor_argv: list[str] | None) -> str:
     """Build oysterAV fdpass drop-in text, preserving vendor argv when possible."""
     if vendor_argv:
-        argv = list(vendor_argv)
+        argv = without_dead_move(vendor_argv)
         if "--fdpass" not in argv:
             argv.append("--fdpass")
         exec_line = " ".join(_validate_clamonacc_argv(argv))
@@ -220,7 +248,7 @@ def ensure_fdpass_dropin(unit: str, *, sockets: list[str] | None = None) -> None
     dropin_dir.mkdir(parents=True, exist_ok=True)
     dropin = dropin_dir / FDPASS_DROPIN_NAME
 
-    if vendor and "--fdpass" in vendor:
+    if vendor and "--fdpass" in vendor and without_dead_move(vendor) == vendor:
         body = build_fdpass_dropin_body(vendor)
         if dropin.is_file() and dropin.read_text(encoding="utf-8") == body:
             _run_systemctl(["daemon-reload"])
@@ -237,6 +265,36 @@ def ensure_fdpass_dropin(unit: str, *, sockets: list[str] | None = None) -> None
     write_text_nofollow(dropin, body, mode=0o644)
     _run_systemctl(["daemon-reload"])
     _run_systemctl(["try-restart", unit])
+
+
+def repair_dead_move(unit: str) -> bool:
+    """Rewrite the drop-in of a unit whose --move folder stops it from starting.
+
+    True when it was rewritten; systemd is reloaded and the unit may be started again.
+    """
+    name = unit.removesuffix(".service")
+    try:
+        argv = parse_systemctl_exec_start(_systemctl_show(name, "ExecStart"))
+        if not argv or without_dead_move(argv) == argv:
+            return False
+        body = build_fdpass_dropin_body(argv)
+        dropin = system_paths.SYSTEMD_DIR / f"{validate_fdpass_unit(name)}.service.d"
+        dropin.mkdir(parents=True, exist_ok=True)
+        write_text_nofollow(dropin / FDPASS_DROPIN_NAME, body, mode=0o644)
+        _run_systemctl(["daemon-reload"])
+        _run_systemctl(["reset-failed", name])
+    except (OSError, ValueError):
+        return False
+    return True
+
+
+def stays_up(unit: str) -> bool:
+    """Whether a just started unit is still running a moment later.
+
+    ``systemctl start`` succeeds for clamonacc even when it exits straight away.
+    """
+    time.sleep(_SETTLE_SEC)
+    return _systemctl_show(unit, "ActiveState") == "active"
 
 
 def _socket_ready(extra: list[str] | None = None) -> bool:
@@ -308,7 +366,10 @@ __all__ = [
     "ensure_host_daily_signatures",
     "host_daily_signatures_present",
     "parse_systemctl_exec_start",
+    "repair_dead_move",
     "restart_clam_stack",
+    "stays_up",
     "validate_fdpass_unit",
     "wait_for_clamd_ready",
+    "without_dead_move",
 ]

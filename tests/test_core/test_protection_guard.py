@@ -58,6 +58,8 @@ def systemd(monkeypatch: pytest.MonkeyPatch) -> FakeSystemd:
     )
     monkeypatch.setattr(guard, "_sc", fake.sc)
     monkeypatch.setattr(guard, "altered_files", lambda: [])
+    monkeypatch.setattr(guard.helper_clamd_unit, "stays_up", lambda _u: True)
+    monkeypatch.setattr(guard.helper_clamd_unit, "repair_dead_move", lambda _u: False)
     monkeypatch.setattr(guard, "_signature_problem", lambda units, policy: None)
     return fake
 
@@ -95,6 +97,29 @@ def test_a_scanner_that_will_not_start_is_a_problem(systemd: FakeSystemd) -> Non
     systemd.fail_start.add("clamav-daemon.service")
     _fixed, problems = guard.enforce(_policy(clamonacc__enabled=True))
     assert problems == ["clamav-daemon.service is not running and could not be started"]
+
+
+def test_a_scanner_that_dies_at_once_is_a_problem_not_a_fix(
+    systemd: FakeSystemd, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    systemd.units["clamav-clamonacc.service"] = [True, False]
+    monkeypatch.setattr(guard.helper_clamd_unit, "stays_up", lambda _u: False)
+    fixed, problems = guard.enforce(_policy(clamonacc__enabled=True))
+    assert fixed == [] and policy.read_events() == []
+    assert len(problems) == 1 and "stops right after it starts" in problems[0]
+
+
+def test_a_dead_move_folder_is_repaired_only_when_down(
+    systemd: FakeSystemd, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    asked: list[str] = []
+    monkeypatch.setattr(guard.helper_clamd_unit, "repair_dead_move", lambda u: not asked.append(u))
+    guard.enforce(_policy(clamonacc__enabled=True))
+    assert asked == []
+    systemd.units["clamav-clamonacc.service"] = [True, False]
+    fixed, problems = guard.enforce(_policy(clamonacc__enabled=True))
+    assert asked == ["clamav-clamonacc.service"] and problems == []
+    assert "folder that does not exist" in fixed[0] and "started again" in fixed[1]
 
 
 def test_realtime_left_alone_when_the_policy_has_it_off(systemd: FakeSystemd) -> None:
