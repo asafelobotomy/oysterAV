@@ -1,0 +1,221 @@
+# The release, for a CirrusUX server that keeps this repository (CirrusUX docs/BUILDS.md).
+# Written from .github/workflows/release.yml. A tag v* builds it; when it passes, the server
+# publishes what it kept as a GitHub release of the tag, with its own token, so no step here
+# holds one. It needs Copies to GitHub turned on for this repository, and BUILD_ROOT=yes.
+#
+# To check before relying on it:
+#  - release: made a GitHub attestation; here the build's signed record goes out with the release instead
+#  - release: the release's notes came from CHANGELOG_RELEASE.md; keep that file and name it under release: notes:
+#  - prepare: still has the GitHub expression ${{ secrets.GITHUB_TOKEN }}
+#  - prepare: wants a GitHub token or a secret; push builds get none
+#  - release: uses orhun/git-cliff-action (Generate release notes (latest section)); no counterpart, left out
+#  - release: uses orhun/git-cliff-action (Generate full CHANGELOG.md); no counterpart, left out
+#  - release: downloaded an artifact into `release-assets`; here the files are where the earlier step left them
+#  - release: still has the GitHub expression ${{ secrets.GITHUB_TOKEN }}
+#  - release: wants a GitHub token or a secret; push builds get none
+tags:
+  - v*
+timeout: 60m   # the jobs' own limits add up to more; raise BUILD_MAX_MINUTES on the server to go higher
+git: full
+artifacts:
+  - dist
+release:
+  title: "oysterAV {version}"
+  files:
+    - dist
+steps:
+  - name: detect
+    image: ubuntu:24.04
+    root: true
+    commands:
+      - |
+        apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
+      - |
+        # Detect release candidate
+        (
+        export INPUT_VERSION=''
+        export INPUT_FORCE=''
+        bash -eo pipefail <<'CIRRUS_SH'
+        set -euo pipefail
+        FORCE="false"
+        if [[ "push" == "workflow_dispatch" && "${INPUT_FORCE:-}" == "true" ]]; then
+          FORCE="true"
+        fi
+        if [[ "$FORCE" == "true" && "refs/tags/$CIRRUS_REF" != "refs/heads/main" ]]; then
+          echo "::error::force republish is only allowed from refs/heads/main (got refs/tags/$CIRRUS_REF)"
+          exit 1
+        fi
+        echo "force=${FORCE}" >> /workspace/.cirrus-out
+
+        if [[ "push" == "workflow_dispatch" && -n "${INPUT_VERSION:-}" ]]; then
+          VERSION="$INPUT_VERSION"
+        else
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+        fi
+        if [[ ! "$VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "::error::invalid release version (expected X.Y.Z or vX.Y.Z)"
+          exit 1
+        fi
+        VERSION="${VERSION#v}"
+        TAG="v${VERSION}"
+        echo "version=${VERSION}" >> /workspace/.cirrus-out
+        echo "tag=${TAG}" >> /workspace/.cirrus-out
+
+        # Force republish builds from the workflow commit (packaging fixes) while
+        # still attaching assets to the existing tag. Normal cuts build the tag tip.
+        if [[ "$FORCE" == "true" ]]; then
+          echo "build_ref=$CIRRUS_COMMIT" >> /workspace/.cirrus-out
+          echo "Force republish requested for ${TAG} from $CIRRUS_COMMIT"
+          echo "should_release=true" >> /workspace/.cirrus-out
+          exit 0
+        fi
+
+        echo "build_ref=${TAG}" >> /workspace/.cirrus-out
+
+        if git rev-parse "${TAG}" >/dev/null 2>&1; then
+          echo "Tag ${TAG} already exists — skipping release (use workflow_dispatch force=true to republish)."
+          echo "should_release=false" >> /workspace/.cirrus-out
+          exit 0
+        fi
+
+        if [[ "push" == "workflow_dispatch" ]]; then
+          echo "Manual dispatch for new tag ${TAG}"
+          echo "should_release=true" >> /workspace/.cirrus-out
+          exit 0
+        fi
+
+        if git rev-parse HEAD^ >/dev/null 2>&1; then
+          if git diff --quiet HEAD^ HEAD -- VERSION; then
+            echo "VERSION unchanged vs parent — skipping."
+            echo "should_release=false" >> /workspace/.cirrus-out
+            exit 0
+          fi
+        else
+          echo "No parent commit; treating as first release candidate."
+        fi
+
+        echo "should_release=true" >> /workspace/.cirrus-out
+        echo "Will release ${TAG}"
+        CIRRUS_SH
+        )
+  - name: prepare
+    image: python:3
+    commands:
+      - pip install --break-system-packages uv 2>/dev/null || pip install uv
+      - |
+        # Verify VERSION is synced
+        (
+        export EXPECTED="$(grep -m1 ^version= /workspace/.cirrus-out | cut -d= -f2-)"
+        bash -eo pipefail <<'CIRRUS_SH'
+        set -euo pipefail
+        FILE_VERSION="$(tr -d '[:space:]' < VERSION)"
+        if [[ "$FILE_VERSION" != "$EXPECTED" ]]; then
+          echo "VERSION file (${FILE_VERSION}) does not match release version (${EXPECTED})" >&2
+          exit 1
+        fi
+        uv run python scripts/sync_version.py --check
+        CIRRUS_SH
+        )
+      - |
+        # Create and push tag if missing
+        (
+        export TAG="$(grep -m1 ^tag= /workspace/.cirrus-out | cut -d= -f2-)"
+        bash -eo pipefail <<'CIRRUS_SH'
+        set -euo pipefail
+        AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+        echo "::add-mask::${AUTH#AUTHORIZATION: basic }"
+        git -c "http.https://github.com/.extraheader=${AUTH}" fetch --tags origin
+        if git rev-parse "${TAG}" >/dev/null 2>&1; then
+          echo "Tag ${TAG} already exists — leaving in place."
+          exit 0
+        fi
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git tag -a "$TAG" -m "Release $TAG"
+        git -c "http.https://github.com/.extraheader=${AUTH}" push origin "$TAG"
+        CIRRUS_SH
+        )
+  - name: runtime
+    image: ubuntu:24.04
+    root: true
+    commands:
+      - |
+        apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates curl
+      - apt-get update && apt-get install -y zstd curl
+      - bash scripts/build_runtime.sh x86_64
+  - name: arch
+    image: archlinux:base-devel
+    root: true
+    commands:
+      - |
+        # Render PKGBUILD with release checksum
+        (
+        set -euo pipefail
+        # Tag is created in prepare; require a real sha256 of the GitHub archive.
+        export REQUIRE_SHA256=1
+        bash scripts/render_arch_pkgbuild.sh
+        if grep -q "sha256sums=('SKIP')" dist/PKGBUILD; then
+          echo "ERROR: sha256sums still SKIP" >&2
+          exit 1
+        fi
+        grep -E "python-defusedxml|sha256sums" dist/PKGBUILD dist/.SRCINFO
+        grep -qx "	depends = clamav" dist/.SRCINFO
+        )
+  - name: release
+    image: ubuntu:24.04
+    root: true
+    commands:
+      - |
+        apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git
+      - find release-assets -type f | sort
+      - |
+        # Stage assets for upload
+        bash -eo pipefail <<'CIRRUS_SH'
+        set -euo pipefail
+        mkdir -p staged
+        find release-assets -type f -exec cp -t staged {} +
+        # GitHub Release asset names cannot be leading-dot; publish as SRCINFO.
+        if [[ -f staged/.SRCINFO ]]; then
+          mv staged/.SRCINFO staged/SRCINFO
+        elif [[ ! -f staged/SRCINFO ]]; then
+          echo "ERROR: .SRCINFO/SRCINFO missing from arch artifact" >&2
+          find release-assets -type f | sort >&2
+          exit 1
+        fi
+        (cd staged && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)
+        ls -la staged
+        CIRRUS_SH
+      - |
+        # Create or update GitHub Release
+        mkdir -p dist
+        cp -r staged/* dist/
+      - |
+        # Commit full CHANGELOG.md to main
+        (
+        export VERSION="$(grep -m1 ^version= /workspace/.cirrus-out | cut -d= -f2-)"
+        bash -eo pipefail <<'CIRRUS_SH'
+        set -euo pipefail
+        AUTH="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+        echo "::add-mask::${AUTH#AUTHORIZATION: basic }"
+        cp CHANGELOG_FULL.md "/tmp/CHANGELOG.md"
+        git -c "http.https://github.com/.extraheader=${AUTH}" fetch origin main
+        git checkout -B main origin/main
+        cp "/tmp/CHANGELOG.md" CHANGELOG.md
+        # Pin the release archive's sha256 on main (PKGBUILD, .SRCINFO): a tagged tree
+        # can't hold its own hash, and nobody pinned it by hand after 0.5.1.
+        if [[ "$(tr -d '[:space:]' < VERSION)" == "$VERSION" ]]; then
+          cp staged/PKGBUILD packaging/arch/PKGBUILD
+          cp staged/SRCINFO packaging/arch/.SRCINFO
+          git add packaging/arch/PKGBUILD packaging/arch/.SRCINFO
+        fi
+        git config user.name "github-actions[bot]"
+        git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+        git add CHANGELOG.md
+        if git diff --cached --quiet; then
+          echo "CHANGELOG.md already up to date."
+          exit 0
+        fi
+        git commit -m "docs(changelog): v${VERSION}; pin release checksums"
+        git -c "http.https://github.com/.extraheader=${AUTH}" push origin main
+        CIRRUS_SH
+        )
