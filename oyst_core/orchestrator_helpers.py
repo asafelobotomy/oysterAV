@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import sqlite3
 import threading
 import time
 from collections.abc import Callable
@@ -62,13 +63,16 @@ class OrchestratorHelpersMixin:
         on_progress: Callable[[str, float], None] | None,
     ) -> None:
         self._ensure_job_heartbeat(job_id)
-        self.events.set_job_progress(
-            job_id,
-            pack=pack,
-            message=message,
-            percent=percent,
-            state=state,
-        )
+        try:
+            self.events.set_job_progress(
+                job_id,
+                pack=pack,
+                message=message,
+                percent=percent,
+                state=state,
+            )
+        except sqlite3.OperationalError:
+            pass  # a missed progress line must not end the scan; the next one catches up
         try:
             from oyst_core.terminal_log import log_structured
 
@@ -138,6 +142,8 @@ class OrchestratorHelpersMixin:
                 try:
                     if not events.touch_job_heartbeat(job_id):
                         break  # released or taken over: stop beating
+                except sqlite3.OperationalError:
+                    continue  # busy database: one missed beat, not a dead job
                 except Exception:  # noqa: BLE001 — heartbeat must never crash
                     break
             started.discard(job_id)

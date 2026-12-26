@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from oyst_core.config import data_dir
+from oyst_core.events_db import connect
 
 AUDIT_KINDS = frozenset(
     {
@@ -84,8 +85,7 @@ class SecurityAudit:
         self._init_db()
 
     def _connect(self) -> sqlite3.Connection:
-        conn = sqlite3.connect(self.db_path)
-        conn.row_factory = sqlite3.Row
+        conn = connect(self.db_path)
         _chmod_private(self.db_path)
         return conn
 
