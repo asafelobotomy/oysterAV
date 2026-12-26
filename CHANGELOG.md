@@ -2,6 +2,19 @@
 
 All notable changes to oysterAV are documented here and on each
 [GitHub Release](https://github.com/asafelobotomy/oysterAV/releases).
+## 0.28.4 - 2026-12-26
+
+### Documentation
+
+- *(changelog)* V0.28.3; pin release checksums
+
+
+### Other
+
+- Cirrus pipelines for releases and the jobs that were left out (#157)
+
+- 0.28.4 — real-time protection starts again (#160)
+
 ## 0.28.3 - 2026-12-26
 
 ### Documentation
