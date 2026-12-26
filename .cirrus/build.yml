@@ -1,0 +1,79 @@
+# Checks for a CirrusUX server that keeps this repository (CirrusUX docs/BUILDS.md).
+# Written from .github/workflows/ci.yml: each job there is a step here, run one
+# after another. Steps marked root install packages, so the server needs BUILD_ROOT=yes.
+timeout: 60m
+cache: true
+git: true
+steps:
+  - name: test
+    image: ubuntu:24.04
+    root: true
+    commands:
+      - |
+        apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates python3 python3-pip python3-venv
+      - pip install --break-system-packages uv 2>/dev/null || pip install uv
+      - |
+        # Install GUI native build deps
+        apt-get update
+        apt-get install -y --no-install-recommends \
+          pkg-config \
+          python3-dev \
+          libcairo2-dev \
+          libgirepository-2.0-dev \
+          gir1.2-gtk-4.0 \
+          gir1.2-adw-1
+      - uv sync --extra all
+      - uv run python scripts/sync_version.py --check
+      - uv run python scripts/check_loc.py
+      - scripts/check-uq-native.sh
+      - scripts/check-loc.sh
+      - uv run ruff format --check oyst_core oyst_cli oysterav tests
+      - uv run ruff check oyst_core oyst_cli oysterav tests
+      - uv run mypy oyst_core oyst_cli oysterav
+      - uv run pytest tests/ --cov=oyst_core --cov=oyst_cli --cov-report=term-missing
+      - |
+        # Opens fast, rests, quits
+        apt-get install -y --no-install-recommends xvfb dbus libegl1 libgl1-mesa-dri
+        python3 scripts/check-uq-speed.py --settle 10 --hides -- uv run python scripts/speed_check_app.py
+      - uv run pytest -m security -q --no-cov
+      - uv run python scripts/check_security_coverage.py
+      - |
+        # Bandit (medium+ severity/confidence)
+        bash -eo pipefail <<'CIRRUS_SH'
+        set -euo pipefail
+        uv tool run --python 3.12 bandit==1.9.4 -c bandit.yaml -r oyst_core oyst_cli -ll -ii \
+          | tee "/tmp/bandit.txt"
+        grep -q '^Files skipped (0):' "/tmp/bandit.txt" || {
+          echo "::error::bandit skipped files (see 'Files skipped' above)"; exit 1; }
+        CIRRUS_SH
+      - |
+        # pip-audit (project lockfile)
+        bash -eo pipefail <<'CIRRUS_SH'
+        set -euo pipefail
+        uv export --frozen --all-extras --no-emit-project --quiet -o "/tmp/requirements.txt"
+        uv tool run pip-audit==2.10.1 -r "/tmp/requirements.txt" \
+          --require-hashes --disable-pip --progress-spinner off
+        CIRRUS_SH
+      - |
+        # GUI must not call security binaries directly
+        ! rg -n "subprocess\.(run|call|Popen)|os\.system\(|\bpkexec\b|\bsystemctl\b.*\bclam" oysterav/ || \
+          (echo "GUI must use OystClient only" && exit 1)
+  # uQ Settings page (uQ's shared app-page-check workflow, written out)
+  - name: uq-page
+    image: archlinux:latest
+    root: true
+    env:
+      UQ_TAG: v0.3.85
+      CARGO_HOME: /cache/cargo
+    commands:
+      - pacman -Syu --noconfirm --needed base-devel git rust nodejs libxkbcommon qt6-declarative
+      - node --test 'tests/uq/*.test.mjs'
+      - |
+        QML_XHR_ALLOW_FILE_READ=1 QT_QPA_PLATFORM=offscreen /usr/lib/qt6/bin/qmltestrunner -import tests/uq/stub -input tests/uq
+      - |
+        # uqctl of that uQ release, built once and kept in the cache
+        [ -x "/cache/uq-$UQ_TAG/bin/uqctl" ] || cargo install --locked --git https://github.com/asafelobotomy/uq --tag "$UQ_TAG" uqctl --root "/cache/uq-$UQ_TAG"
+      - |
+        out=$("/cache/uq-$UQ_TAG/bin/uqctl" integrations check --no-programs uq/)
+        echo "$out"
+        case "$out" in ok:*) ;; *) echo "uqctl did not say ok"; exit 1 ;; esac
