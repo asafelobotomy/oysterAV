@@ -124,7 +124,7 @@ def test_prepare_refuses_without_conf() -> None:
         _prep(["--rt-include=/home/me/Downloads"])
 
 
-def _apply(rc: int) -> tuple[dict[str, Any], list[list[str]]]:
+def _apply(rc: int, up: bool = True) -> tuple[dict[str, Any], list[list[str]]]:
     ran: list[list[str]] = []
 
     def run(cmd: list[str]) -> tuple[int, str]:
@@ -136,6 +136,7 @@ def _apply(rc: int) -> tuple[dict[str, Any], list[list[str]]]:
         patch.object(helper_realtime, "prepare", return_value=prepared),
         patch.object(helper_realtime, "_ensure_prevention") as ensure,
         patch.object(helper_realtime, "ensure_fdpass_dropin") as fdpass,
+        patch.object(helper_realtime, "stays_up", return_value=up),
     ):
         step = helper_realtime.apply([], run, lambda a: ["systemctl", *a])
     ensure.assert_called_once_with(*prepared[:3])
@@ -156,6 +157,11 @@ def test_apply_soft_fails() -> None:
     step, ran = _apply(1)
     assert not step["ok"] and step["soft_fail"] and step["message"] == "boom"
     assert len(ran) == 1
+
+
+def test_apply_says_when_the_scanner_dies_at_once() -> None:
+    step, _ran = _apply(0, up=False)
+    assert not step["ok"] and step["soft_fail"] and "stops right after" in step["message"]
 
 
 def test_apply_reports_refusal() -> None:

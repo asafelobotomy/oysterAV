@@ -9,16 +9,15 @@ from __future__ import annotations
 
 import json
 import logging
-import pwd
 import subprocess
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from oyst_core import system_paths, uq_diag
-from oyst_core.config_models import ScheduleConfig
 from oyst_core.policy import Policy, load_policy, now_iso, read_guard_state
-from oyst_core.privileged import guard_upkeep, root_alerts
+from oyst_core.privileged import guard_upkeep, helper_clamd_unit, root_alerts
+from oyst_core.privileged.guard_schedule import scan_units
 from oyst_core.privileged.safe_write import write_text_nofollow
 from oyst_core.privileged.tamper_log import record
 
@@ -107,6 +106,11 @@ def keep_running(unit: str, fixed: list[str], problems: list[str], *, quiet: boo
         if code != 0:
             problems.append(f"{unit} is not running and could not be started")
             return
+        if unit == "clamav-clamonacc.service" and not helper_clamd_unit.stays_up(unit):
+            problems.append(
+                f"{unit} stops right after it starts, so files are not checked on opening"
+            )
+            return
         notes.append("started again")
     if notes and not quiet:
         message = f"{LABELS.get(unit, unit)} was off: {', '.join(notes)}"
@@ -124,58 +128,6 @@ def _restart_dropin(unit: str) -> None:
         pass
     write_text_nofollow(path, RESTART_DROPIN, mode=0o644)
     _sc("daemon-reload")
-
-
-def scan_units(policy: Policy) -> tuple[str, str] | None:
-    """Service and timer text for the system scheduled scan, or None when not wanted."""
-    if policy.locked.get("schedule.enabled") is not True or not policy.scan_user:
-        return None
-    try:
-        user = pwd.getpwnam(policy.scan_user)
-    except KeyError:
-        return None
-    from oyst_core.schedule_time import build_on_calendar
-
-    fields = {k.split(".", 1)[1]: v for k, v in policy.locked.items() if k.startswith("schedule.")}
-    try:
-        calendar = build_on_calendar(ScheduleConfig.model_validate(fields))
-    except ValueError:
-        return None
-    runtime = f"/run/user/{user.pw_uid}"
-    service = f"""[Unit]
-Description=oysterAV scheduled scan (kept on by the protection policy)
-
-[Service]
-Type=oneshot
-User={user.pw_name}
-Environment=XDG_RUNTIME_DIR={runtime}
-Environment=DBUS_SESSION_BUS_ADDRESS=unix:path={runtime}/bus
-Environment=OYST_SCAN_BACKGROUND=1
-# uQ's background-job settings, as the user-level scan has them: CPU only when nothing else
-# wants it, a soft memory budget, first to go when memory runs out.
-Slice=background.slice
-CPUWeight=idle
-Nice=19
-IOSchedulingClass=idle
-CPUSchedulingPolicy=idle
-MemoryHigh=1800M
-OOMScoreAdjust=300
-TimeoutStartSec=6h
-ExecStart=/usr/bin/oyst-cli schedule run --json
-"""
-    timer = f"""[Unit]
-Description=oysterAV scheduled scan timer (kept on by the protection policy)
-
-[Timer]
-OnCalendar={calendar}
-Persistent=true
-RandomizedDelaySec=5min
-AccuracySec=15min
-
-[Install]
-WantedBy=timers.target
-"""
-    return service, timer
 
 
 def _write_if_changed(path: Path, text: str) -> bool:
@@ -232,6 +184,13 @@ def enforce(
         for unit in (units["clamd"], units["clamonacc"]):
             if unit:
                 _restart_dropin(unit)
+            if unit and unit == units["clamonacc"] and not _is(unit, "is-active"):
+                if helper_clamd_unit.repair_dead_move(unit):
+                    _note_fixed(
+                        fixed,
+                        "Real-time protection could not start: its settings named a "
+                        "folder that does not exist; the setting was removed",
+                    )
             keep_running(unit, fixed, problems, quiet=apply)
         if not units["clamonacc"]:
             problems.append("real-time protection is on in the policy but is not set up")
