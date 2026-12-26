@@ -120,7 +120,6 @@ class EventJobsMixin:
             params = (job_id, beat)
         if conn.execute(sql, params).rowcount != 1:
             return False
-        self._ensure_cancel_schema(conn)
         conn.execute("UPDATE job_cancel SET requested = 0 WHERE id = 1")
         return True
 
@@ -128,7 +127,6 @@ class EventJobsMixin:
         self.clear_stale_job_lock()
         now = datetime.now().isoformat()
         with self._connect() as conn:
-            self._ensure_job_progress_schema(conn)
             # Single conditional UPDATE: SQLite serialises writers, so only one
             # process can flip job_id from NULL (no SELECT-then-UPDATE race).
             cur = conn.execute(
@@ -142,7 +140,6 @@ class EventJobsMixin:
             )
             if cur.rowcount != 1:
                 return False
-            self._ensure_cancel_schema(conn)
             conn.execute("UPDATE job_cancel SET requested = 0 WHERE id = 1")
             return True
 
@@ -156,7 +153,6 @@ class EventJobsMixin:
         state: str = "running",
     ) -> None:
         with self._connect() as conn:
-            self._ensure_job_progress_schema(conn)
             conn.execute(
                 """
                 UPDATE job_lock SET
@@ -176,7 +172,6 @@ class EventJobsMixin:
     def touch_job_heartbeat(self, job_id: str) -> bool:
         """Refresh the liveness timestamp. False once ``job_id`` no longer owns the lock."""
         with self._connect() as conn:
-            self._ensure_job_progress_schema(conn)
             cur = conn.execute(
                 "UPDATE job_lock SET heartbeat_at = ? WHERE id = 1 AND job_id = ?",
                 (datetime.now().isoformat(), job_id),
@@ -186,7 +181,6 @@ class EventJobsMixin:
     def get_job_progress(self) -> dict[str, Any]:
         self.clear_stale_job_lock()
         with self._connect() as conn:
-            self._ensure_job_progress_schema(conn)
             row = conn.execute("SELECT * FROM job_lock WHERE id = 1").fetchone()
         if row is None or not row["job_id"]:
             return {
@@ -210,13 +204,11 @@ class EventJobsMixin:
 
     def release_job_lock(self, job_id: str) -> None:
         with self._connect() as conn:
-            self._ensure_job_progress_schema(conn)
             self._release_owned(conn, job_id)
 
     def request_cancel(self, job_id: str | None = None) -> bool:
         """Mark the active job for cooperative cancellation. Returns True if a job was active."""
         with self._connect() as conn:
-            self._ensure_cancel_schema(conn)
             row = conn.execute("SELECT job_id FROM job_lock WHERE id = 1").fetchone()
             active = str(row["job_id"]) if row and row["job_id"] else None
             if not active:
@@ -228,18 +220,15 @@ class EventJobsMixin:
 
     def cancel_requested(self) -> bool:
         with self._connect() as conn:
-            self._ensure_cancel_schema(conn)
             row = conn.execute("SELECT requested FROM job_cancel WHERE id = 1").fetchone()
         return bool(row and int(row["requested"]) == 1)
 
     def force_release_job_lock(self) -> str | None:
         """Clear the job lock (explicit user recovery). Returns previous job_id if any."""
         with self._connect() as conn:
-            self._ensure_job_progress_schema(conn)
             row = conn.execute("SELECT job_id FROM job_lock WHERE id = 1").fetchone()
             prev = str(row["job_id"]) if row and row["job_id"] else None
             conn.execute(_CLEAR_LOCK_SQL)
-            self._ensure_cancel_schema(conn)
             conn.execute("UPDATE job_cancel SET requested = 0 WHERE id = 1")
             return prev
 
@@ -247,7 +236,6 @@ class EventJobsMixin:
         """Drop zombie locks: the worker's process is gone (reboot, crash, kill), or it
         stopped heartbeating."""
         with self._connect() as conn:
-            self._ensure_job_progress_schema(conn)
             row = conn.execute("SELECT * FROM job_lock WHERE id = 1").fetchone()
             if row is None or not row["job_id"]:
                 return None
