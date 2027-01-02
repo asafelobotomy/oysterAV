@@ -195,58 +195,44 @@ class SystemVault:
         rescan: bool = False,
         allow_detected: bool = False,
         stop_flagging: bool = False,
+        keep_exec: bool = False,
     ) -> Path:
         entry = self.get(entry_id)
         if entry is None:
             raise KeyError(entry_id)
         dest = restore_destination(entry.original_path, to_dir)
         check_destination(dest)
-        args = ["restore", str(entry_id)]
-        if not rescan:
-            args.append("--no-rescan")
-        if allow_detected:
-            args.append("--even-if-detected")
-        if stop_flagging:
-            args.append("--stop-flagging")
-        proc = subprocess.Popen(
-            helper_argv("vault-admin", args),
-            stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-        )
-        assert proc.stdin is not None and proc.stdout is not None
-        try:
-            head = _reply(proc.stdout.readline(), proc.poll())
-            if head.get("still_detected"):
-                raise StillDetectedError(str(head["still_detected"]))
-            _checked(head)
-            try:
-                restored = write_restored(
-                    dest,
-                    _read_exact(proc.stdout, int(head["size"])),
-                    str(head["sha256"]),
-                    head.get("metadata") if isinstance(head.get("metadata"), dict) else None,
-                )
-            except BaseException:
-                with contextlib.suppress(OSError):
-                    proc.stdin.write(b"fail\n")
-                    proc.stdin.close()
-                raise
-            proc.stdin.write(b"ok\n")
-            proc.stdin.close()
-            proc.stdout.readline()
-        finally:
-            with contextlib.suppress(OSError):
-                proc.stdin.close()
-            try:
-                proc.wait(timeout=60)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+        args = ["restore", str(entry_id), *_restore_flags(rescan, allow_detected, stop_flagging)]
         forced = allow_detected or stop_flagging
-        audit = {"dest": str(restored), "rescanned": rescan, "forced": forced, "vault": "system"}
-        SecurityAudit().log("quarantine.restore", str(entry_id), success=True, data=audit)
-        alerts.entry_gone(entry_id)
-        return restored
+        with _helper_stream(args) as proc:
+            return _receive(proc, entry_id, dest, rescan=rescan, forced=forced, keep_exec=keep_exec)
+
+    def restore_many(self, ids: list[int], *, keep_exec: bool = False) -> list[dict[str, Any]]:
+        """Restore ``ids`` with one administrator prompt, each checked against today's
+        signatures first. One {id, ok, dest | error} per entry; a failure never stops the rest."""
+        known = {e.id: e for e in self.list_entries()}
+        todo = [i for i in ids if i in known]
+        results: list[dict[str, Any]] = [
+            {"id": i, "ok": False, "error": "no such quarantine entry"}
+            for i in ids
+            if i not in known
+        ]
+        if not todo:
+            return results
+        args = ["restore-many", ",".join(str(i) for i in todo)]
+        with _helper_stream(args) as proc:
+            for entry_id in todo:
+                dest = restore_destination(known[entry_id].original_path, None)
+                try:
+                    where = _receive(
+                        proc, entry_id, dest, rescan=True, forced=False, keep_exec=keep_exec
+                    )
+                    results.append({"id": entry_id, "ok": True, "dest": str(where)})
+                except PermissionError:
+                    raise  # the prompt was dismissed: nothing was restored
+                except (ValueError, OSError, RuntimeError) as exc:
+                    results.append({"id": entry_id, "ok": False, "error": str(exc)})
+        return results
 
     def delete(self, entry_id: int, *, reason: str = "") -> None:
         reply = call_helper("vault-admin", ["delete", str(entry_id)])
@@ -288,6 +274,85 @@ class SystemVault:
     def reconcile_orphans(self, *, delete: bool = False) -> dict[str, object]:
         del delete
         return {"orphans": [], "deleted": [], "ok": True}
+
+
+def _restore_flags(rescan: bool, allow_detected: bool, stop_flagging: bool) -> list[str]:
+    flags = [] if rescan else ["--no-rescan"]
+    if allow_detected:
+        flags.append("--even-if-detected")
+    if stop_flagging:
+        flags.append("--stop-flagging")
+    return flags
+
+
+@contextlib.contextmanager
+def _helper_stream(args: list[str]) -> Iterator[subprocess.Popen[bytes]]:
+    proc = subprocess.Popen(
+        helper_argv("vault-admin", args),
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        yield proc
+    finally:
+        with contextlib.suppress(OSError):
+            if proc.stdin is not None:
+                proc.stdin.close()
+        try:
+            proc.wait(timeout=60)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+def _receive(
+    proc: subprocess.Popen[bytes],
+    entry_id: int,
+    dest: Path,
+    *,
+    rescan: bool,
+    forced: bool,
+    keep_exec: bool,
+) -> Path:
+    """Take one entry off the helper's stream and write it to ``dest`` as this user."""
+    assert proc.stdin is not None and proc.stdout is not None
+    head = _reply(proc.stdout.readline(), proc.poll())
+    if head.get("still_detected"):
+        raise StillDetectedError(str(head["still_detected"]))
+    _checked(head)
+    size = int(head["size"])
+    taken = [0]
+
+    def chunks() -> Iterator[bytes]:
+        for chunk in _read_exact(proc.stdout, size):  # type: ignore[arg-type]
+            taken[0] += len(chunk)
+            yield chunk
+
+    try:
+        check_destination(dest)
+        restored = write_restored(
+            dest,
+            chunks(),
+            str(head["sha256"]),
+            head.get("metadata") if isinstance(head.get("metadata"), dict) else None,
+            keep_exec=keep_exec and head.get("checked_clean") is True,
+        )
+    except BaseException:
+        with contextlib.suppress(OSError, ValueError):
+            # What was not read yet must go, or the next entry's head would be file bytes.
+            for _ in _read_exact(proc.stdout, size - taken[0]):
+                pass
+            proc.stdin.write(b"fail\n")
+            proc.stdin.flush()
+            proc.stdout.readline()
+        raise
+    proc.stdin.write(b"ok\n")
+    proc.stdin.flush()
+    proc.stdout.readline()
+    audit = {"dest": str(restored), "rescanned": rescan, "forced": forced, "vault": "system"}
+    SecurityAudit().log("quarantine.restore", str(entry_id), success=True, data=audit)
+    alerts.entry_gone(entry_id)
+    return restored
 
 
 def _read_exact(stream: IO[bytes], size: int) -> Iterator[bytes]:

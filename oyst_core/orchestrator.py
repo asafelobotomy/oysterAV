@@ -194,10 +194,22 @@ class JobOrchestrator(OrchestratorHelpersMixin):
                         state="running",
                         on_progress=on_progress,
                     )
+
+                    def on_pack(name: str, finished: int) -> None:
+                        self._emit_progress(
+                            job_id,
+                            pack=name,
+                            message=f"Running {name}",
+                            percent=(finished / total) * 100,
+                            state="running",
+                            on_progress=on_progress,
+                        )
+
                     findings, errors, concert_steps = run_privileged_scan_concert(
                         job_id=job_id,
                         privileged_packs=installed_priv,
                         registry=self.registry,
+                        on_pack=on_pack,
                     )
                     result.findings.extend(findings)
                     result.pack_errors.extend(errors)

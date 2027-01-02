@@ -115,6 +115,10 @@ def rescan_chunks(vault_dir: Path, chunks: Iterable[bytes]) -> dict[str, Any]:
                     view = view[os.write(fd, view) :]
         finally:
             os.close(fd)
+        from oyst_core.quarantine_rescan_warm import ask
+
+        if (answer := ask(target)) is not None:
+            return answer
         argv = _clamscan_argv(target)
         if argv is None:
             return {"checked": False, "threat": "", "note": "ClamAV is not installed"}

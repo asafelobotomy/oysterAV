@@ -156,10 +156,16 @@ def plan_action(action: str, ref: str) -> dict[str, Any]:
             [change(path, group="Put back as the package ships it", detail=f"from {pkg}")],
         )
     if action == "quarantine":
-        return plan_doc(
+        from oyst_core.rule_check import mass_warning
+
+        warning = mass_warning(str(f.get("threat_name") or "") for _job, f, _at in targets)
+        summary = (
             f"Move {len(targets)} files to quarantine"
             if len(targets) > 1
-            else "Move this file to quarantine",
+            else "Move this file to quarantine"
+        )
+        return plan_doc(
+            f"{summary}. {warning}" if warning else summary,
             [
                 change(
                     str(f.get("path") or ""),

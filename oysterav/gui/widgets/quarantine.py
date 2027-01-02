@@ -10,7 +10,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, Gtk, Pango  # noqa: E402
 
 from oyst_core.client import OystClient
 from oysterav.gui.finding_present import expires_text, stored_text
@@ -23,6 +23,7 @@ from oysterav.gui.widgets.common import (
     run_in_thread,
 )
 from oysterav.gui.widgets.plain_rows import list_row
+from oysterav.gui.widgets.quarantine_withdrawn import WithdrawnBar, row_subtitle
 
 
 class QuarantinePage:
@@ -70,6 +71,8 @@ class QuarantinePage:
         toolbar.append(self.verify_btn)
         toolbar.append(Gtk.Box(hexpand=True))
         root.append(toolbar)
+        self.withdrawn_bar = WithdrawnBar(client, self._confirm, self._after_action)
+        root.append(self.withdrawn_bar.widget)
 
         self.paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
         self.paned.set_hexpand(True)
@@ -144,6 +147,7 @@ class QuarantinePage:
         self.restore_btn.set_sensitive(False)
         self.delete_btn.set_sensitive(False)
         self.purge_btn.set_sensitive(bool(entries))
+        self.withdrawn_bar.update(entries)
 
         if not entries:
             self.empty_page.set_visible(True)
@@ -162,15 +166,14 @@ class QuarantinePage:
             basename = path.rsplit("/", 1)[-1] if path else "?"
             title = Gtk.Label(label=basename, xalign=0)
             title.add_css_class("heading")
+            title.set_ellipsize(Pango.EllipsizeMode.MIDDLE)  # long names must not push
             threat = entry.get("threat_name", "")
             when = format_relative_time(entry.get("quarantined_at"))
             row = list_row(basename, threat, when)
             self._row_ids[row] = entry_id
-            subtitle = Gtk.Label(
-                label=f"{threat} · {when}",
-                xalign=0,
-            )
+            subtitle = Gtk.Label(label=row_subtitle(entry, threat, when), xalign=0)
             subtitle.add_css_class("dim-label")
+            subtitle.set_ellipsize(Pango.EllipsizeMode.END)  # the row out of the pane
             box.append(title)
             box.append(subtitle)
             row.set_child(box)

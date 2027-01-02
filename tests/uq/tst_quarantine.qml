@@ -90,6 +90,22 @@ PageHarness {
             tryVerify(() => root.runs("quarantine-list").length >= 3);
         }
 
+        function test_files_a_withdrawn_rule_flagged_go_back_in_one_step() {
+            compare(root.named("restore-withdrawn") === null || !root.named("withdrawn-bar").visible, true, "no such file: no offer");
+            const rows = root.fixture("quarantine.json");
+            rows.push(Object.assign({}, rows[0], { id: 2, original_path: "/usr/bin/gdb", threat_name: "Sanesecurity.Shelter.Malware.Linux.BPFDoor.UNOFFICIAL", rule_withdrawn: true }));
+            root.fakeCtx.commands["quarantine-list"] = root.ok(rows);
+            root.fakeCtx.commands["quarantine-restore"] = root.ok({ ok: true, restored: 1, failed: [], entry_id: "withdrawn" });
+            root.press(root.shown("Refresh"));
+            tryVerify(() => root.named("withdrawn-bar") !== null && root.named("withdrawn-bar").visible);
+            compare(root.named("withdrawn-line").text, "1 file was flagged by a rule its publisher has since withdrawn. It is very likely a false alarm.");
+            verify(root.shown("gdb · Sanesecurity.Shelter.Malware.Linux.BPFDoor.UNOFFICIAL · rule withdrawn") !== null);
+            root.press(root.named("restore-withdrawn"));
+            tryVerify(() => root.shown("Restored 1 file to where it was.") !== null);
+            compare(root.runs("quarantine-restore")[0][2], ["withdrawn"]);
+            tryVerify(() => root.runs("quarantine-list").length >= 3);
+        }
+
         function test_stray_files_can_be_deleted_after_a_plan() {
             root.fakeCtx.commands["quarantine-verify"] = { code: 1, error: "exit code 1", output: { invalid_entries: [], orphans: ["/x/a.bin"], orphan_count: 1, ok: false } };
             root.press(root.shown("Check again"));

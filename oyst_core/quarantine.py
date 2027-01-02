@@ -284,6 +284,7 @@ class QuarantineVault(VaultUpkeep):
         rescan: bool = False,
         allow_detected: bool = False,
         stop_flagging: bool = False,
+        keep_exec: bool = False,
     ) -> Path:
         """Put an entry back, to where it was found or into ``to_dir``.
 
@@ -291,7 +292,8 @@ class QuarantineVault(VaultUpkeep):
         and refused (StillDetectedError) while it is still flagged, unless
         ``allow_detected``. ``stop_flagging`` restores it whatever the check
         says and remembers its SHA-256 so no scan reports it again. The
-        restored file never has an execute bit.
+        restored file never has an execute bit, except with ``keep_exec`` when
+        that check found it clean (a false alarm going back: see rule_check.py).
         """
         entry = self.get(entry_id)
         if not entry:
@@ -304,8 +306,10 @@ class QuarantineVault(VaultUpkeep):
                 raise ValueError("vault file hash mismatch — possible tampering")
         except SealError as exc:
             raise ValueError(f"vault file hash mismatch — possible tampering ({exc})") from exc
+        checked_clean = False
         if rescan and not (allow_detected or stop_flagging):
             verdict = rescan_chunks(self.vault_dir, self._plain_chunks(entry, vault))
+            checked_clean = bool(verdict.get("checked")) and not verdict.get("threat")
             if verdict.get("threat"):
                 SecurityAudit().log(
                     "quarantine.restore",
@@ -318,7 +322,13 @@ class QuarantineVault(VaultUpkeep):
             meta = read_metadata(conn, entry_id)
         dest = restore_destination(entry.original_path, to_dir)
         # Nofollow walk of every ancestor; never mkdir from DB-sourced paths.
-        restored = write_restored(dest, self._plain_chunks(entry, vault), entry.sha256, meta)
+        restored = write_restored(
+            dest,
+            self._plain_chunks(entry, vault),
+            entry.sha256,
+            meta,
+            keep_exec=keep_exec and checked_clean,
+        )
         vault.unlink()
         with self._connect() as conn:
             conn.execute("DELETE FROM entries WHERE id = ?", (entry_id,))

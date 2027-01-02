@@ -68,6 +68,7 @@ Error:
 | `quarantine.list` | `oyst-cli quarantine list --json` | |
 | `quarantine.add` | `oyst-cli quarantine add` | |
 | `quarantine.restore` | `oyst-cli quarantine restore` | |
+| `quarantine.restore_withdrawn` | `oyst-cli quarantine restore withdrawn` | Every file flagged by a rule its publisher withdrew; one administrator prompt |
 | `quarantine.delete` | `oyst-cli quarantine delete` | |
 | `quarantine.verify` | `oyst-cli quarantine verify --json` | |
 | `desktop.status` | `oyst-cli desktop status --json` | Autostart / desktop integration |

@@ -7,6 +7,7 @@ from enum import StrEnum
 from typing import Any
 
 from oyst_core.models import PROFILE_AUDIT_PACKS, PROFILE_PACKS, ScanProfile
+from oyst_core.privilege.plan import PRIVILEGED_SCAN_PACKS
 
 # Friendly card titles + one-line purpose (Scan Results UX).
 PACK_CARD_TITLES: dict[str, str] = {
@@ -73,7 +74,7 @@ def pack_progress_status_text(
     if not expected:
         return f"Scanning {title}"
     try:
-        idx = list(expected).index(current_pack) + 1
+        idx = run_order(expected).index(current_pack) + 1
     except ValueError:
         return f"Scanning {title}"
     return f"Pack {idx} of {len(expected)} · {title}"
@@ -102,7 +103,7 @@ def pack_card_progress_fraction(
     if state is PackCardState.PENDING:
         return 0.0
     if state is PackCardState.RUNNING:
-        names = list(expected)
+        names = run_order(expected)
         n = max(len(names), 1)
         try:
             idx = names.index(pack)
@@ -117,19 +118,33 @@ def pack_card_progress_fraction(
     return None
 
 
+def run_order(expected: Sequence[str]) -> list[str]:
+    """The order a scan runs its tools in: those needing the administrator first."""
+    first = [name for name in expected if name in PRIVILEGED_SCAN_PACKS]
+    return first + [name for name in expected if name not in PRIVILEGED_SCAN_PACKS]
+
+
 def advance_pack_card_states(
     expected: Sequence[str],
     active_pack: str,
     states: Mapping[str, PackCardState],
 ) -> dict[str, PackCardState]:
-    """Mark the active pack Running; promote previous Running → Done."""
+    """Mark the active pack Running and every tool that runs before it Done.
+
+    Progress is polled, so a quick tool can start and end between two looks: going by
+    the run order keeps its card from staying on Waiting for the rest of the scan.
+    """
     out = dict(states)
     if not active_pack:
         return out
+    order = run_order(expected)
+    earlier = set(order[: order.index(active_pack)]) if active_pack in order else set()
     for name in expected:
         if name == active_pack:
             out[name] = PackCardState.RUNNING
-        elif out.get(name) == PackCardState.RUNNING:
+        elif out.get(name) == PackCardState.RUNNING or (
+            name in earlier and out.get(name) == PackCardState.PENDING
+        ):
             out[name] = PackCardState.DONE
     return out
 

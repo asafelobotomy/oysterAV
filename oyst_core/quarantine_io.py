@@ -109,6 +109,8 @@ def write_restored(
     chunks: Iterable[bytes],
     sha256: str,
     meta: dict[str, Any] | None,
+    *,
+    keep_exec: bool = False,
 ) -> Path:
     """Write a restored file to ``dest`` as the current user; returns where it landed.
 
@@ -139,7 +141,7 @@ def write_restored(
                 q._write_all(dest_fd, chunk)
             if hasher.hexdigest() != sha256:
                 raise ValueError("vault file changed during restore")
-            apply_restored_metadata(dest_fd, meta or {})
+            apply_restored_metadata(dest_fd, meta or {}, keep_exec=keep_exec)
             os.fsync(dest_fd)
         except BaseException:
             with contextlib.suppress(OSError):

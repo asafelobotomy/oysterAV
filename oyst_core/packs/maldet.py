@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+import subprocess
 from pathlib import Path
 
 from oyst_core.audit import SecurityAudit
@@ -127,7 +128,14 @@ class MaldetPack(Pack):
         exclude = maldet_exclude_regex()
         if exclude:  # the folders ClamAV skips (caches, vault, its own signatures)
             argv += ["-x", exclude]
-        res = run_command([*argv, "-a", str(Path(path).expanduser())], timeout=7200)
+        from oyst_core.packs.clamav_scan import scan_time_limit_s, time_limit_words
+
+        try:
+            res = run_command(
+                [*argv, "-a", str(Path(path).expanduser())], timeout=scan_time_limit_s()
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(time_limit_words()) from exc
         return res.returncode == 0, res.stdout + res.stderr
 
     def parse_findings(self, output: str) -> list[Finding]:

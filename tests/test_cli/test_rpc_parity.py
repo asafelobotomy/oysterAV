@@ -37,6 +37,7 @@ RPC_TO_CLI: dict[str, list[str]] = {
     "history.export_all": ["history", "export-all", "--help"],
     "quarantine.list": ["quarantine", "list", "--json"],
     "quarantine.restore": ["quarantine", "restore", "--help"],
+    "quarantine.restore_withdrawn": ["quarantine", "restore", "--help"],
     "quarantine.delete": ["quarantine", "delete", "--help"],
     "quarantine.delete_all": ["quarantine", "delete", "--help"],
     "quarantine.verify": ["quarantine", "verify", "--json"],

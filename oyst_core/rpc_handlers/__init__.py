@@ -47,6 +47,7 @@ HANDLERS: dict[str, Handler] = {
     "rkhunter.resolve": jobs.handle_rkhunter_resolve,
     "quarantine.list": data.handle_quarantine_list,
     "quarantine.restore": data.handle_quarantine_restore,
+    "quarantine.restore_withdrawn": data.handle_quarantine_restore_withdrawn,
     "quarantine.delete": data.handle_quarantine_delete,
     "quarantine.delete_all": data.handle_quarantine_delete_all,
     "quarantine.verify": data.handle_quarantine_verify,

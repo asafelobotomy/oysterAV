@@ -52,38 +52,30 @@ class ChkrootkitPack(Pack):
         return res.returncode in (0, 1), out or privileged_scanner_unavailable_message("chkrootkit")
 
     def parse_findings(self, output: str) -> list[Finding]:
+        """One finding per alarm. chkrootkit lists the files behind an alarm on the lines
+        that follow it; they are kept, because the alarm means little without them."""
         findings: list[Finding] = []
-        for line in output.splitlines():
+        lines = output.splitlines()
+        for index, line in enumerate(lines):
             stripped = line.strip()
-            if not stripped:
+            if not stripped or not _is_hit(stripped):
                 continue
-            lower = stripped.lower()
-            # Clean / negative results contain these substrings — not hits.
-            if "not infected" in lower:
-                continue
-            if "no suspect" in lower:
-                continue
-            if "nothing found" in lower:
-                continue
-            if "not found" in lower and "checking" in lower:
-                continue
-            # Positive indicators only.
-            is_hit = (
-                "infected" in lower
-                or "possible rootkit" in lower
-                or re.search(r"\bINFECTED\b", stripped) is not None
-                or ("suspect" in lower and "no suspect" not in lower)
-            )
-            if not is_hit:
-                continue
+            files: list[str] = []
+            for later in lines[index + 1 :]:
+                if not later.startswith("/"):
+                    break
+                files.append(later.strip())
+            shown = ", ".join(files[:_FILES_SHOWN])
+            if len(files) > _FILES_SHOWN:
+                shown += f" and {len(files) - _FILES_SHOWN} more"
             findings.append(
                 Finding(
                     pack=self.name,
                     path="system",
                     threat_name="chkrootkit-hit",
                     severity=FindingSeverity.HIGH,
-                    message=stripped,
-                    raw_line=line,
+                    message=f"{stripped.rstrip(':')}: {shown}" if shown else stripped,
+                    raw_line="\n".join([line, *files]),
                 )
             )
         return findings
@@ -99,3 +91,22 @@ class ChkrootkitPack(Pack):
         if not ok and "not found" in output.lower():
             raise RuntimeError(output[:300])
         return self.parse_findings(output)
+
+
+_FILES_SHOWN = 5
+
+
+def _is_hit(stripped: str) -> bool:
+    lower = stripped.lower()
+    # Clean / negative results contain these substrings — not hits.
+    if "not infected" in lower or "no suspect" in lower or "nothing found" in lower:
+        return False
+    if lower.endswith("not found"):
+        return False
+    return (
+        "infected" in lower
+        or "possible rootkit" in lower
+        or lower.startswith("warning: possible ")  # Debian's wording of INFECTED
+        or re.search(r"\bINFECTED\b", stripped) is not None
+        or "suspect" in lower
+    )

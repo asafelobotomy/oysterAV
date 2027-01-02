@@ -85,17 +85,20 @@ def read_metadata(conn: sqlite3.Connection, entry_id: int) -> dict[str, Any]:
     return parse_metadata(row[0] if row else None)
 
 
-def restore_mode(meta: dict[str, Any]) -> int:
+def restore_mode(meta: dict[str, Any], *, keep_exec: bool = False) -> int:
+    """``keep_exec`` leaves the execute bits a program had (never setuid/setgid): only for a
+    file whose rule was withdrawn and that today's signatures find clean."""
     mode = meta.get("mode")
     if isinstance(mode, bool) or not isinstance(mode, int) or not 0 <= mode <= 0o7777:
         return LEGACY_RESTORE_MODE
+    mask = RESTORE_MODE_MASK | (0o111 if keep_exec else 0)
     # Owner must keep read/write so the user can manage the restored file.
-    return (mode & RESTORE_MODE_MASK) | 0o600
+    return (mode & mask) | 0o600
 
 
-def apply_restored_metadata(dest_fd: int, meta: dict[str, Any]) -> None:
+def apply_restored_metadata(dest_fd: int, meta: dict[str, Any], *, keep_exec: bool = False) -> None:
     """chmod (masked), user xattrs and mtime on the freshly written restore fd."""
-    os.fchmod(dest_fd, restore_mode(meta))
+    os.fchmod(dest_fd, restore_mode(meta, keep_exec=keep_exec))
     mtime = meta.get("mtime")
     if isinstance(mtime, (int, float)) and not isinstance(mtime, bool) and mtime >= 0:
         with contextlib.suppress(OSError, OverflowError, ValueError):

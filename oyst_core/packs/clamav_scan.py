@@ -35,10 +35,23 @@ from oyst_core.scan_excludes import (
     path_under_any,
 )
 
-# A whole-home scan can take hours on one core.
+# Kept for callers that import it; scans use ``scan_time_limit_s()`` (scan.time_limit_hours).
 SCAN_TIMEOUT_SEC = 7200
 # Paths per clamscan run: one database load each, argv stays far below ARG_MAX.
 CLAMSCAN_BATCH = 500
+
+
+def scan_time_limit_s() -> int:
+    """How long one scanner may run on a scan's paths (scan.time_limit_hours)."""
+    return load_config().scan.time_limit_hours * 3600
+
+
+def time_limit_words() -> str:
+    hours = load_config().scan.time_limit_hours
+    return (
+        f"stopped at the {hours} hour limit before every file was checked "
+        "(Preferences: Longest time one scan may run)"
+    )
 
 
 class ClamavScanMixin:
@@ -108,10 +121,12 @@ class ClamavScanMixin:
                     argv,
                     on_line=on_line,
                     keep=keep_line,
-                    timeout=SCAN_TIMEOUT_SEC,
+                    timeout=scan_time_limit_s(),
                     should_cancel=should_cancel,
                 )
-        return run_command_cancellable(argv, timeout=SCAN_TIMEOUT_SEC, should_cancel=should_cancel)
+        return run_command_cancellable(
+            argv, timeout=scan_time_limit_s(), should_cancel=should_cancel
+        )
 
     def parse_findings(self, result: CommandResult) -> list[Finding]:
         """``<path>: <threat> FOUND`` lines (see clamav_output.parse_clamscan_stdout)."""
@@ -176,7 +191,7 @@ class ClamavScanMixin:
             if res.stopped == "cancel":
                 raise PartialScanError("scan stopped; results may be incomplete", all_findings)
             if res.stopped == "timeout":
-                failures.append(f"{where}: timed out after {SCAN_TIMEOUT_SEC // 60} minutes")
+                failures.append(f"{where}: {time_limit_words()}")
                 continue
             # clamscan/clamdscan: 0 clean, 1 virus found, >=2 error (DB load failure,
             # unreadable files, bad option). An error is never a clean result.
@@ -219,7 +234,7 @@ class ClamavScanMixin:
                         sock,
                         targets,
                         regexes,
-                        timeout=SCAN_TIMEOUT_SEC,
+                        timeout=scan_time_limit_s(),
                         should_cancel=should_cancel,
                         on_file=on_file,
                     )
@@ -249,7 +264,7 @@ class ClamavScanMixin:
             raise PartialScanError("scan stopped; results may be incomplete", findings)
         problems: list[str] = []
         if res.stopped == "timeout":
-            problems.append(f"timed out after {SCAN_TIMEOUT_SEC // 60} minutes")
+            problems.append(f"{time_limit_words()}, after {res.files:,} files")
         elif res.stopped == "lost":
             problems.append("the scan engine stopped answering mid-scan")
         if res.errors:

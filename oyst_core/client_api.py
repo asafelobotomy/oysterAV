@@ -183,6 +183,11 @@ class OystClientApi(OystClientShieldApi):
             return dict(result) if isinstance(result, dict) else {"ok": True, "dry_run": True}
         return str(result)
 
+    def quarantine_restore_withdrawn(self) -> dict[str, Any]:
+        """Restore every file whose rule was withdrawn; returns restored/failed."""
+        result = self._call("quarantine.restore_withdrawn", {})
+        return dict(result) if isinstance(result, dict) else {"ok": bool(result)}
+
     def quarantine_delete(self, entry_id: int, *, dry_run: bool = False) -> bool | dict[str, Any]:
         result = self._call("quarantine.delete", {"id": entry_id, "dry_run": dry_run})
         if dry_run:

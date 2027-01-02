@@ -129,6 +129,7 @@ Scan pack result dialog reuses the same finding presentation and actions.
 | Entry detail | — (from list) | `oyst-cli quarantine show <id> --json` |
 | **Refresh** | `quarantine.list` | `oyst-cli quarantine list --json` |
 | **Restore** | `quarantine.restore` | `oyst-cli quarantine restore <id> --confirm [--json]` |
+| **Restore them…** (bar shown while files flagged by a withdrawn rule are in quarantine) | `quarantine.restore_withdrawn` | `oyst-cli quarantine restore withdrawn --confirm [--json]` (each file checked against today's signatures first; one administrator prompt for the system vault; a file found clean comes back able to run) |
 | **Delete** | `quarantine.delete` | `oyst-cli quarantine delete <id> --confirm [--json]` |
 | **Delete all…** | `quarantine.delete_all` | `oyst-cli quarantine delete all --confirm [--json]` (every file overwritten, then deleted; one administrator prompt for the system vault) |
 | **Verify vault** | `quarantine.verify` | `oyst-cli quarantine verify --json` |
@@ -351,6 +352,7 @@ RPC methods invoked from GTK widgets (via `OystClient`) have CLI commands. Dashb
 | `history.export_all` | `oyst-cli history export-all` |
 | `quarantine.list` | `oyst-cli quarantine list --json` |
 | `quarantine.restore` | `oyst-cli quarantine restore <id> --confirm` |
+| `quarantine.restore_withdrawn` | `oyst-cli quarantine restore withdrawn --confirm` |
 | `quarantine.delete` | `oyst-cli quarantine delete <id> --confirm` |
 | `quarantine.delete_all` | `oyst-cli quarantine delete all --confirm` |
 | `quarantine.verify` | `oyst-cli quarantine verify --json` |

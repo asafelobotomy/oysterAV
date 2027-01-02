@@ -15,6 +15,8 @@ LONG_RPC_METHODS = frozenset(
         "rkhunter.propupd",
         "rkhunter.resolve",
         "history.handle_open",
+        "quarantine.restore_withdrawn",
+        "quarantine.delete_all",
         "finding.do",
         "setup.run",
         "pack.install",

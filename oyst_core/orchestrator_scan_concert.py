@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import re
+import threading
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -112,17 +114,58 @@ def _lynis_findings_from_output(output: str) -> list[Finding]:
     ]
 
 
+# The helper writes <pack>.out here as each scanner ends (helper_scan_concert._REPORT_ROOT).
+REPORT_ROOT = Path("/var/lib/oysterav/scan-reports")
+_WATCH_EVERY_S = 1.0
+
+
+def _watch_reports(
+    folder: Path,
+    packs: list[str],
+    on_pack: Callable[[str, int], None],
+    stop: threading.Event,
+) -> None:
+    """Tell ``on_pack(name, how many are done)`` each time the next scanner starts.
+
+    The scanners run one after another inside one root helper call, which answers only at
+    the end. Its report files appear one by one, so they say which scanner is running now.
+    """
+    done = 0
+    while done < len(packs) and not stop.wait(_WATCH_EVERY_S):
+        before = done
+        while done < len(packs) and (folder / f"{packs[done]}.out").exists():
+            done += 1
+        if done != before and done < len(packs):
+            on_pack(packs[done], done)
+
+
 def run_privileged_scan_concert(
     *,
     job_id: str,
     privileged_packs: list[str],
     registry: PackRegistry,
+    on_pack: Callable[[str, int], None] | None = None,
 ) -> tuple[list[Finding], list[PackError], list[dict[str, Any]]]:
     """One scan-concert pkexec for privileged packs; return findings/errors/steps."""
     if not privileged_packs:
         return [], [], []
     plan = build_scan_privileged_plan(privileged_packs, job_id=job_id)
-    steps = run_privilege_concert(plan, timeout=7200)
+    stop = threading.Event()
+    watcher: threading.Thread | None = None
+    if on_pack is not None and len(privileged_packs) > 1:
+        watcher = threading.Thread(
+            target=_watch_reports,
+            args=(REPORT_ROOT / job_id, privileged_packs, on_pack, stop),
+            name="scan-concert-watch",
+            daemon=True,
+        )
+        watcher.start()
+    try:
+        steps = run_privilege_concert(plan, timeout=7200)
+    finally:
+        stop.set()
+        if watcher is not None:
+            watcher.join(timeout=5)
     findings, errors = ingest_scan_concert_steps(steps, registry, privileged_packs)
     return findings, errors, steps
 

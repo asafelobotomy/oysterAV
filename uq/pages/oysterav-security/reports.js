@@ -61,10 +61,30 @@ function keptText(e) {
     return how + (until ? " · deleted for good on " + until : " · kept until you delete it");
 }
 
+/// The line above the list while files flagged by a withdrawn rule are in quarantine.
+function withdrawnText(count) {
+    if (count < 1)
+        return "";
+    return count === 1
+        ? "1 file was flagged by a rule its publisher has since withdrawn. It is very likely a false alarm."
+        : count + " files were flagged by a rule its publisher has since withdrawn. They are very likely false alarms.";
+}
+
+/// The note after "Restore them": how many went back, or why some stayed.
+function withdrawnNote(result) {
+    var env = envelope(result);
+    if (env.cancelled)
+        return null;
+    if (!env.ok)
+        return { message: env.error, failed: true };
+    var n = isObject(env.output) ? Math.floor(Number(env.output.restored) || 0) : 0;
+    return { message: "Restored " + n + (n === 1 ? " file to where it was." : " files to where they were."), failed: false };
+}
+
 function parseQuarantine(result) {
     var env = envelope(result);
     if (!env.ok || !Array.isArray(env.output))
-        return { ok: false, problem: env.ok ? "oysterAV printed no list." : env.error, rows: [] };
+        return { ok: false, problem: env.ok ? "oysterAV printed no list." : env.error, rows: [], withdrawn: 0, withdrawnText: "" };
     var rows = env.output.slice(0, MAX_ROWS).filter(isObject).map(function (e) {
         return {
             id: String(Math.floor(Number(e.id) || 0)),
@@ -72,10 +92,12 @@ function parseQuarantine(result) {
             path: clip(e.original_path || ""),
             threat: clip(e.threat_name || "unknown threat"),
             when: stamp(e.quarantined_at),
-            kept: keptText(e)
+            kept: keptText(e),
+            withdrawn: e.rule_withdrawn === true
         };
     }).filter(function (r) { return r.id !== "0"; });
-    return { ok: true, problem: "", rows: rows };
+    var withdrawn = rows.filter(function (r) { return r.withdrawn; }).length;
+    return { ok: true, problem: "", rows: rows, withdrawn: withdrawn, withdrawnText: withdrawnText(withdrawn) };
 }
 
 /// What a scan found without the finding `ref` ("checks": every Check, "threats": every threat), once it has been dealt with.

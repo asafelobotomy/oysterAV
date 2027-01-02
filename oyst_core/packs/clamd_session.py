@@ -27,6 +27,39 @@ class SessionResult:
     errors: list[str] = field(default_factory=list)  # "<path>: <reason>"
     files: int = 0
     stopped: str | None = None  # "cancel" | "timeout" | "lost"
+    same_file: int = 0  # paths not sent: another name of a file already sent (hard link)
+
+
+class _HardLinks:
+    """Send a file with several names once.
+
+    Flatpak keeps every installed file twice, as a hard link between its store and the app
+    folder, so a home folder scan used to check those files twice. Names of one file share
+    its content, so one check answers for all of them: a hit is reported under every name.
+    """
+
+    def __init__(self) -> None:
+        self._first: dict[tuple[int, int], str] = {}
+        self._others: dict[str, list[str]] = {}
+
+    def seen(self, path: str) -> bool:
+        """True when ``path`` is another name of a file already sent."""
+        try:
+            st = os.lstat(path)
+        except OSError:
+            return False  # let clamd say what is wrong with it
+        if st.st_nlink < 2:
+            return False
+        first = self._first.setdefault((st.st_dev, st.st_ino), path)
+        if first == path:
+            return False
+        self._others.setdefault(first, []).append(path)
+        return True
+
+    def spread(self, found: list[tuple[str, str]]) -> None:
+        """Add every other name of a file that was found."""
+        for path, threat in list(found):
+            found.extend((other, threat) for other in self._others.get(path, []))
 
 
 def walk_files(paths: list[str], exclude_regexes: list[str], errors: list[str]) -> Iterator[str]:
@@ -88,6 +121,7 @@ def scan_session(
     window = threading.BoundedSemaphore(WINDOW)
     lock = threading.Lock()
     done = threading.Event()
+    links = _HardLinks()
     sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     sock.connect(sock_path)
 
@@ -126,6 +160,11 @@ def scan_session(
         thread.start()
         next_id = 1
         for path in walk_files(paths, exclude_regexes, result.errors):
+            if links.seen(path):
+                result.same_file += 1
+                if on_file is not None:
+                    on_file()
+                continue
             while not window.acquire(timeout=1.0):
                 if result.stopped or done.is_set():
                     break
@@ -151,6 +190,7 @@ def scan_session(
     finally:
         sock.close()
         thread.join(timeout=5)
+    links.spread(result.found)
     return result
 
 

@@ -84,6 +84,14 @@ SCHEMA: tuple[dict[str, Any], ...] = (
         "help": "Next scan starts at once. Holds about 1 GB of memory; 0 frees it after each scan.",
     },
     {
+        "key": "scan.time_limit_hours",
+        "group": "Scanning",
+        "kind": "int",
+        "min": 1,
+        "label": "Longest time one scan may run (hours)",
+        "help": "A scan still running after this is stopped and reported as unfinished.",
+    },
+    {
         "key": "scan.skip_rebuildable",
         "group": "Scanning",
         "kind": "bool",

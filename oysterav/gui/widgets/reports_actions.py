@@ -16,6 +16,7 @@ from oyst_core.client import OystClient
 from oyst_core.config import data_dir
 from oyst_core.finding_status import MALWARE_PACKS, finding_is_open
 from oyst_core.packs.rkhunter_resolve import preview_rkhunter_resolve_plan
+from oyst_core.rule_check import mass_warning
 from oysterav.gui.finding_present import is_resolvable_finding
 from oysterav.gui.rpc_actions import (
     request_history_delete,
@@ -164,6 +165,12 @@ def confirm_handle_open(
         )
         if listed:
             body = f"{body}\n\nPaths:\n{listed}"
+        if warning := mass_warning(
+            str(f.get("threat_name") or "")
+            for f in page._detail_findings
+            if finding_is_open(f) and str(f.get("pack") or "") in MALWARE_PACKS
+        ):
+            body = f"{warning}\n\n{body}"
     else:
         heading = "Resolve open rkhunter findings?"
         body = (
