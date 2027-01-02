@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from oyst_core.client_api import OystClientApi
+from oyst_core.client_job import RpcSendError, recovered_result, wait_for_scan
 from oyst_core.config import data_dir, load_config
 from oyst_core.rpc_auth import ensure_rpc_token, load_rpc_token
 from oyst_core.rpc_errors import RpcError
@@ -121,11 +122,11 @@ class OystClient(OystClientApi):
                 sock.sendall(payload.encode())
                 data = recv_framed(sock).decode()
             if not data.strip():
-                raise RuntimeError("empty RPC response")
+                raise RpcSendError("empty RPC response")
             return json.loads(data)  # type: ignore[no-any-return]
         except (OSError, json.JSONDecodeError, UnicodeDecodeError) as exc:
             # Never re-dispatch after send — server may already be executing.
-            raise RuntimeError(f"RPC failed after send ({method}): {exc}") from exc
+            raise RpcSendError(f"RPC failed after send ({method}): {exc}") from exc
 
     def _local_fallback(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
         # Same-UID in-process path (ASVS partial): no token/peercred. Prefer serve socket.
@@ -238,9 +239,17 @@ class OystClient(OystClientApi):
             "packs": packs,
             "backend": cfg.scan.backend,
         }
-        if job_id:
-            params["job_id"] = job_id
-        raw = self._request("job.start", params)
+        # Always named, so a scan that outlives this call can be found again.
+        job_id = job_id or str(uuid.uuid4())
+        params["job_id"] = job_id
+        try:
+            raw = self._request("job.start", params)
+        except RpcSendError:
+            # The scan runs on in the server: wait for it, then read what it saved.
+            scan = wait_for_scan(job_id, self.job_status, self.history_get)
+            if scan is None:
+                raise
+            return recovered_result(scan)
         result = self._result(raw)
         if isinstance(result, dict) and "scan" in result:
             return result

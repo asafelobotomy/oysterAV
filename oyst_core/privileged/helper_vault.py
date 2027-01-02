@@ -138,8 +138,10 @@ def _restore(store: SystemVaultStore, entry_id: int, args: list[str]) -> int:
         intact = False
     if not intact:
         raise ValueError("vault file hash mismatch — possible tampering")
+    checked_clean = False
     if rescan and not (force or stop_flagging):
         verdict = rescan_chunks(store.vault_dir, store._plain_chunks(entry, vault))
+        checked_clean = bool(verdict.get("checked")) and not verdict.get("threat")
         if verdict.get("threat"):
             _say({"ok": False, "still_detected": str(verdict["threat"])})
             return 3
@@ -153,6 +155,7 @@ def _restore(store: SystemVaultStore, entry_id: int, args: list[str]) -> int:
             "original_path": entry.original_path,
             "threat_name": entry.threat_name,
             "metadata": meta,
+            "checked_clean": checked_clean,  # today's signatures find nothing in it
         }
     )
     for chunk in store._plain_chunks(entry, vault):
@@ -181,10 +184,35 @@ def _restore(store: SystemVaultStore, entry_id: int, args: list[str]) -> int:
     return 0
 
 
+# Entries one restore-many call may name (its argv stays far below ARG_MAX).
+_MANY_MAX = 500
+
+
+def _restore_many(store: SystemVaultStore, target: str, rest: list[str], uid: int) -> int:
+    """Restore several entries in one call (one password): one head line per entry, in the
+    order given, each followed by the file exactly as a single restore sends it."""
+    ids = [int(part) for part in target.split(",") if part]
+    if not ids or len(ids) > _MANY_MAX:
+        raise ValueError(f"name 1 to {_MANY_MAX} entries")
+    from oyst_core.quarantine_rescan_warm import warm_scanner
+
+    with warm_scanner():  # one loaded scanner checks them all
+        for entry_id in ids:
+            try:
+                if not store.may_touch(entry_id, uid):
+                    raise KeyError(entry_id)
+                _restore(store, entry_id, rest)
+            except KeyError:
+                _say({"ok": False, "error": "no such quarantine entry"})
+            except (ValueError, OSError, RuntimeError) as exc:
+                _say({"ok": False, "error": str(exc)})
+    return 0
+
+
 def run_vault_admin(argv: Sequence[str]) -> int:
     args = list(argv)
     if len(args) < 2:
-        actions = "restore|delete|purge-all|take|allow|allow-file|forget"
+        actions = "restore|restore-many|delete|purge-all|take|allow|allow-file|forget"
         print(f"usage: oyst-helper vault-admin {actions} <what>", file=sys.stderr)
         return 2
     action, target = args[0], args[1]
@@ -227,6 +255,8 @@ def run_vault_admin(argv: Sequence[str]) -> int:
             record("vault.take", f"{caller_name()} quarantined {entry.original_path}")
             _say({"ok": True, "entry": entry.model_dump(mode="json")})
             return 0
+        if action == "restore-many":  # target: "12,13,14"
+            return _restore_many(store, target, rest, uid)
         entry_id = int(target)
         if not store.may_touch(entry_id, uid):
             raise KeyError(entry_id)

@@ -90,7 +90,9 @@ def test_advance_pack_card_states_keeps_prior_done() -> None:
 
 def test_pack_progress_status_text() -> None:
     expected = ["clamav", "rkhunter", "lynis"]
-    assert pack_progress_status_text(expected, "rkhunter") == "Pack 2 of 3 · Rootkit Hunter"
+    # Tools that need the administrator run first, whatever order they are listed in.
+    assert pack_progress_status_text(expected, "rkhunter") == "Pack 1 of 3 · Rootkit Hunter"
+    assert pack_progress_status_text(expected, "clamav") == "Pack 3 of 3 · ClamAV"
     assert pack_progress_status_text([], "clamav") == "Scanning ClamAV"
 
 
@@ -102,10 +104,10 @@ def test_pack_card_progress_fraction_lifecycle() -> None:
     running = pack_card_progress_fraction("clamav", PackCardState.RUNNING, expected, 0.0)
     assert running is not None
     assert 0.08 <= running <= 0.92
-    # Mid-slice for first of two packs at 25% overall → halfway through slice.
-    mid = pack_card_progress_fraction("clamav", PackCardState.RUNNING, expected, 25.0)
+    # Mid-slice for the first tool to run (rkhunter) at 25% overall → halfway through slice.
+    mid = pack_card_progress_fraction("rkhunter", PackCardState.RUNNING, expected, 25.0)
     assert mid is not None
     assert 0.45 <= mid <= 0.55
-    second = pack_card_progress_fraction("rkhunter", PackCardState.RUNNING, expected, 75.0)
+    second = pack_card_progress_fraction("clamav", PackCardState.RUNNING, expected, 75.0)
     assert second is not None
     assert 0.45 <= second <= 0.55

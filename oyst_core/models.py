@@ -163,3 +163,5 @@ class QuarantineEntry(BaseModel):
     expires_at: datetime | None = None
     found_by: str = ""
     engine: str = ""
+    # The community rule that flagged it is gone from every signature file (rule_check.py).
+    rule_withdrawn: bool = False

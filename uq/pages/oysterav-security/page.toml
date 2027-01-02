@@ -231,7 +231,7 @@ id = "preview-restore"
 argv = ["/usr/bin/oyst-cli", "quarantine", "restore", "--dry-run", "--json"]
 output = "json"
 timeout_ms = 10000
-args = [{ name = "entry", pattern = '^[1-9][0-9]{0,8}$' }]
+args = [{ name = "entry", pattern = '^([1-9][0-9]{0,8}|withdrawn)$' }]
 
 [[command]]
 id = "preview-delete"
@@ -347,13 +347,15 @@ confirm = "Do you want oysterAV to %s this?"
 preview = "preview-finding"
 
 # ---- Quarantine -------------------------------------------------------------------------------
+# One entry, or "withdrawn": every file flagged by a rule its publisher has since withdrawn
+# (one administrator prompt; each file is checked against today's signatures first).
 [[command]]
 id = "quarantine-restore"
 argv = ["/usr/bin/oyst-cli", "quarantine", "restore", "--confirm", "--json"]
 output = "json"
-timeout_ms = 30000
-args = [{ name = "entry", pattern = '^[1-9][0-9]{0,8}$' }]
-confirm = "Restore quarantined file #%s to where it was found? It may be harmful."
+timeout_ms = 600000
+args = [{ name = "entry", pattern = '^([1-9][0-9]{0,8}|withdrawn)$' }]
+confirm = "Restore from quarantine (%s) to where it was found? It is checked against today's signatures first."
 preview = "preview-restore"
 
 [[command]]

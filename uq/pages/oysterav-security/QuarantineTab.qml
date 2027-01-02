@@ -5,6 +5,7 @@ import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.uq.settings
 import "logic.js" as Logic
+import "reports.js" as Reports
 
 SettingsTab {
     id: tab
@@ -35,7 +36,7 @@ SettingsTab {
     SettingsCard {
         title: "Quarantined files"
         iconName: "security-medium"
-        help: "Infected files the scanners moved out of the way. Restore puts one back where it was found; delete removes it for good, and Delete all empties the quarantine in one go (each file is overwritten first). Both ask for an administrator's password when the files are in the system vault. The vault check makes sure every entry still has its file and no file is left without one."
+        help: "Infected files the scanners moved out of the way. Restore puts one back where it was found (checked against today's signatures first); when a rule's publisher withdraws the rule that flagged files, they are offered back together. Delete removes it for good, and Delete all empties the quarantine in one go (each file is overwritten first). Both ask for an administrator's password when the files are in the system vault. The vault check makes sure every entry still has its file and no file is left without one."
         wide: true
         Layout.fillWidth: true
         actions: [
@@ -65,6 +66,32 @@ SettingsTab {
             noteKey: "purge"
             Layout.fillWidth: true
         }
+        // Files a withdrawn rule flagged: false alarms, offered back in one step.
+        RowLayout {
+            objectName: "withdrawn-bar"
+            visible: tab.list !== null && tab.list.ok && tab.list.withdrawn > 0
+            spacing: 8
+            Layout.fillWidth: true
+
+            UqLabel {
+                objectName: "withdrawn-line"
+                text: tab.list !== null ? tab.list.withdrawnText : ""
+                wrapMode: Text.Wrap
+                Layout.fillWidth: true
+            }
+            QQC2.Button {
+                objectName: "restore-withdrawn"
+                text: "Restore them…"
+                icon.name: "edit-undo"
+                enabled: !tab.host.busy
+                onClicked: tab.host.write("withdrawn", "quarantine-restore", ["withdrawn"], tab.after, Reports.withdrawnNote)
+            }
+        }
+        Outcome {
+            host: tab.host
+            noteKey: "withdrawn"
+            Layout.fillWidth: true
+        }
         UqLabel {
             objectName: "quarantine-empty"
             visible: tab.list !== null && tab.list.ok && tab.list.rows.length === 0
@@ -86,7 +113,7 @@ SettingsTab {
 
                 SettingRow {
                     settingId: row.index === 0 ? "quarantine" : ""
-                    label: row.modelData.name + " · " + row.modelData.threat
+                    label: row.modelData.name + " · " + row.modelData.threat + (row.modelData.withdrawn ? " · rule withdrawn" : "")
                     iconName: "security-medium"
                     highlight: tab.host.highlight
                     Layout.fillWidth: true

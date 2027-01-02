@@ -8,12 +8,15 @@ from typing import NoReturn
 import click
 
 from oyst_cli.commands.quarantine_purge import purge_all
+from oyst_cli.commands.quarantine_withdrawn import TARGET as WITHDRAWN
+from oyst_cli.commands.quarantine_withdrawn import restore_all_withdrawn
 from oyst_cli.confirm import require_confirm
 from oyst_cli.options import json_option
 from oyst_cli.output import emit
 from oyst_core.models import ExitCode
 from oyst_core.plan import change, plan_doc, refused
 from oyst_core.quarantine import QuarantineVault, StillDetectedError
+from oyst_core.quarantine_withdrawn import flag_withdrawn
 from oyst_core.vaults import open_vault
 
 
@@ -78,7 +81,7 @@ def quarantine_group() -> None:
 @json_option
 def list_cmd(json_mode: bool) -> None:
     try:
-        entries = open_vault(QuarantineVault).list_entries()
+        entries = flag_withdrawn(open_vault(QuarantineVault).list_entries())
     except _VAULT_ERRORS as exc:
         _vault_unreachable(exc, json_mode=json_mode)
     emit([e.model_dump(mode="json") for e in entries], json_mode=json_mode)
@@ -104,12 +107,16 @@ Examples:
   oyst-cli quarantine restore 1 --dry-run --json
   oyst-cli quarantine restore 1 --confirm --json
   oyst-cli quarantine restore 1 --to ~/Checked --confirm
+  oyst-cli quarantine restore withdrawn --confirm --json
 
 The file is checked against today's signatures first and stays in quarantine
 while it is still detected. It comes back without permission to run.
+
+"withdrawn" restores every file whose rule its publisher has since withdrawn
+(a false alarm), in one step. Those come back as they were, able to run.
 """,
 )
-@click.argument("entry_id", type=int)
+@click.argument("target", metavar="ENTRY_ID|withdrawn")
 @click.option("--to", "to_dir", default="", help="Restore into this folder instead")
 @click.option("--even-if-detected", is_flag=True, help="Restore although it is still detected")
 @click.option("--stop-flagging", is_flag=True, help="Restore and never report this file again")
@@ -117,7 +124,7 @@ while it is still detected. It comes back without permission to run.
 @click.option("--dry-run", is_flag=True)
 @json_option
 def restore_cmd(
-    entry_id: int,
+    target: str,
     to_dir: str,
     even_if_detected: bool,
     stop_flagging: bool,
@@ -130,6 +137,13 @@ def restore_cmd(
         dry_run=dry_run,
         message="--confirm required to restore a quarantined file",
     )
+    if target == WITHDRAWN:
+        restore_all_withdrawn(dry_run=dry_run, json_mode=json_mode)
+        return
+    try:
+        entry_id = int(target)
+    except ValueError:
+        raise click.BadParameter(f"{target!r} is not an entry id or 'withdrawn'") from None
     if dry_run:
         try:
             entry = open_vault(QuarantineVault).get(entry_id)

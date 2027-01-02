@@ -114,6 +114,7 @@ test("argsProblem: accepts what the page sends and refuses options and junk", ()
   assert.notEqual(logic.argsProblem("quarantine-restore", ["-1"]), "");
   assert.notEqual(logic.argsProblem("quarantine-restore", ["0"]), "");
   assert.equal(logic.argsProblem("quarantine-restore", ["12"]), "");
+  assert.equal(logic.argsProblem("quarantine-restore", ["withdrawn"]), "");
   assert.equal(logic.argsProblem("finding-do", ["approve", "1a2b3c4d5e6f"]), "");
   assert.notEqual(logic.argsProblem("finding-do", ["--confirm", "checks"]), "");
   assert.equal(logic.argsProblem("service-set", ["clamd", "on"]), "");
@@ -258,7 +259,18 @@ test("parseHistory", () => {
 
 test("parseQuarantine and parseVerify", () => {
   const q = plain(logic.parseQuarantine(ok(fixture("quarantine.json"))));
-  assert.deepEqual(q.rows, [{ id: "1", name: "bad.exe", path: "/home/user/Downloads/bad.exe", threat: "Win.Test.EICAR_HDB-1", when: "2026-11-16 09:30", kept: "Encrypted, cannot run · deleted for good on 2027-02-14" }]);
+  assert.deepEqual(q.rows, [{ id: "1", name: "bad.exe", path: "/home/user/Downloads/bad.exe", threat: "Win.Test.EICAR_HDB-1", when: "2026-11-16 09:30", kept: "Encrypted, cannot run · deleted for good on 2027-02-14", withdrawn: false }]);
+  assert.equal(q.withdrawn, 0);
+  assert.equal(q.withdrawnText, "");
+  const gone = { id: 3, original_path: "/usr/bin/gdb", threat_name: "Sanesecurity.Shelter.Malware.Linux.BPFDoor.UNOFFICIAL", rule_withdrawn: true };
+  const one = plain(logic.parseQuarantine(ok([gone, fixture("quarantine.json")[0]])));
+  assert.equal(one.withdrawn, 1);
+  assert.equal(one.withdrawnText, "1 file was flagged by a rule its publisher has since withdrawn. It is very likely a false alarm.");
+  assert.equal(logic.parseQuarantine(ok([gone, Object.assign({}, gone, { id: 4 })])).withdrawnText, "2 files were flagged by a rule its publisher has since withdrawn. They are very likely false alarms.");
+  assert.deepEqual(plain(logic.withdrawnNote(ok({ ok: true, restored: 2, failed: [] }))), { message: "Restored 2 files to where they were.", failed: false });
+  assert.deepEqual(plain(logic.withdrawnNote(ok({ ok: true, restored: 1, failed: [] }))), { message: "Restored 1 file to where it was.", failed: false });
+  assert.deepEqual(plain(logic.withdrawnNote({ code: 2, error: "exit code 2", output: { ok: false, restored: 1, error: "Restored 1; 1 stayed in quarantine (first: /a: still detected)." } })), { message: "Restored 1; 1 stayed in quarantine (first: /a: still detected).", failed: true });
+  assert.equal(logic.withdrawnNote({ cancelled: true }), null);
   assert.equal(logic.parseQuarantine(ok([{ id: 2, original_path: "/x", sealed: false }])).rows[0].kept, "Unchanged copy from an older oysterAV · kept until you delete it");
   assert.equal(logic.parseQuarantine(ok([{ id: 0, original_path: "/x" }])).rows.length, 0, "an entry without a usable id can't be named, so it isn't offered");
   assert.equal(logic.parseQuarantine({ error: "boom" }).ok, false);

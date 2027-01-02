@@ -41,6 +41,7 @@ var SERVICES = [
 // code. tests/uq/logic.test.mjs checks they are the same.
 var FOLDER = "^/[^\\x00-\\x1f\\x7f]*$";
 var ENTRY = "^[1-9][0-9]{0,8}$";
+var ENTRY_OR_WITHDRAWN = "^([1-9][0-9]{0,8}|withdrawn)$"; // restore: one entry, or every withdrawn-rule file
 var ENTRY_OR_ALL = "^([1-9][0-9]{0,8}|all)$"; // delete: one entry, or "all" (Delete all)
 var FINDING_ACTION = "^(approve|repair|quarantine|unapprove|undo|delete)$";
 var FINDING = "^([0-9a-f]{12}|checks|threats)$"; // one finding, or every Check or threat
@@ -65,10 +66,10 @@ var PATTERNS = {
     "preview-scan": ["^(quick|full)$", FOLDER],
     "finding-do": [FINDING_ACTION, FINDING],
     "preview-finding": [FINDING_ACTION, FINDING],
-    "quarantine-restore": [ENTRY],
+    "quarantine-restore": [ENTRY_OR_WITHDRAWN],
     "quarantine-delete": [ENTRY_OR_ALL],
     "quarantine-purge": [ENTRY_OR_ALL],
-    "preview-restore": [ENTRY],
+    "preview-restore": [ENTRY_OR_WITHDRAWN],
     "preview-delete": [ENTRY_OR_ALL],
     "harden-set": ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|adguard|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|netid-(on|off)|announce-(off|on)|browser-(dns|privacy)-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"],
     "preview-harden": ["^(apply|revert|fw-defaults|ssh-limit|dns-(quad9|adguard|cloudflare|network)|webrtc-(on|off)|vpn-(protect|unprotect)|killswitch-(on|off)|netid-(on|off)|announce-(off|on)|browser-(dns|privacy)-(on|off)|startup-(off|on)-[0-9a-f]{12}|(perm-fix|perm-undo|flatpak-tight|flatpak-undo)-[0-9a-f]{12})$"],

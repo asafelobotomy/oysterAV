@@ -14,7 +14,20 @@ if TYPE_CHECKING:
 
 
 def handle_quarantine_list(_params: dict[str, Any], _ctx: RpcContext) -> Any:
-    return [e.model_dump(mode="json") for e in open_vault(QuarantineVault).list_entries()]
+    from oyst_core.quarantine_withdrawn import flag_withdrawn
+
+    entries = flag_withdrawn(open_vault(QuarantineVault).list_entries())
+    return [e.model_dump(mode="json") for e in entries]
+
+
+def handle_quarantine_restore_withdrawn(params: dict[str, Any], _ctx: RpcContext) -> Any:
+    """Give back every file flagged by a rule that was withdrawn (quarantine_withdrawn.py)."""
+    from oyst_core.quarantine_withdrawn import restore_withdrawn, withdrawn_entries
+
+    vault = open_vault(QuarantineVault)
+    if opt_bool(params, "dry_run"):
+        return {"ok": True, "dry_run": True, "count": len(withdrawn_entries(vault))}
+    return restore_withdrawn(vault)
 
 
 def _require_entry(vault: QuarantineVault, entry_id: int) -> Any:

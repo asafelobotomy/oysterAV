@@ -177,6 +177,10 @@ def set_config_value(key: str, value: str, *, dry_run: bool = False) -> str | No
         if not value.strip().isdigit() or int(value) > 1440:
             raise KeyError("scan.engine_idle_minutes must be 0-1440")
         cfg.scan.engine_idle_minutes = int(value)
+    elif key == "scan.time_limit_hours":
+        if not value.strip().isdigit() or not 1 <= int(value) <= 72:
+            raise KeyError("scan.time_limit_hours must be 1-72")
+        cfg.scan.time_limit_hours = int(value)
     elif key == "clamav.ignore_sigs":
         names = _parse_csv(value)
         for name in names:

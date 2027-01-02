@@ -18,6 +18,7 @@ GUI_CLIENT_TO_CLI: dict[str, list[str]] = {
     "history_get": ["history", "show", "--help"],
     "quarantine_list": ["quarantine", "list", "--json"],
     "quarantine_restore": ["quarantine", "restore", "--help"],
+    "quarantine_restore_withdrawn": ["quarantine", "restore", "--help"],
     "quarantine_delete": ["quarantine", "delete", "--help"],
     "quarantine_delete_all": ["quarantine", "delete", "--help"],
     "quarantine_verify": ["quarantine", "verify", "--json"],

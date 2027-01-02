@@ -270,6 +270,38 @@ def session(
         os.close(busy_fd)
 
 
+@contextlib.contextmanager
+def current_session() -> Iterator[str | None]:
+    """Socket of an engine holding today's signatures, on the settings it last ran with.
+
+    For checks outside a scan (a restore): an engine left warm by yesterday's scan still
+    has yesterday's rules loaded, so it is restarted first unless a scan is using it.
+    """
+    if not available():
+        yield None
+        return
+    conf = _running_conf() or build_conf([], [])
+    want = fingerprint(conf)
+    stamp = engine_dir() / "fingerprint"
+    busy_fd = os.open(engine_dir() / "busy.lock", os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        with _flock("start.lock"):
+            have = stamp.read_text(encoding="utf-8").strip() if stamp.is_file() else ""
+            ready = (have == want and running()) or (
+                _try_exclusive(busy_fd) and _restart(conf, want)
+            )
+            if ready:
+                fcntl.flock(busy_fd, fcntl.LOCK_SH)
+        if ready:
+            touch()
+        try:
+            yield str(socket_path()) if ready else None
+        finally:
+            touch()
+    finally:
+        os.close(busy_fd)
+
+
 def ensure(limits: list[str], exclude_regexes: list[str]) -> str | None:
     """Socket path of a warm engine matching these settings, else None (not held busy)."""
     with session(limits, exclude_regexes) as sock:

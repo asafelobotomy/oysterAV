@@ -150,8 +150,20 @@ def _clear_official(findings: list[Finding]) -> None:
         finding.can_quarantine = False
 
 
+def _note_mass_rules(findings: list[Finding]) -> None:
+    """Say so on each file when one community rule flagged many of them (rule_check.py)."""
+    from oyst_core.rule_check import mass_note, mass_rules
+
+    mass = mass_rules(f.threat_name for f in findings)
+    for finding in findings:
+        count = mass.get(finding.threat_name)
+        if count and finding.severity != FindingSeverity.INFO:
+            finding.note = (finding.note.rstrip() + mass_note(count)).strip()
+
+
 def grade_findings(findings: Iterable[Finding]) -> list[Finding]:
     """Grade every finding in place and return them as a list."""
+    from oyst_core.finding_grade_rootkit import grade_chkrootkit
     from oyst_core.finding_grade_system import grade_system_findings
 
     out = list(findings)
@@ -163,7 +175,10 @@ def grade_findings(findings: Iterable[Finding]) -> list[Finding]:
             low = finding.severity != FindingSeverity.INFO
             finding.severity = FindingSeverity.LOW if low else FindingSeverity.INFO
             finding.note = LYNIS_LOW_NOTE if low else LYNIS_NOTE
+        elif finding.pack == "chkrootkit":
+            grade_chkrootkit(finding)
     _clear_official([f for f in out if f.pack in FILE_PACKS])
+    _note_mass_rules([f for f in out if f.pack in FILE_PACKS])
     grade_system_findings([f for f in out if f.pack == "rkhunter"])
     return out
 

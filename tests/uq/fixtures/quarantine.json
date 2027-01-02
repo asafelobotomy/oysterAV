@@ -10,6 +10,7 @@
     "sealed": true,
     "expires_at": "2027-02-14T09:30:00",
     "found_by": "scan",
-    "engine": "ClamAV 1.5.5"
+    "engine": "ClamAV 1.5.5",
+    "rule_withdrawn": false
   }
 ]

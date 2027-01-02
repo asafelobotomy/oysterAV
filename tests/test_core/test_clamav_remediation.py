@@ -221,7 +221,7 @@ def test_cancelled_scan_keeps_partial_findings() -> None:
 
 def test_timed_out_scan_reports_partial_error() -> None:
     res = CommandResult(-15, "/home/u/a: Eicar FOUND\n", "", stopped="timeout")
-    with pytest.raises(PartialScanError, match="timed out") as exc:
+    with pytest.raises(PartialScanError, match="hour limit") as exc:
         _run_scan(ClamAVPack(), res)
     assert len(exc.value.findings) == 1
 
