@@ -16,14 +16,16 @@ so "is this rule still there" is a search for its name, with nothing to run.
 
 from __future__ import annotations
 
+import mmap
+import os
 from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 
 UNOFFICIAL = ".UNOFFICIAL"
-# ClamAV's own databases: packed, and never the source of an ``.UNOFFICIAL`` name.
-_OFFICIAL = (".cvd", ".cld", ".cud", ".sign", ".dat")
-_MAX_FILE_BYTES = 64 * 1024 * 1024
+# Not where a rule lives: ClamAV's own packed databases, and ignore lists (.ign, .ign2),
+# which name the rules that are switched off.
+_OFFICIAL = (".cvd", ".cld", ".cud", ".sign", ".dat", ".ign", ".ign2")
 # This many files under one community rule in one scan is called out.
 MASS_HITS = 10
 
@@ -56,9 +58,9 @@ def signature_dirs() -> list[Path]:
     return out
 
 
-def _texts(dirs: Iterable[Path]) -> list[bytes] | None:
-    """The community signature files' bytes; None when no folder could be read at all."""
-    texts: list[bytes] = []
+def _signature_files(dirs: Iterable[Path]) -> list[Path] | None:
+    """The community signature files; None when no folder could be read at all."""
+    files: list[Path] = []
     read_any = False
     for folder in dirs:
         try:
@@ -66,15 +68,17 @@ def _texts(dirs: Iterable[Path]) -> list[bytes] | None:
         except OSError:
             continue
         read_any = True
-        for entry in entries:
-            if entry.suffix in _OFFICIAL:
-                continue
-            try:
-                if entry.is_file() and entry.stat().st_size <= _MAX_FILE_BYTES:
-                    texts.append(entry.read_bytes())
-            except OSError:
-                return None  # a file that can't be read might hold the rule: don't guess
-    return texts if read_any else None
+        files.extend(e for e in entries if e.suffix not in _OFFICIAL and e.is_file())
+    return files if read_any else None
+
+
+def _in_file(path: Path, needles: list[bytes]) -> set[bytes]:
+    """Which ``needles`` the file holds. Raises OSError when it can't be read."""
+    with open(path, "rb") as handle:
+        if os.fstat(handle.fileno()).st_size == 0:
+            return set()
+        with mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as text:
+            return {needle for needle in needles if text.find(needle) != -1}
 
 
 def withdrawn_rules(threat_names: Iterable[str], dirs: Iterable[Path] | None = None) -> set[str]:
@@ -87,12 +91,18 @@ def withdrawn_rules(threat_names: Iterable[str], dirs: Iterable[Path] | None = N
     rules = {name: rule for name, rule in rules.items() if rule}
     if not rules:
         return set()
-    texts = _texts(signature_dirs() if dirs is None else dirs)
-    if texts is None:
+    files = _signature_files(signature_dirs() if dirs is None else dirs)
+    if files is None:
         return set()
-    return {
-        name for name, rule in rules.items() if not any(rule.encode() in text for text in texts)
-    }
+    missing = {rule.encode() for rule in rules.values()}
+    try:
+        for path in files:
+            if not missing:
+                break
+            missing -= _in_file(path, sorted(missing))
+    except (OSError, ValueError):
+        return set()  # a file that can't be read might hold the rule: don't guess
+    return {name for name, rule in rules.items() if rule.encode() in missing}
 
 
 def mass_rules(threat_names: Iterable[str]) -> dict[str, int]:

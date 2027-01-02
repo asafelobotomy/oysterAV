@@ -144,3 +144,16 @@ def test_root_conf_never_opens_a_private_signature_folder(
         conf = warm._root_conf(tmp_path)
         assert (f"DatabaseDirectory {folder}" in conf) is shown
         assert f"LocalSocket {tmp_path / 'clamd.sock'}" in conf and "Foreground yes" in conf
+
+
+def test_root_starts_no_second_clamd_beside_a_running_one(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(quarantine_rescan, "_unprivileged", lambda: (1234, 1234))
+    monkeypatch.setattr(quarantine_rescan, "_clamd_argv", lambda: ["/usr/bin/clamdscan", "-"])
+    monkeypatch.setattr(
+        "oyst_core.runtime.resolver.resolve_tool", lambda tool: type("T", (), {"path": "/x"})()
+    )
+    started: list[object] = []
+    monkeypatch.setattr(warm.subprocess, "Popen", lambda *a, **k: started.append(a))
+    with warm._root_daemon() as sock:
+        assert sock is None
+    assert started == []

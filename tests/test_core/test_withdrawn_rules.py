@@ -44,6 +44,8 @@ def test_community_rule_names() -> None:
 def test_withdrawn_means_in_no_signature_file(sigs: Path) -> None:
     names = [GONE, KEPT, "Win.Trojan.Agent-1", "Eicar-Test-Signature"]
     assert withdrawn_rules(names) == {GONE}
+    (sigs / "sigwhitelist.ign2").write_text("Sanesecurity.Shelter.Malware.Linux.BPFDoor\n")
+    assert withdrawn_rules(names) == {GONE}, "an ignore list names rules that are switched off"
     (sigs / "extra.ndb").write_text("Sanesecurity.Shelter.Malware.Linux.BPFDoor:0:*:aa\n")
     assert withdrawn_rules(names) == set(), "the rule is back, so nothing is withdrawn"
 
@@ -52,6 +54,18 @@ def test_nothing_is_called_withdrawn_without_the_files(tmp_path: Path) -> None:
     assert withdrawn_rules([GONE], dirs=[]) == set()
     assert withdrawn_rules([GONE], dirs=[tmp_path / "missing"]) == set()
     assert withdrawn_rules([GONE], dirs=[tmp_path]) == {GONE}, "readable, and the rule is not in it"
+
+
+def test_an_unreadable_signature_file_means_no_verdict(sigs: Path) -> None:
+    import os
+
+    (sigs / "empty.ndb").write_text("")
+    assert withdrawn_rules([GONE]) == {GONE}, "an empty file holds no rule"
+    locked = sigs / "locked.ldb"
+    locked.write_text("something")
+    locked.chmod(0)
+    if os.geteuid() != 0:  # root reads mode-000 files
+        assert withdrawn_rules([GONE]) == set(), "the rule may be in the file nobody can read"
 
 
 def _hits(count: int, threat: str = GONE) -> list[Finding]:

@@ -120,12 +120,13 @@ def _root_conf(folder: Path) -> str:
 
 @contextlib.contextmanager
 def _root_daemon() -> Iterator[str | None]:
-    from oyst_core.quarantine_rescan import _unprivileged
+    from oyst_core.quarantine_rescan import _clamd_argv, _unprivileged
     from oyst_core.runtime.resolver import resolve_tool
 
     drop = _unprivileged()
     binary = resolve_tool("clamd").path
-    if drop is None or not binary:
+    # A running system clamd already answers in a moment: no second one beside it.
+    if drop is None or not binary or _clamd_argv() is not None:
         yield None
         return
     folder = Path(tempfile.mkdtemp(prefix="oysterav-rescan-", dir="/run"))
